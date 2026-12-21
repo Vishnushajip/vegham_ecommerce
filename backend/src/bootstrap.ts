@@ -1,0 +1,121 @@
+import { ValidationPipe } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { ExpressAdapter } from '@nestjs/platform-express';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import compression from 'compression';
+import express, { Express } from 'express';
+import rateLimit from 'express-rate-limit';
+import helmet from 'helmet';
+import { AppModule } from './app.module';
+import { loadAppConfig } from './config/app.config';
+
+export async function createConfiguredExpressApp(): Promise<Express> {
+  const config = loadAppConfig();
+  const expressApp = express();
+
+  expressApp.set('trust proxy', config.trustProxy);
+  expressApp.disable('x-powered-by');
+  expressApp.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  );
+  expressApp.use(compression());
+  expressApp.use(express.json({ limit: '8mb' }));
+  expressApp.use(express.urlencoded({ extended: true, limit: '2mb' }));
+
+  const globalLimiter = rateLimit({
+    windowMs: config.rateLimitWindowMs,
+    max: config.rateLimitMaxGlobal,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      success: false,
+      message: 'Too many requests. Please try again shortly.',
+      errorCode: 'RATE_LIMITED',
+      requestId: 'rate-limit',
+    },
+  });
+
+  const authLimiter = rateLimit({
+    windowMs: config.rateLimitWindowMs,
+    max: config.rateLimitMaxAuth,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      success: false,
+      message: 'Too many authentication requests. Please slow down.',
+      errorCode: 'RATE_LIMITED',
+      requestId: 'auth-rate-limit',
+    },
+  });
+
+  const uploadLimiter = rateLimit({
+    windowMs: config.rateLimitWindowMs,
+    max: config.rateLimitMaxUpload,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      success: false,
+      message: 'Upload rate limit exceeded. Please try again shortly.',
+      errorCode: 'RATE_LIMITED',
+      requestId: 'upload-rate-limit',
+    },
+  });
+
+  expressApp.use('/api/v1/auth', authLimiter);
+  expressApp.use('/api/v1/uploads', uploadLimiter);
+  expressApp.use('/api/v1', globalLimiter);
+
+  const app = await NestFactory.create(
+    AppModule,
+    new ExpressAdapter(expressApp),
+    { logger: ['error', 'warn', 'log'] },
+  );
+
+  app.setGlobalPrefix(`api/${config.apiVersion}`);
+
+  app.enableCors({
+    origin: (
+      origin: string | undefined,
+      callback: (err: Error | null, allow?: boolean) => void,
+    ) => {
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+      if (config.allowedOrigins.includes(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(null, false);
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
+    maxAge: 600,
+  });
+
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+      transformOptions: { enableImplicitConversion: true },
+    }),
+  );
+
+  if (config.nodeEnv !== 'production') {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('Vegham Delivery API')
+      .setDescription('Admin Panel & Shop Owner Portal API')
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup('api/v1/docs', app, document);
+  }
+
+  await app.init();
+  return expressApp;
+}

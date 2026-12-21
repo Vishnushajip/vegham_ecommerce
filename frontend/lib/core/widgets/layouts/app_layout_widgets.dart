@@ -1,0 +1,250 @@
+import 'dart:typed_data';
+import 'package:flutter/material.dart';
+import '../../config/app_config.dart';
+import '../../responsive/app_breakpoints.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/app_fonts.dart';
+import '../../theme/app_tokens.dart';
+
+class AppContentContainer extends StatelessWidget {
+  const AppContentContainer({
+    super.key,
+    required this.child,
+    this.maxWidth = AppBreakpoints.contentMaxWidth,
+    this.padding,
+  });
+
+  final Widget child;
+  final double maxWidth;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final horizontal = AppBreakpoints.horizontalPadding(context);
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: Padding(
+          padding: padding ??
+              EdgeInsets.symmetric(
+                horizontal: horizontal,
+                vertical: AppSpacing.md,
+              ),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+class AppPageHeader extends StatelessWidget {
+  const AppPageHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final isMobile = AppBreakpoints.isMobile(context);
+    final headingBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: AppFonts.pageTitle),
+        if (subtitle != null) ...[
+          const SizedBox(height: 4),
+          Text(subtitle!, style: AppFonts.subtitle),
+        ],
+      ],
+    );
+
+    if (isMobile && trailing != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          headingBlock,
+          const SizedBox(height: AppSpacing.sm),
+          trailing!,
+        ],
+      );
+    }
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(child: headingBlock),
+        if (trailing != null) ...[
+          const SizedBox(width: AppSpacing.md),
+          trailing!,
+        ],
+      ],
+    );
+  }
+}
+
+class AppCachedImage extends StatelessWidget {
+  const AppCachedImage({
+    super.key,
+    this.storagePath,
+    this.memoryBytes,
+    this.width,
+    this.height,
+    this.borderRadius,
+    this.placeholderIcon = Icons.storefront_outlined,
+  });
+
+  final String? storagePath;
+  final Uint8List? memoryBytes;
+  final double? width;
+  final double? height;
+  final BorderRadius? borderRadius;
+  final IconData placeholderIcon;
+
+  String? _resolveUrl() {
+    if (storagePath == null || storagePath!.isEmpty) {
+      return null;
+    }
+    if (storagePath!.startsWith('http://') ||
+        storagePath!.startsWith('https://')) {
+      return storagePath;
+    }
+    final encoded = Uri.encodeQueryComponent(storagePath!);
+    return '${AppConfig.apiBaseUrl}/uploads/file?path=$encoded';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = borderRadius ?? AppRadius.mdAll;
+    Widget content;
+
+    if (memoryBytes != null) {
+      content = Image.memory(
+        memoryBytes!,
+        width: width,
+        height: height,
+        fit: BoxFit.cover,
+      );
+    } else {
+      final url = _resolveUrl();
+      if (url == null) {
+        content = _placeholder();
+      } else {
+        content = Image.network(
+          url,
+          width: width,
+          height: height,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _placeholder(),
+          loadingBuilder: (context, child, progress) {
+            if (progress == null) return child;
+            return _placeholder();
+          },
+        );
+      }
+    }
+
+    return ClipRRect(
+      borderRadius: radius,
+      child: SizedBox(width: width, height: height, child: content),
+    );
+  }
+
+  Widget _placeholder() {
+    return Container(
+      width: width,
+      height: height,
+      color: AppColors.surfaceMuted,
+      alignment: Alignment.center,
+      child: Icon(placeholderIcon, color: AppColors.textMuted, size: 28),
+    );
+  }
+}
+
+class AppBrandMark extends StatelessWidget {
+  const AppBrandMark({super.key, this.size = 36, this.showTitle = true});
+
+  final double size;
+  final bool showTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final mark = Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [AppColors.primary, AppColors.primaryLight],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(size * 0.28),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        'V',
+        style: AppFonts.heading.copyWith(
+          color: AppColors.textOnPrimary,
+          fontSize: size * 0.52,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+
+    if (!showTitle) {
+      return mark;
+    }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        mark,
+        const SizedBox(width: AppSpacing.xs),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              AppConfig.appName,
+              style: AppFonts.heading.copyWith(height: 1.1),
+            ),
+            Text(
+              'Delivery',
+              style: AppFonts.caption.copyWith(
+                color: AppColors.primary,
+                fontWeight: FontWeight.w600,
+                height: 1.1,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class AppRefreshIndicator extends StatelessWidget {
+  const AppRefreshIndicator({
+    super.key,
+    required this.onRefresh,
+    required this.child,
+  });
+
+  final Future<void> Function() onRefresh;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      color: AppColors.primary,
+      backgroundColor: AppColors.surface,
+      onRefresh: onRefresh,
+      child: child,
+    );
+  }
+}

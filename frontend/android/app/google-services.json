@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "674153372442",
+    "project_id": "vegham-904ee",
+    "storage_bucket": "vegham-904ee.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:674153372442:android:f124c5c8cf238f0e502aa3",
+        "android_client_info": {
+          "package_name": "com.vegham.delivery"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBA8kWLn0IZPffBgTHiWOCFYCburWfqTjw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,17 +1,101 @@
-# vegham_ecommerce
+# Vegham Delivery — Admin Panel & Shop Owner Portal
 
-A new Flutter project.
+Single monorepo containing the **Vegham Delivery** practical assessment built with:
 
-## Getting Started
+- **Frontend (`frontend/`)**: Single Flutter application (Admin Panel Web + Shop Owner Portal Mobile) using **Riverpod**, **MVVM**, **GoRouter**, **Dio**, **Google Fonts (`Inter`)**, **Flutter Phoenix**, and **WebAssembly (WASM)** for web builds.
+- **Backend (`backend/`)**: Modular **NestJS** (TypeScript) API deployed on **Firebase Cloud Functions (Gen 2)** backed by **Cloud Firestore** and **Firebase Storage**.
+- **Gateway & Hosting**: **Firebase Hosting** serves the Flutter WASM build and reverse-proxies `/api/v1/*` to the NestJS Cloud Function (same-origin API proxy).
 
-This project is a starting point for a Flutter application.
+## Folder Structure
 
-A few resources to get you started if this is your first Flutter project:
+```
+vegham_ecommerce/
+├── AGENTS.md
+├── .firebaserc
+├── firebase.json
+├── firestore.rules
+├── firestore.indexes.json
+├── storage.rules
+├── .github/workflows/ci.yml
+├── docs/
+│   ├── architecture.md
+│   ├── api-documentation.md
+│   └── interview-preparation.md
+├── backend/
+│   └── src/
+│       ├── config/
+│       ├── common/ (constants, decorators, filters, guards, interceptors, types, utils)
+│       ├── infrastructure/ (firebase, cache, storage)
+│       ├── modules/ (auth, users, shops, products, categories, dashboard, audit, uploads, health)
+│       └── scripts/seed.ts
+└── frontend/
+    └── lib/
+        ├── core/ (config, constants, errors, responsive, routing, theme, validators, widgets)
+        ├── services/ (api, cache, connectivity, location, session, storage)
+        └── features/ (auth, admin, shop, shared)
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Implemented Requirements
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+### Admin Panel (Web-primary, responsive)
+- Dashboard with live metrics: Total registered shops, Active shops, Pending approvals, Rejected shops, Total products.
+- Automatic dashboard updates via Firestore transactions when shops/products change.
+- View, add, edit, approve, reject (with optional reason), activate, and deactivate shops.
+- Filter shops by category, delivery zone (Zone 1–6), approval status, and debounced search.
+- Cursor-based pagination with early prefetch (80% scroll progress).
+- View products listed by each shop.
+
+### Shop Owner Portal (Mobile-primary, responsive)
+- Shop registration with owner name, shop name, mobile, email, category, address, delivery zone (Zone 1–6), shop photograph upload, and GPS coordinates capture.
+- Automatic pending-approval restriction until approved by admin.
+- Product CRUD: add, edit, delete, image upload/replacement, category, selling price, offer price validation, unit (`kg`, `gram`, `litre`, `ml`, `piece`, `pack`, `dozen`), available quantity, description, and available/out-of-stock status.
+- Automatic out-of-stock enforcement when quantity is zero.
+
+### Security & Reliability
+- Firebase Authentication signed JWT ID tokens verified server-side via Firebase Admin SDK (`Authorization: Bearer <JWT>`).
+- Role-based access control (`ADMIN`, `SHOP_OWNER`) enforced in NestJS guards, services, and resource ownership checks.
+- Centralized `SessionService` auto-logout on genuine HTTP `401` using `Phoenix.rebirth`, deduplicated against simultaneous 401s.
+- Deny-by-default `firestore.rules` and `storage.rules` (all business data flows through NestJS).
+- Helmet security headers, strict CORS allowlist, configurable rate limiting (HTTP `429`), magic-byte image validation, and integer minor units (paise) for monetary values.
+
+## Local Setup
+
+### Backend
+```bash
+cd backend
+cp .env.example .env
+npm ci
+npm run build
+npm test
+npm run start:dev
+```
+
+### Seed Synthetic Demo Data
+```bash
+cd backend
+SEED_ADMIN_PASSWORD="<strong-password>" SEED_OWNER_PASSWORD="<strong-password>" npm run seed
+```
+
+### Frontend
+```bash
+cd frontend
+flutter pub get
+flutter analyze
+flutter test
+flutter run -d chrome --wasm
+```
+
+### Production Builds
+```bash
+# WebAssembly Web Build (mandatory)
+cd frontend
+flutter build web --wasm --release
+
+# Android Release APK
+flutter build apk --release
+```
+
+### Firebase Deployment
+```bash
+firebase deploy --only firestore:rules,firestore:indexes,storage,functions,hosting --project vegham-904ee
+```

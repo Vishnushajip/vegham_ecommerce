@@ -1,0 +1,56 @@
+export enum UserRole {
+  ADMIN = 'ADMIN',
+  SHOP_OWNER = 'SHOP_OWNER',
+}
+
+export enum AccountStatus {
+  ACTIVE = 'ACTIVE',
+  SUSPENDED = 'SUSPENDED',
+}
+
+export enum ShopApprovalStatus {
+  PENDING = 'PENDING',
+  APPROVED = 'APPROVED',
+  REJECTED = 'REJECTED',
+}
+
+export enum DeliveryZone {
+  ZONE_1 = 'Zone 1',
+  ZONE_2 = 'Zone 2',
+  ZONE_3 = 'Zone 3',
+  ZONE_4 = 'Zone 4',
+  ZONE_5 = 'Zone 5',
+  ZONE_6 = 'Zone 6',
+}
+
+export enum ProductUnit {
+  KILOGRAM = 'kg',
+  GRAM = 'gram',
+  LITRE = 'litre',
+  MILLILITRE = 'ml',
+  PIECE = 'piece',
+  PACK = 'pack',
+  DOZEN = 'dozen',
+}
+
+export const DELIVERY_ZONES = Object.values(DeliveryZone);
+export const PRODUCT_UNITS = Object.values(ProductUnit);
+
+export const COLLECTIONS = {
+  USERS: 'users',
+  SHOPS: 'shops',
+  PRODUCTS: 'products',
+  CATEGORIES: 'categories',
+  DASHBOARD_STATS: 'dashboard_stats',
+  AUDIT_LOGS: 'audit_logs',
+} as const;
+
+export const DASHBOARD_SUMMARY_DOC = 'summary';
+export const DEFAULT_PAGE_LIMIT = 20;
+export const MAX_PAGE_LIMIT = 50;
+export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+export const ALLOWED_IMAGE_MIME_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+] as const;
