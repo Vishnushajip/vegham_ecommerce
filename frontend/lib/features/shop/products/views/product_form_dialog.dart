@@ -12,21 +12,21 @@ import '../../../../core/widgets/dialogs/app_dialogs.dart';
 import '../../../../core/widgets/dropdowns/app_dropdown.dart';
 import '../../../../core/widgets/inputs/app_text_field.dart';
 import '../../../../core/widgets/layouts/app_layout_widgets.dart';
-import '../../../../services/storage/image_upload_service.dart';
 import '../../../shared/models/domain_models.dart';
 import '../../../shared/repositories/category_repository.dart';
-import '../repositories/product_repository.dart';
+import '../../../../services/storage/image_upload_service.dart';
+import '../viewmodels/products_viewmodel.dart';
 
 class ProductFormDialog extends ConsumerStatefulWidget {
   const ProductFormDialog({super.key, this.existingProduct});
 
   final ProductModel? existingProduct;
 
-  static Future<ProductModel?> show(
+  static Future<ProductDraft?> show(
     BuildContext context, {
     ProductModel? existingProduct,
   }) {
-    return AppDialog.show<ProductModel>(
+    return AppDialog.show<ProductDraft>(
       context: context,
       title: existingProduct == null ? 'Add Product' : 'Edit Product',
       maxWidth: AppBreakpoints.formMaxWidth,
@@ -51,7 +51,6 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
   String? _categoryError;
   Uint8List? _pickedBytes;
   bool _isAvailable = true;
-  bool _saving = false;
 
   @override
   void initState() {
@@ -101,40 +100,25 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
     });
     if (!validForm || _categoryId == null) return;
 
-    setState(() => _saving = true);
-    try {
-      String? imagePath = widget.existingProduct?.imagePath;
-      if (_pickedBytes != null) {
-        imagePath = await ref.read(imageUploadServiceProvider).uploadImage(
-              folder: 'products',
-              bytes: _pickedBytes!,
-            );
-      }
-
-      final offerRaw = _offerPrice.text.trim();
-      final qty = double.parse(_quantity.text.trim());
-      final payload = <String, dynamic>{
-        'name': _name.text.trim(),
-        'categoryId': _categoryId,
-        if (imagePath != null) 'imagePath': imagePath,
-        'sellingPrice': double.parse(_sellingPrice.text.trim()),
-        'offerPrice': offerRaw.isEmpty ? null : double.parse(offerRaw),
-        'unit': _unit,
-        'availableQuantity': qty,
-        'description': _description.text.trim(),
-        'isAvailable': qty > 0 && _isAvailable,
-      };
-
-      final repo = ref.read(productRepositoryProvider);
-      final result = widget.existingProduct == null
-          ? await repo.createProduct(payload)
-          : await repo.updateProduct(widget.existingProduct!.id, payload);
-      if (mounted) Navigator.of(context).pop(result);
-    } catch (e) {
-      if (mounted) AppSnackbar.show(context, e.toString(), isError: true);
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
+    final offerRaw = _offerPrice.text.trim();
+    final qty = double.parse(_quantity.text.trim());
+    Navigator.of(context).pop(
+      ProductDraft(
+        imageBytes: _pickedBytes,
+        payload: {
+          'name': _name.text.trim(),
+          'categoryId': _categoryId,
+          if (widget.existingProduct?.imagePath != null)
+            'imagePath': widget.existingProduct!.imagePath,
+          'sellingPrice': double.parse(_sellingPrice.text.trim()),
+          'offerPrice': offerRaw.isEmpty ? null : double.parse(offerRaw),
+          'unit': _unit,
+          'availableQuantity': qty,
+          'description': _description.text.trim(),
+          'isAvailable': qty > 0 && _isAvailable,
+        },
+      ),
+    );
   }
 
   @override
@@ -168,7 +152,7 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
                         : 'Replace Image',
                     variant: AppButtonVariant.outlined,
                     icon: Icons.upload_outlined,
-                    onPressed: _saving ? null : _pickImage,
+                    onPressed: _pickImage,
                   ),
                 ),
               ),
@@ -281,13 +265,12 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
               AppButton(
                 label: 'Cancel',
                 variant: AppButtonVariant.outlined,
-                onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                onPressed: () => Navigator.of(context).pop(),
               ),
               AppButton(
                 label: widget.existingProduct == null
                     ? 'Add Product'
                     : 'Save Changes',
-                isLoading: _saving,
                 onPressed: _submit,
               ),
             ],

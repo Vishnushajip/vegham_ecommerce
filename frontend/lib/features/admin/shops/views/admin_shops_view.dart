@@ -29,6 +29,7 @@ class AdminShopsView extends ConsumerStatefulWidget {
 
 class _AdminShopsViewState extends ConsumerState<AdminShopsView> {
   final _scrollController = ScrollController();
+  bool _useGridView = true;
 
   @override
   void initState() {
@@ -51,21 +52,39 @@ class _AdminShopsViewState extends ConsumerState<AdminShopsView> {
     }
   }
 
-  Future<void> _handleAddShop() async {
-    final created = await ShopFormDialog.show(context);
-    if (created != null && mounted) {
-      ref.read(adminShopsProvider.notifier).refresh();
-      ref.read(adminDashboardProvider.notifier).refresh();
-      AppSnackbar.show(context, 'Shop added successfully.', isSuccess: true);
+  Future<void> _persistShop(
+    Map<String, dynamic>? payload, {
+    ShopModel? existing,
+    required String successMessage,
+  }) async {
+    if (payload == null || !mounted) return;
+    final messengerContext = context;
+    try {
+      await ref
+          .read(adminShopsProvider.notifier)
+          .saveShop(existing: existing, payload: payload);
+      if (messengerContext.mounted) {
+        AppSnackbar.show(messengerContext, successMessage, isSuccess: true);
+      }
+    } catch (e) {
+      if (messengerContext.mounted) {
+        AppSnackbar.show(messengerContext, e.toString(), isError: true);
+      }
     }
   }
 
+  Future<void> _handleAddShop() async {
+    final payload = await ShopFormDialog.show(context);
+    await _persistShop(payload, successMessage: 'Shop added successfully.');
+  }
+
   Future<void> _handleEditShop(ShopModel shop) async {
-    final updated = await ShopFormDialog.show(context, existingShop: shop);
-    if (updated != null && mounted) {
-      ref.read(adminShopsProvider.notifier).refresh();
-      AppSnackbar.show(context, 'Shop details updated.', isSuccess: true);
-    }
+    final payload = await ShopFormDialog.show(context, existingShop: shop);
+    await _persistShop(
+      payload,
+      existing: shop,
+      successMessage: 'Shop details updated.',
+    );
   }
 
   Future<void> _handleApprove(ShopModel shop) async {
@@ -146,10 +165,26 @@ class _AdminShopsViewState extends ConsumerState<AdminShopsView> {
               AppPageHeader(
                 title: 'Shop Management',
                 subtitle: 'Approve, filter, edit, and inspect partner shops.',
-                trailing: AppButton(
-                  label: 'Add Shop',
-                  icon: Icons.add_rounded,
-                  onPressed: _handleAddShop,
+                trailing: Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (isDesktop)
+                      AppIconButton(
+                        icon: _useGridView
+                            ? Icons.table_rows_outlined
+                            : Icons.grid_view_rounded,
+                        tooltip: _useGridView ? 'Table View' : 'Grid View',
+                        onPressed: () =>
+                            setState(() => _useGridView = !_useGridView),
+                      ),
+                    AppButton(
+                      label: 'Add Shop',
+                      icon: Icons.add_rounded,
+                      onPressed: _handleAddShop,
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
@@ -225,25 +260,42 @@ class _AdminShopsViewState extends ConsumerState<AdminShopsView> {
                   message: 'Try adjusting your filters or add a new shop.',
                   icon: Icons.storefront_outlined,
                 )
-              else if (isDesktop)
+              else if (isDesktop && !_useGridView)
                 _buildDesktopTable(state.items, categoryNames)
               else
-                Column(
-                  children: state.items
-                      .map((shop) => Padding(
-                            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                            child: _ShopMobileCard(
-                              shop: shop,
-                              categoryName:
-                                  categoryNames[shop.categoryId] ?? shop.categoryId,
-                              onEdit: () => _handleEditShop(shop),
-                              onApprove: () => _handleApprove(shop),
-                              onReject: () => _handleReject(shop),
-                              onToggleActive: () => _handleToggleActive(shop),
-                              onViewProducts: () => _openShopProducts(shop),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final w = constraints.maxWidth;
+                    final cols = w >= 1060
+                        ? 3
+                        : w >= 640
+                            ? 2
+                            : 1;
+                    const spacing = AppSpacing.md;
+                    final cardW = (w - spacing * (cols - 1)) / cols;
+                    return Wrap(
+                      spacing: spacing,
+                      runSpacing: spacing,
+                      children: state.items
+                          .map(
+                            (shop) => SizedBox(
+                              width: cardW,
+                              child: _ShopMobileCard(
+                                shop: shop,
+                                categoryName:
+                                    categoryNames[shop.categoryId] ??
+                                        shop.categoryId,
+                                onEdit: () => _handleEditShop(shop),
+                                onApprove: () => _handleApprove(shop),
+                                onReject: () => _handleReject(shop),
+                                onToggleActive: () => _handleToggleActive(shop),
+                                onViewProducts: () => _openShopProducts(shop),
+                              ),
                             ),
-                          ))
-                      .toList(),
+                          )
+                          .toList(),
+                    );
+                  },
                 ),
               if (state.isLoadingMore || state.loadMoreError)
                 AppPaginationLoader(
@@ -270,14 +322,17 @@ class _AdminShopsViewState extends ConsumerState<AdminShopsView> {
     Map<String, String> categoryNames,
   ) {
     return Card(
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: DataTable(
-          headingRowColor: WidgetStateProperty.all(AppColors.background),
-          horizontalMargin: 16,
-          columnSpacing: 16,
-          dataRowMinHeight: 62,
-          dataRowMaxHeight: 72,
+      child: LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: constraints.maxWidth),
+            child: DataTable(
+              headingRowColor: WidgetStateProperty.all(AppColors.background),
+              horizontalMargin: 20,
+              columnSpacing: 20,
+              dataRowMinHeight: 66,
+              dataRowMaxHeight: 76,
           columns: [
             DataColumn(label: Text('Shop', style: AppFonts.label)),
             DataColumn(label: Text('Owner', style: AppFonts.label)),
@@ -408,6 +463,8 @@ class _AdminShopsViewState extends ConsumerState<AdminShopsView> {
               ],
             );
           }).toList(),
+            ),
+          ),
         ),
       ),
     );

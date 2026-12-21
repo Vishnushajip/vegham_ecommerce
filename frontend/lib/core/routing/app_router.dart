@@ -5,9 +5,9 @@ import '../../features/admin/shell/admin_shell.dart';
 import '../../features/auth/viewmodels/auth_viewmodel.dart';
 import '../../features/auth/views/login_view.dart';
 import '../../features/auth/views/register_owner_view.dart';
+import '../../features/auth/views/splash_view.dart';
 import '../../features/shop/shop_owner_shell.dart';
 import '../../services/session/session_service.dart';
-import '../widgets/loaders/app_loading.dart';
 
 class _RouterRefreshNotifier extends ChangeNotifier {
   _RouterRefreshNotifier(Ref ref) {
@@ -57,12 +57,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: '/splash',
-        builder: (_, __) => const Scaffold(
-          body: AppLoading(
-            mode: AppLoadingMode.fullScreen,
-            label: 'Starting Vegham...',
-          ),
-        ),
+        builder: (_, _) => const SplashView(),
       ),
       GoRoute(
         path: '/login',

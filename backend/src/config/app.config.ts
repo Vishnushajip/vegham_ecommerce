@@ -22,5 +22,8 @@ export const loadAppConfig = () => {
     maxJsonBody: process.env.MAX_JSON_BODY ?? '1mb',
     maxUploadBytes: Number(process.env.MAX_UPLOAD_BYTES ?? 5242880),
     apiVersion: process.env.API_VERSION ?? 'v1',
+    encryptionPrivateKey: process.env.API_ENCRYPTION_PRIVATE_KEY,
+    enforceEncryption: (process.env.ENFORCE_ENCRYPTION ?? 'true') !== 'false',
+    maxRequestSkewMs: Number(process.env.MAX_REQUEST_SKEW_MS ?? 300000),
   };
 };

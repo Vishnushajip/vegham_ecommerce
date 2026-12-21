@@ -7,7 +7,7 @@ import {
   Query,
   Res,
 } from '@nestjs/common';
-import { IsIn, IsNotEmpty, IsString } from 'class-validator';
+import { IsIn, IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import { Response } from 'express';
 import { StorageService } from '../../infrastructure/storage/storage.service';
 import { CurrentUser, Public } from '../../common/decorators/auth.decorators';
@@ -20,6 +20,7 @@ export class UploadImageDto {
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(8_000_000)
   base64Data!: string;
 }
 
@@ -32,9 +33,14 @@ export class UploadsController {
     @CurrentUser() user: AuthUser,
     @Body() dto: UploadImageDto,
   ) {
-    const cleaned = dto.base64Data.includes(',')
-      ? dto.base64Data.split(',')[1]
-      : dto.base64Data;
+    const cleaned = dto.base64Data.replace(/^data:image\/[a-z+]+;base64,/, '');
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(cleaned)) {
+      throw new AppException(
+        'INVALID_IMAGE_DATA',
+        'Invalid base64 image payload.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
     const buffer = Buffer.from(cleaned, 'base64');
     if (buffer.length === 0) {
       throw new AppException(
@@ -64,7 +70,10 @@ export class UploadsController {
     const { buffer, contentType } =
       await this.storageService.downloadFile(filePath);
     res.setHeader('Content-Type', contentType);
-    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
     res.send(buffer);
   }
 }

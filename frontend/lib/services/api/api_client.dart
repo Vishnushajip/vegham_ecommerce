@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config/app_config.dart';
 import '../../core/errors/app_exception.dart';
 import '../connectivity/connectivity_service.dart';
+import '../security/payload_cipher.dart';
 import '../session/session_service.dart';
 
 class PaginatedPayload<T> {
@@ -20,61 +21,190 @@ class PaginatedPayload<T> {
 
 class ApiClient {
   ApiClient(this._ref) {
-    _dio = Dio(
-      BaseOptions(
-        baseUrl: AppConfig.apiBaseUrl,
-        connectTimeout: AppConfig.connectTimeout,
-        receiveTimeout: AppConfig.receiveTimeout,
-        sendTimeout: AppConfig.sendTimeout,
-        headers: {'Content-Type': 'application/json'},
-      ),
+    final baseOptions = BaseOptions(
+      baseUrl: AppConfig.apiBaseUrl,
+      connectTimeout: AppConfig.connectTimeout,
+      receiveTimeout: AppConfig.receiveTimeout,
+      sendTimeout: AppConfig.sendTimeout,
+      headers: {'Content-Type': 'application/json'},
     );
-
+    _dio = Dio(baseOptions);
+    _cipher = PayloadCipher(Dio(baseOptions));
     _dio.interceptors.add(
       InterceptorsWrapper(
-        onRequest: (options, handler) async {
-          options.extra['startMs'] = DateTime.now().millisecondsSinceEpoch;
-          final requiresAuth = options.extra['requiresAuth'] != false;
-          if (requiresAuth) {
-            final user = FirebaseAuth.instance.currentUser;
-            if (user != null) {
-              try {
-                final token = await user.getIdToken();
-                if (token != null && token.isNotEmpty) {
-                  options.headers['Authorization'] = 'Bearer $token';
-                }
-              } catch (_) {}
-            }
-          }
-          handler.next(options);
-        },
-        onResponse: (response, handler) {
-          final startMs = response.requestOptions.extra['startMs'] as int?;
-          if (startMs != null) {
-            final elapsed = DateTime.now().millisecondsSinceEpoch - startMs;
-            _ref.read(connectivityProvider.notifier).reportSlowNetwork(
-                  elapsed > AppConfig.slowNetworkThreshold.inMilliseconds,
-                );
-          }
-          handler.next(response);
-        },
-        onError: (error, handler) async {
-          final status = error.response?.statusCode;
-          final requiresAuth =
-              error.requestOptions.extra['requiresAuth'] != false;
-          final isAuthEndpoint =
-              error.requestOptions.path.startsWith('/auth/register-owner');
-          if (status == 401 && requiresAuth && !isAuthEndpoint) {
-            await _ref.read(sessionServiceProvider).handleUnauthorized();
-          }
-          handler.next(error);
-        },
+        onRequest: _onRequest,
+        onResponse: _onResponse,
+        onError: _onError,
       ),
     );
   }
 
   final Ref _ref;
   late final Dio _dio;
+  late final PayloadCipher _cipher;
+  final Map<String, Future<Map<String, dynamic>>> _inFlightReads = {};
+
+  static const Set<String> _sessionEndingTokenErrors = {
+    'user-token-expired',
+    'user-not-found',
+    'user-disabled',
+    'invalid-user-token',
+    'requires-recent-login',
+  };
+
+  Future<void> _onRequest(
+    RequestOptions options,
+    RequestInterceptorHandler handler,
+  ) async {
+    options.extra['startMs'] = DateTime.now().millisecondsSinceEpoch;
+    try {
+      String? token;
+      final explicit = options.headers.remove('Authorization') as String?;
+      if (explicit != null && explicit.startsWith('Bearer ')) {
+        token = explicit.substring(7);
+      } else if (options.extra['requiresAuth'] != false) {
+        token = await _currentToken();
+      }
+      options.extra['plainBody'] ??= options.data;
+      final sealed = await _cipher.seal(
+        method: options.method,
+        path: options.uri.path,
+        body: options.extra['plainBody'],
+        token: token,
+      );
+      options.headers.addAll(sealed.headers);
+      options.data = sealed.body;
+      handler.next(options);
+    } on AppException catch (e) {
+      handler.reject(
+        DioException(requestOptions: options, error: e, type: DioExceptionType.unknown),
+      );
+    } on DioException catch (e) {
+      handler.reject(
+        DioException(requestOptions: options, error: e.error, type: e.type),
+      );
+    }
+  }
+
+  Future<String?> _currentToken() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return null;
+    try {
+      return await user.getIdToken();
+    } on FirebaseAuthException catch (e) {
+      if (_sessionEndingTokenErrors.contains(e.code)) {
+        await _ref.read(sessionServiceProvider).handleUnauthorized();
+        throw const AppException(
+          message: 'Your session has expired. Please sign in again.',
+          statusCode: 401,
+          errorCode: 'TOKEN_EXPIRED',
+        );
+      }
+      return null;
+    }
+  }
+
+  Future<void> _onResponse(
+    Response<dynamic> response,
+    ResponseInterceptorHandler handler,
+  ) async {
+    final startMs = response.requestOptions.extra['startMs'] as int?;
+    if (startMs != null) {
+      final elapsed = DateTime.now().millisecondsSinceEpoch - startMs;
+      _ref.read(connectivityProvider.notifier).reportSlowNetwork(
+            elapsed > AppConfig.slowNetworkThreshold.inMilliseconds,
+          );
+    }
+    try {
+      response.data = await _openIfEncrypted(response);
+      handler.next(response);
+    } catch (_) {
+      handler.reject(
+        DioException(
+          requestOptions: response.requestOptions,
+          response: response,
+          error: const AppException(message: 'Unable to read the server response.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _onError(
+    DioException error,
+    ErrorInterceptorHandler handler,
+  ) async {
+    final response = error.response;
+    if (response != null) {
+      try {
+        response.data = await _openIfEncrypted(response);
+      } catch (_) {
+        response.data = null;
+      }
+    }
+
+    final code = response?.data is Map ? (response!.data as Map)['errorCode'] : null;
+    final options = error.requestOptions;
+
+    if (code == 'KEY_ROTATED' && options.extra['keyRetried'] != true) {
+      _cipher.reset();
+      options.extra['keyRetried'] = true;
+      _clearSealedHeaders(options);
+      try {
+        handler.resolve(await _dio.fetch<dynamic>(options));
+      } on DioException catch (retryError) {
+        handler.next(retryError);
+      }
+      return;
+    }
+
+    if (_isRetryable(error) && (options.extra['attempt'] ?? 0) < 2) {
+      final attempt = (options.extra['attempt'] ?? 0) as int;
+      options.extra['attempt'] = attempt + 1;
+      await Future<void>.delayed(Duration(milliseconds: 350 * (attempt + 1)));
+      _clearSealedHeaders(options);
+      try {
+        handler.resolve(await _dio.fetch<dynamic>(options));
+      } on DioException catch (retryError) {
+        handler.next(retryError);
+      }
+      return;
+    }
+
+    final status = response?.statusCode;
+    final requiresAuth = options.extra['requiresAuth'] != false;
+    final isAuthEndpoint = options.path.startsWith('/auth/register-owner');
+    if (status == 401 && requiresAuth && !isAuthEndpoint) {
+      await _ref.read(sessionServiceProvider).handleUnauthorized();
+    }
+    handler.next(error);
+  }
+
+  bool _isRetryable(DioException error) {
+    if (error.requestOptions.method != 'GET') return false;
+    final status = error.response?.statusCode;
+    return error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.connectionError ||
+        status == 502 ||
+        status == 503 ||
+        status == 504;
+  }
+
+  void _clearSealedHeaders(RequestOptions options) {
+    for (final name in ['X-Client-Key', 'X-Key-Id', 'X-Timestamp', 'X-Auth-Token']) {
+      options.headers.remove(name);
+    }
+  }
+
+  Future<dynamic> _openIfEncrypted(Response<dynamic> response) async {
+    final data = response.data;
+    if (response.headers.value('x-encrypted') == '1' && data is Map) {
+      return _cipher.open(
+        envelope: data,
+        timestamp: response.requestOptions.headers['X-Timestamp'] as String,
+      );
+    }
+    return data;
+  }
 
   Future<Map<String, dynamic>> get(
     String path, {
@@ -82,7 +212,11 @@ class ApiClient {
     bool requiresAuth = true,
     CancelToken? cancelToken,
   }) async {
-    return _request(
+    final key = '$path?${Uri(queryParameters: queryParameters?.map((k, v) => MapEntry(k, '$v'))).query}';
+    if (cancelToken == null && _inFlightReads.containsKey(key)) {
+      return _inFlightReads[key]!;
+    }
+    final future = _request(
       () => _dio.get<Map<String, dynamic>>(
         path,
         queryParameters: queryParameters,
@@ -90,6 +224,11 @@ class ApiClient {
         options: Options(extra: {'requiresAuth': requiresAuth}),
       ),
     );
+    if (cancelToken == null) {
+      _inFlightReads[key] = future;
+      future.whenComplete(() => _inFlightReads.remove(key)).ignore();
+    }
+    return future;
   }
 
   Future<Map<String, dynamic>> post(
@@ -158,6 +297,9 @@ class ApiClient {
   }
 
   AppException _mapDioException(DioException e) {
+    if (e.error is AppException) {
+      return e.error! as AppException;
+    }
     if (e.type == DioExceptionType.cancel) {
       return const AppException(
         message: 'Request cancelled.',

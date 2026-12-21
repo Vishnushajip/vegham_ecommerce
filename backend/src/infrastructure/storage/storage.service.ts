@@ -4,6 +4,7 @@ import { FirebaseAdminService } from '../firebase/firebase-admin.service';
 import {
   ALLOWED_IMAGE_MIME_TYPES,
   MAX_UPLOAD_BYTES,
+  STORED_IMAGE_PATH_PATTERN,
 } from '../../common/constants/domain.constants';
 import { AppException, detectImageMimeType } from '../../common/utils/helpers';
 
@@ -64,11 +65,7 @@ export class StorageService {
   async downloadFile(
     filePath: string,
   ): Promise<{ buffer: Buffer; contentType: string }> {
-    if (
-      !filePath ||
-      filePath.includes('..') ||
-      (!filePath.startsWith('shops/') && !filePath.startsWith('products/'))
-    ) {
+    if (!filePath || !STORED_IMAGE_PATH_PATTERN.test(filePath)) {
       throw new AppException(
         'INVALID_FILE_PATH',
         'Invalid file path.',
@@ -93,7 +90,7 @@ export class StorageService {
   }
 
   async deleteFile(filePath: string | null | undefined): Promise<void> {
-    if (!filePath || filePath.includes('..')) {
+    if (!filePath || !STORED_IMAGE_PATH_PATTERN.test(filePath)) {
       return;
     }
     try {

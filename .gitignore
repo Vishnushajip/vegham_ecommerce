@@ -42,3 +42,8 @@ ui-debug.log
 .DS_Store
 Thumbs.db
 *.iml
+
+# Local secrets
+.secret.local
+backend/.secret.local
+.emulator-data/

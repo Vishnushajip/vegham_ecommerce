@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../shared/models/domain_models.dart';
 import '../../dashboard/admin_dashboard_viewmodel.dart';
@@ -186,24 +187,206 @@ class AdminShopsNotifier extends Notifier<ShopsListState> {
   }
 
   Future<void> approve(String shopId) async {
-    final updated = await ref.read(shopRepositoryProvider).approveShop(shopId);
-    _replaceItem(updated);
-    ref.read(adminDashboardProvider.notifier).refresh();
+    final prevItems = state.items;
+    final prevDash = ref.read(adminDashboardProvider).valueOrNull;
+    final target = prevItems.where((s) => s.id == shopId).firstOrNull;
+
+    if (target != null) {
+      final optimistic = ShopModel(
+        id: target.id,
+        ownerId: target.ownerId,
+        ownerName: target.ownerName,
+        shopName: target.shopName,
+        mobileNumber: target.mobileNumber,
+        email: target.email,
+        categoryId: target.categoryId,
+        address: target.address,
+        deliveryZone: target.deliveryZone,
+        photographPath: target.photographPath,
+        latitude: target.latitude,
+        longitude: target.longitude,
+        approvalStatus: ShopApprovalStatus.approved,
+        isActive: true,
+        rejectionReason: null,
+        createdAt: target.createdAt,
+        updatedAt: DateTime.now().toIso8601String(),
+      );
+      _replaceItem(optimistic);
+      ref.read(adminDashboardProvider.notifier).applyOptimisticDelta(
+            activeShops: 1,
+            pendingShops:
+                target.approvalStatus == ShopApprovalStatus.pending ? -1 : 0,
+            rejectedShops:
+                target.approvalStatus == ShopApprovalStatus.rejected ? -1 : 0,
+          );
+    }
+
+    try {
+      final updated = await ref.read(shopRepositoryProvider).approveShop(shopId);
+      _replaceItem(updated);
+      ref.read(adminDashboardProvider.notifier).refresh();
+    } catch (_) {
+      state = state.copyWith(items: prevItems);
+      ref.read(adminDashboardProvider.notifier).restoreSnapshot(prevDash);
+      rethrow;
+    }
   }
 
   Future<void> reject(String shopId, {String? reason}) async {
-    final updated = await ref
-        .read(shopRepositoryProvider)
-        .rejectShop(shopId, reason: reason);
-    _replaceItem(updated);
-    ref.read(adminDashboardProvider.notifier).refresh();
+    final prevItems = state.items;
+    final prevDash = ref.read(adminDashboardProvider).valueOrNull;
+    final target = prevItems.where((s) => s.id == shopId).firstOrNull;
+
+    if (target != null) {
+      final optimistic = ShopModel(
+        id: target.id,
+        ownerId: target.ownerId,
+        ownerName: target.ownerName,
+        shopName: target.shopName,
+        mobileNumber: target.mobileNumber,
+        email: target.email,
+        categoryId: target.categoryId,
+        address: target.address,
+        deliveryZone: target.deliveryZone,
+        photographPath: target.photographPath,
+        latitude: target.latitude,
+        longitude: target.longitude,
+        approvalStatus: ShopApprovalStatus.rejected,
+        isActive: false,
+        rejectionReason: reason,
+        createdAt: target.createdAt,
+        updatedAt: DateTime.now().toIso8601String(),
+      );
+      _replaceItem(optimistic);
+      ref.read(adminDashboardProvider.notifier).applyOptimisticDelta(
+            rejectedShops: 1,
+            pendingShops:
+                target.approvalStatus == ShopApprovalStatus.pending ? -1 : 0,
+            activeShops:
+                target.approvalStatus == ShopApprovalStatus.approved &&
+                        target.isActive
+                    ? -1
+                    : 0,
+          );
+    }
+
+    try {
+      final updated = await ref
+          .read(shopRepositoryProvider)
+          .rejectShop(shopId, reason: reason);
+      _replaceItem(updated);
+      ref.read(adminDashboardProvider.notifier).refresh();
+    } catch (_) {
+      state = state.copyWith(items: prevItems);
+      ref.read(adminDashboardProvider.notifier).restoreSnapshot(prevDash);
+      rethrow;
+    }
   }
 
   Future<void> setActive(String shopId, bool isActive) async {
-    final updated =
-        await ref.read(shopRepositoryProvider).setShopActive(shopId, isActive);
-    _replaceItem(updated);
-    ref.read(adminDashboardProvider.notifier).refresh();
+    final prevItems = state.items;
+    final prevDash = ref.read(adminDashboardProvider).valueOrNull;
+    final target = prevItems.where((s) => s.id == shopId).firstOrNull;
+
+    if (target != null) {
+      final optimistic = ShopModel(
+        id: target.id,
+        ownerId: target.ownerId,
+        ownerName: target.ownerName,
+        shopName: target.shopName,
+        mobileNumber: target.mobileNumber,
+        email: target.email,
+        categoryId: target.categoryId,
+        address: target.address,
+        deliveryZone: target.deliveryZone,
+        photographPath: target.photographPath,
+        latitude: target.latitude,
+        longitude: target.longitude,
+        approvalStatus: target.approvalStatus,
+        isActive: isActive,
+        rejectionReason: target.rejectionReason,
+        createdAt: target.createdAt,
+        updatedAt: DateTime.now().toIso8601String(),
+      );
+      _replaceItem(optimistic);
+      ref.read(adminDashboardProvider.notifier).applyOptimisticDelta(
+            activeShops: isActive ? 1 : -1,
+          );
+    }
+
+    try {
+      final updated = await ref
+          .read(shopRepositoryProvider)
+          .setShopActive(shopId, isActive);
+      _replaceItem(updated);
+      ref.read(adminDashboardProvider.notifier).refresh();
+    } catch (_) {
+      state = state.copyWith(items: prevItems);
+      ref.read(adminDashboardProvider.notifier).restoreSnapshot(prevDash);
+      rethrow;
+    }
+  }
+
+  static bool isPending(String id) => id.startsWith('pending-');
+
+  Future<void> saveShop({
+    ShopModel? existing,
+    required Map<String, dynamic> payload,
+  }) async {
+    final previousItems = state.items;
+    final previousDash = ref.read(adminDashboardProvider).valueOrNull;
+    final now = DateTime.now().toIso8601String();
+    final tempId = existing?.id ?? 'pending-${DateTime.now().microsecondsSinceEpoch}';
+    final optimistic = ShopModel(
+      id: tempId,
+      ownerId: existing?.ownerId ?? '',
+      ownerName: payload['ownerName'] as String,
+      shopName: payload['shopName'] as String,
+      mobileNumber: payload['mobileNumber'] as String,
+      email: payload['email'] as String,
+      categoryId: payload['categoryId'] as String,
+      address: payload['address'] as String,
+      deliveryZone: payload['deliveryZone'] as String,
+      photographPath: existing?.photographPath,
+      latitude: (payload['latitude'] as num).toDouble(),
+      longitude: (payload['longitude'] as num).toDouble(),
+      approvalStatus: existing?.approvalStatus ?? ShopApprovalStatus.approved,
+      isActive: existing?.isActive ?? true,
+      rejectionReason: existing?.rejectionReason,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    );
+    upsertOptimistic(optimistic);
+    if (existing == null) {
+      ref.read(adminDashboardProvider.notifier).applyOptimisticDelta(
+            totalShops: 1,
+            activeShops: 1,
+          );
+    }
+
+    try {
+      final repo = ref.read(shopRepositoryProvider);
+      final saved = existing == null
+          ? await repo.createShopByAdmin(payload)
+          : await repo.updateShop(existing.id, payload);
+      state = state.copyWith(
+        items: state.items.map((s) => s.id == tempId ? saved : s).toList(),
+      );
+      ref.read(adminDashboardProvider.notifier).refresh();
+    } catch (_) {
+      state = state.copyWith(items: previousItems);
+      ref.read(adminDashboardProvider.notifier).restoreSnapshot(previousDash);
+      rethrow;
+    }
+  }
+
+  void upsertOptimistic(ShopModel shop) {
+    final exists = state.items.any((s) => s.id == shop.id);
+    state = state.copyWith(
+      items: exists
+          ? state.items.map((s) => s.id == shop.id ? shop : s).toList()
+          : [shop, ...state.items],
+    );
   }
 
   void _replaceItem(ShopModel updated) {

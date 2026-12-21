@@ -8,6 +8,8 @@ import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { loadAppConfig } from './config/app.config';
+import { loadServerKeyPair } from './common/security/payload-crypto';
+import { createPayloadEncryptionMiddleware } from './common/security/payload-encryption.middleware';
 
 export async function createConfiguredExpressApp(): Promise<Express> {
   const config = loadAppConfig();
@@ -21,8 +23,14 @@ export async function createConfiguredExpressApp(): Promise<Express> {
     }),
   );
   expressApp.use(compression());
-  expressApp.use(express.json({ limit: '8mb' }));
-  expressApp.use(express.urlencoded({ extended: true, limit: '2mb' }));
+  expressApp.use('/api/v1/uploads', express.json({ limit: '10mb' }));
+  expressApp.use(express.json({ limit: '256kb' }));
+  expressApp.use(express.urlencoded({ extended: true, limit: '64kb' }));
+
+  if (config.nodeEnv === 'production' && !config.encryptionPrivateKey) {
+    throw new Error('API_ENCRYPTION_PRIVATE_KEY is required in production.');
+  }
+  const serverKey = loadServerKeyPair(config.encryptionPrivateKey);
 
   const globalLimiter = rateLimit({
     windowMs: config.rateLimitWindowMs,
@@ -67,6 +75,34 @@ export async function createConfiguredExpressApp(): Promise<Express> {
   expressApp.use('/api/v1/uploads', uploadLimiter);
   expressApp.use('/api/v1', globalLimiter);
 
+  expressApp.get('/api/v1/security/handshake', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      success: true,
+      data: {
+        keyId: serverKey.keyId,
+        publicKey: serverKey.publicKeyRaw.toString('base64url'),
+        algorithm: 'X25519+HKDF-SHA256+AES-256-GCM',
+      },
+      message: 'Success',
+    });
+  });
+
+  expressApp.use(
+    '/api/v1',
+    createPayloadEncryptionMiddleware({
+      serverKey,
+      enforce: config.enforceEncryption,
+      maxSkewMs: config.maxRequestSkewMs,
+      exemptPrefixes: [
+        '/api/v1/security/handshake',
+        '/api/v1/health',
+        '/api/v1/uploads/file',
+        '/api/v1/docs',
+      ],
+    }),
+  );
+
   const app = await NestFactory.create(
     AppModule,
     new ExpressAdapter(expressApp),
@@ -92,7 +128,16 @@ export async function createConfiguredExpressApp(): Promise<Express> {
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-Request-Id',
+      'X-Client-Key',
+      'X-Key-Id',
+      'X-Timestamp',
+      'X-Auth-Token',
+    ],
+    exposedHeaders: ['X-Encrypted', 'X-Request-Id', 'Retry-After'],
     maxAge: 600,
   });
 

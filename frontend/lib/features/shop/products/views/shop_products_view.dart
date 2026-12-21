@@ -54,21 +54,36 @@ class _ShopProductsViewState extends ConsumerState<ShopProductsView> {
     }
   }
 
-  Future<void> _handleAdd() async {
-    final created = await ProductFormDialog.show(context);
-    if (created != null && mounted) {
-      ref.read(shopProductsProvider.notifier).refresh();
-      AppSnackbar.show(context, 'Product added.', isSuccess: true);
+  Future<void> _persist(
+    ProductDraft? draft, {
+    ProductModel? existing,
+    required String successMessage,
+  }) async {
+    if (draft == null || !mounted) return;
+    final messengerContext = context;
+    try {
+      await ref
+          .read(shopProductsProvider.notifier)
+          .saveProduct(existing: existing, draft: draft);
+      if (messengerContext.mounted) {
+        AppSnackbar.show(messengerContext, successMessage, isSuccess: true);
+      }
+    } catch (e) {
+      if (messengerContext.mounted) {
+        AppSnackbar.show(messengerContext, e.toString(), isError: true);
+      }
     }
   }
 
+  Future<void> _handleAdd() async {
+    final draft = await ProductFormDialog.show(context);
+    await _persist(draft, successMessage: 'Product added.');
+  }
+
   Future<void> _handleEdit(ProductModel product) async {
-    final updated =
+    final draft =
         await ProductFormDialog.show(context, existingProduct: product);
-    if (updated != null && mounted) {
-      ref.read(shopProductsProvider.notifier).refresh();
-      AppSnackbar.show(context, 'Product updated.', isSuccess: true);
-    }
+    await _persist(draft, existing: product, successMessage: 'Product updated.');
   }
 
   Future<void> _handleToggle(ProductModel product) async {
@@ -150,6 +165,47 @@ class _ShopProductsViewState extends ConsumerState<ShopProductsView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      Container(
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: AppRadius.lgAll,
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Row(
+                          children: [
+                            AppCachedImage(
+                              storagePath: widget.shop.photographPath,
+                              width: 54,
+                              height: 54,
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    widget.shop.shopName,
+                                    style: AppFonts.heading,
+                                  ),
+                                  Text(
+                                    '${widget.shop.deliveryZone} • ${widget.shop.address}',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppFonts.caption,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            const AppStatusBadge(
+                              label: 'Approved',
+                              tone: AppBadgeTone.success,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
                       AppPageHeader(
                         title: 'Products',
                         subtitle: 'Manage pricing, stock, and availability.',

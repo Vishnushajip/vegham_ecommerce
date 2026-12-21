@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Vegham Delivery — Admin Panel & Shop Owner Portal">
-  <meta name="theme-color" content="#0F766E">
+  <meta name="theme-color" content="#0E8A5F">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Vegham">
@@ -20,7 +20,7 @@
       padding: 0;
       width: 100%;
       height: 100%;
-      background-color: #F8FAFC;
+      background-color: #F4F7F3;
       overflow: hidden;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
@@ -31,58 +31,69 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 14px;
-      background-color: #F8FAFC;
+      gap: 16px;
+      background: radial-gradient(circle at 50% 35%, #E5F5EE 0%, #F4F7F3 65%);
       z-index: 9999;
-      transition: opacity 180ms ease-out;
+      transition: opacity 200ms ease-out;
     }
+    #vegham-loader img.mark { object-fit: cover; }
     #vegham-loader .mark {
-      width: 44px;
-      height: 44px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, #0F766E, #14B8A6);
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #0E8A5F, #F5A524);
       display: flex;
       align-items: center;
       justify-content: center;
       color: #FFFFFF;
       font-weight: 800;
-      font-size: 22px;
-      box-shadow: 0 8px 24px rgba(15, 118, 110, 0.22);
+      font-size: 26px;
+      box-shadow: 0 12px 28px rgba(14, 138, 95, 0.32);
+      animation: veghamPulse 1.4s ease-in-out infinite;
     }
-    #vegham-loader .bar {
-      width: 112px;
-      height: 3px;
+    #vegham-loader .title {
+      font-weight: 700;
+      font-size: 18px;
+      color: #10201A;
+      letter-spacing: -0.3px;
+    }
+    #vegham-loader .bars {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      height: 20px;
+    }
+    #vegham-loader .bars span {
+      width: 5px;
+      height: 16px;
       border-radius: 999px;
-      background-color: #E2E8F0;
-      overflow: hidden;
-      position: relative;
+      background: #0E8A5F;
+      animation: veghamWave 1s ease-in-out infinite;
     }
-    #vegham-loader .bar::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      width: 45%;
-      border-radius: 999px;
-      background-color: #0F766E;
-      animation: veghamSlide 900ms ease-in-out infinite;
+    #vegham-loader .bars span:nth-child(2) { background: #F5A524; animation-delay: 0.15s; }
+    #vegham-loader .bars span:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes veghamPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
     }
-    @keyframes veghamSlide {
-      0% { transform: translateX(-100%); }
-      100% { transform: translateX(250%); }
+    @keyframes veghamWave {
+      0%, 100% { height: 8px; opacity: 0.55; }
+      50% { height: 20px; opacity: 1; }
     }
   </style>
 </head>
 <body>
   <div id="vegham-loader" aria-label="Loading Vegham">
-    <div class="mark">V</div>
-    <div class="bar"></div>
+    <img src="icons/Icon-192.png" alt="Vegham" width="64" height="64" style="border-radius:16px;box-shadow:0 12px 28px rgba(14,138,95,0.32);animation:veghamPulse 1.4s ease-in-out infinite;" />
+    <div class="title">Vegham Delivery</div>
+    <div class="bars"><span></span><span></span><span></span></div>
   </div>
   <script>
     window.addEventListener('flutter-first-frame', function () {
       var el = document.getElementById('vegham-loader');
       if (el) {
         el.style.opacity = '0';
-        setTimeout(function () { el.remove(); }, 200);
+        setTimeout(function () { el.remove(); }, 220);
       }
     });
   </script>

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 
 class AppFonts {
   AppFonts._();
+
+  static const String family = 'Inter';
 
   static TextStyle _base({
     required double fontSize,
@@ -12,7 +13,8 @@ class AppFonts {
     double? height,
     double? letterSpacing,
   }) {
-    return GoogleFonts.inter(
+    return TextStyle(
+      fontFamily: family,
       fontSize: fontSize,
       fontWeight: fontWeight,
       color: color,
@@ -21,42 +23,43 @@ class AppFonts {
     );
   }
 
-  static TextTheme get textTheme => GoogleFonts.interTextTheme().copyWith(
-    displaySmall: displayHeading,
-    headlineMedium: pageTitle,
-    titleLarge: sectionTitle,
-    titleMedium: heading,
-    titleSmall: subtitle,
-    bodyLarge: bodyLarge,
-    bodyMedium: bodyMedium,
-    bodySmall: bodySmall,
-    labelLarge: button,
-    labelMedium: label,
-    labelSmall: caption,
-  );
+  static TextTheme get textTheme =>
+      ThemeData.light().textTheme.apply(fontFamily: family).copyWith(
+        displaySmall: displayHeading,
+        headlineMedium: pageTitle,
+        titleLarge: sectionTitle,
+        titleMedium: heading,
+        titleSmall: subtitle,
+        bodyLarge: bodyLarge,
+        bodyMedium: bodyMedium,
+        bodySmall: bodySmall,
+        labelLarge: button,
+        labelMedium: label,
+        labelSmall: caption,
+      );
 
   static TextStyle get displayHeading => _base(
     fontSize: 32,
-    fontWeight: FontWeight.w700,
+    fontWeight: FontWeight.w800,
     color: AppColors.textPrimary,
-    height: 1.2,
-    letterSpacing: -0.6,
+    height: 1.18,
+    letterSpacing: -0.7,
   );
 
   static TextStyle get pageTitle => _base(
     fontSize: 24,
     fontWeight: FontWeight.w700,
     color: AppColors.textPrimary,
-    height: 1.25,
-    letterSpacing: -0.4,
+    height: 1.24,
+    letterSpacing: -0.45,
   );
 
   static TextStyle get sectionTitle => _base(
     fontSize: 18,
-    fontWeight: FontWeight.w600,
+    fontWeight: FontWeight.w700,
     color: AppColors.textPrimary,
     height: 1.3,
-    letterSpacing: -0.2,
+    letterSpacing: -0.25,
   );
 
   static TextStyle get heading => _base(
@@ -117,9 +120,9 @@ class AppFonts {
 
   static TextStyle get metricValue => _base(
     fontSize: 28,
-    fontWeight: FontWeight.w700,
+    fontWeight: FontWeight.w800,
     color: AppColors.textPrimary,
     height: 1.15,
-    letterSpacing: -0.5,
+    letterSpacing: -0.6,
   );
 }

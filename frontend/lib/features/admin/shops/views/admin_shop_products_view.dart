@@ -46,7 +46,8 @@ class _AdminShopProductsViewState extends ConsumerState<AdminShopProductsView> {
     if (!_scrollController.hasClients) return;
     final pos = _scrollController.position;
     if (pos.maxScrollExtent <= 0) return;
-    if (pos.pixels >= pos.maxScrollExtent * AppConfig.paginationPrefetchThreshold) {
+    if (pos.pixels >=
+        pos.maxScrollExtent * AppConfig.paginationPrefetchThreshold) {
       _fetch(reset: false);
     }
   }
@@ -95,7 +96,18 @@ class _AdminShopProductsViewState extends ConsumerState<AdminShopProductsView> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: Text('${widget.shop.shopName} — Products')),
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${widget.shop.shopName} — Products', style: AppFonts.heading),
+            Text(
+              '${widget.shop.deliveryZone} • ${widget.shop.address}',
+              style: AppFonts.caption,
+            ),
+          ],
+        ),
+      ),
       body: AppRefreshIndicator(
         onRefresh: () => _fetch(reset: true),
         child: _isLoading
@@ -108,56 +120,135 @@ class _AdminShopProductsViewState extends ConsumerState<AdminShopProductsView> {
                         message: 'This shop has not listed any products.',
                         icon: Icons.inventory_2_outlined,
                       )
-                    : ListView.separated(
+                    : SingleChildScrollView(
                         controller: _scrollController,
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        itemCount: _items.length + (_isLoadingMore ? 1 : 0),
-                        separatorBuilder: (_, __) =>
-                            const SizedBox(height: AppSpacing.sm),
-                        itemBuilder: (context, index) {
-                          if (index >= _items.length) {
-                            return const AppPaginationLoader();
-                          }
-                          final p = _items[index];
-                          return Card(
-                            child: Padding(
-                              padding: const EdgeInsets.all(AppSpacing.md),
-                              child: Row(
-                                children: [
-                                  AppCachedImage(
-                                    storagePath: p.imagePath,
-                                    width: 56,
-                                    height: 56,
-                                    placeholderIcon: Icons.shopping_bag_outlined,
-                                  ),
-                                  const SizedBox(width: AppSpacing.sm),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(p.name, style: AppFonts.heading),
-                                        Text(
-                                          '₹${p.offerPrice ?? p.sellingPrice} / ${p.unit} • Qty: ${p.availableQuantity}',
-                                          style: AppFonts.bodySmall,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  AppStatusBadge(
-                                    label: p.isOutOfStock
-                                        ? 'Out of Stock'
-                                        : 'Available',
-                                    tone: p.isOutOfStock
-                                        ? AppBadgeTone.error
-                                        : AppBadgeTone.success,
-                                  ),
-                                ],
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        child: AppContentContainer(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final w = constraints.maxWidth;
+                                  final cols = w >= 1060
+                                      ? 3
+                                      : w >= 640
+                                          ? 2
+                                          : 1;
+                                  const spacing = AppSpacing.md;
+                                  final cardW = (w - spacing * (cols - 1)) / cols;
+                                  return Wrap(
+                                    spacing: spacing,
+                                    runSpacing: spacing,
+                                    children: _items
+                                        .map(
+                                          (p) => SizedBox(
+                                            width: cardW,
+                                            child: _AdminProductCard(product: p),
+                                          ),
+                                        )
+                                        .toList(),
+                                  );
+                                },
+                              ),
+                              if (_isLoadingMore) const AppPaginationLoader(),
+                            ],
+                          ),
+                        ),
+                      ),
+      ),
+    );
+  }
+}
+
+class _AdminProductCard extends StatelessWidget {
+  const _AdminProductCard({required this.product});
+
+  final ProductModel product;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppCachedImage(
+                  storagePath: product.imagePath,
+                  width: 68,
+                  height: 68,
+                  placeholderIcon: Icons.shopping_bag_outlined,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        product.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppFonts.heading,
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Text(
+                            '₹${product.offerPrice ?? product.sellingPrice}',
+                            style: AppFonts.sectionTitle.copyWith(
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          if (product.hasOffer) ...[
+                            const SizedBox(width: 6),
+                            Text(
+                              '₹${product.sellingPrice}',
+                              style: AppFonts.bodySmall.copyWith(
+                                decoration: TextDecoration.lineThrough,
+                                color: AppColors.textMuted,
                               ),
                             ),
-                          );
-                        },
+                          ],
+                          Text(' / ${product.unit}', style: AppFonts.caption),
+                        ],
                       ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          AppStatusBadge(
+                            label: product.isOutOfStock
+                                ? 'Out of Stock'
+                                : 'Available',
+                            tone: product.isOutOfStock
+                                ? AppBadgeTone.error
+                                : AppBadgeTone.success,
+                          ),
+                          const Spacer(),
+                          Text(
+                            'Qty: ${product.availableQuantity}',
+                            style: AppFonts.caption,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              product.description,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppFonts.bodySmall,
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -66,8 +66,18 @@ class ShopStatusView extends ConsumerWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(icon, size: 52, color: AppColors.primary),
-                    const SizedBox(height: AppSpacing.md),
+                    if (shop.photographPath != null &&
+                        shop.photographPath!.isNotEmpty) ...[
+                      AppCachedImage(
+                        storagePath: shop.photographPath,
+                        width: 120,
+                        height: 88,
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                    ] else ...[
+                      Icon(icon, size: 52, color: AppColors.primary),
+                      const SizedBox(height: AppSpacing.md),
+                    ],
                     AppStatusBadge(
                       label: isPending
                           ? 'Pending Approval'

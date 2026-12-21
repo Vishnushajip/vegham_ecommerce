@@ -1,4 +1,5 @@
 import {
+  Matches,
   IsBoolean,
   IsEnum,
   IsNotEmpty,
@@ -11,7 +12,10 @@ import {
   MinLength,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
-import { ProductUnit } from '../../../common/constants/domain.constants';
+import {
+  ProductUnit,
+  STORED_IMAGE_PATH_PATTERN,
+} from '../../../common/constants/domain.constants';
 
 export class CreateProductDto {
   @IsOptional()
@@ -28,7 +32,7 @@ export class CreateProductDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(500)
+  @Matches(STORED_IMAGE_PATH_PATTERN, { message: 'Invalid image path.' })
   imagePath?: string;
 
   @IsString()
@@ -79,7 +83,7 @@ export class UpdateProductDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(500)
+  @Matches(STORED_IMAGE_PATH_PATTERN, { message: 'Invalid image path.' })
   imagePath?: string;
 
   @IsOptional()

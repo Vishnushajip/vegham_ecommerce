@@ -19,11 +19,11 @@ class ShopFormDialog extends ConsumerStatefulWidget {
 
   final ShopModel? existingShop;
 
-  static Future<ShopModel?> show(
+  static Future<Map<String, dynamic>?> show(
     BuildContext context, {
     ShopModel? existingShop,
   }) {
-    return AppDialog.show<ShopModel>(
+    return AppDialog.show<Map<String, dynamic>>(
       context: context,
       title: existingShop == null ? 'Add Shop' : 'Edit Shop Details',
       maxWidth: AppBreakpoints.formMaxWidth,
@@ -48,7 +48,6 @@ class _ShopFormDialogState extends ConsumerState<ShopFormDialog> {
   String? _categoryId;
   String? _deliveryZone;
   String? _categoryError;
-  bool _saving = false;
 
   @override
   void initState() {
@@ -59,8 +58,8 @@ class _ShopFormDialogState extends ConsumerState<ShopFormDialog> {
     _mobile = TextEditingController(text: s?.mobileNumber ?? '');
     _email = TextEditingController(text: s?.email ?? '');
     _address = TextEditingController(text: s?.address ?? '');
-    _lat = TextEditingController(text: s != null ? s.latitude.toString() : '9.9679');
-    _lng = TextEditingController(text: s != null ? s.longitude.toString() : '76.2886');
+    _lat = TextEditingController(text: s != null ? s.latitude.toString() : '11.2588');
+    _lng = TextEditingController(text: s != null ? s.longitude.toString() : '75.7804');
     _categoryId = s?.categoryId;
     _deliveryZone = s?.deliveryZone ?? AppConstants.deliveryZones.first;
   }
@@ -86,31 +85,17 @@ class _ShopFormDialogState extends ConsumerState<ShopFormDialog> {
     }
     if (!validForm || _categoryId == null) return;
 
-    setState(() => _saving = true);
-    try {
-      final payload = {
-        'ownerName': _ownerName.text.trim(),
-        'shopName': _shopName.text.trim(),
-        'mobileNumber': _mobile.text.replaceAll(RegExp(r'[\s-]'), '').trim(),
-        'email': _email.text.trim().toLowerCase(),
-        'categoryId': _categoryId,
-        'address': _address.text.trim(),
-        'deliveryZone': _deliveryZone,
-        'latitude': double.tryParse(_lat.text.trim()) ?? 9.9679,
-        'longitude': double.tryParse(_lng.text.trim()) ?? 76.2886,
-      };
-      final repo = ref.read(shopRepositoryProvider);
-      final result = widget.existingShop == null
-          ? await repo.createShopByAdmin(payload)
-          : await repo.updateShop(widget.existingShop!.id, payload);
-      if (mounted) Navigator.of(context).pop(result);
-    } catch (e) {
-      if (mounted) {
-        AppSnackbar.show(context, e.toString(), isError: true);
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
+    Navigator.of(context).pop({
+      'ownerName': _ownerName.text.trim(),
+      'shopName': _shopName.text.trim(),
+      'mobileNumber': _mobile.text.replaceAll(RegExp(r'[\s-]'), '').trim(),
+      'email': _email.text.trim().toLowerCase(),
+      'categoryId': _categoryId,
+      'address': _address.text.trim(),
+      'deliveryZone': _deliveryZone,
+      'latitude': double.tryParse(_lat.text.trim()) ?? 11.2588,
+      'longitude': double.tryParse(_lng.text.trim()) ?? 75.7804,
+    });
   }
 
   @override
@@ -241,12 +226,11 @@ class _ShopFormDialogState extends ConsumerState<ShopFormDialog> {
               AppButton(
                 label: 'Cancel',
                 variant: AppButtonVariant.outlined,
-                onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                onPressed: () => Navigator.of(context).pop(),
               ),
               AppButton(
                 label: widget.existingShop == null ? 'Create Shop' : 'Save Changes',
-                isLoading: _saving,
-                onPressed: _submit,
+                                onPressed: _submit,
               ),
             ],
           ),

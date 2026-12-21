@@ -15,6 +15,7 @@ import { Transform, Type } from 'class-transformer';
 import {
   DeliveryZone,
   ShopApprovalStatus,
+  STORED_IMAGE_PATH_PATTERN,
 } from '../../../common/constants/domain.constants';
 
 export class CreateShopDto {
@@ -63,7 +64,7 @@ export class CreateShopDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(500)
+  @Matches(STORED_IMAGE_PATH_PATTERN, { message: 'Invalid image path.' })
   photographPath?: string;
 
   @Type(() => Number)
@@ -133,7 +134,7 @@ export class UpdateShopDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(500)
+  @Matches(STORED_IMAGE_PATH_PATTERN, { message: 'Invalid image path.' })
   photographPath?: string;
 
   @IsOptional()

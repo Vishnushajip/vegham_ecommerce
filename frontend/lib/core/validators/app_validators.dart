@@ -35,6 +35,17 @@ class AppValidators {
     return null;
   }
 
+  static String? usernameOrEmail(String? value) {
+    final req = required(value, label: 'Username or email');
+    if (req != null) return req;
+    final trimmed = value!.trim().toLowerCase();
+    if (trimmed == 'admin') return null;
+    if (!_emailRegex.hasMatch(trimmed)) {
+      return 'Enter a valid email or username';
+    }
+    return null;
+  }
+
   static String? phone(String? value) {
     final req = required(value, label: 'Mobile number');
     if (req != null) return req;

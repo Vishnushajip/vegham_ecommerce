@@ -1,4 +1,7 @@
 import * as admin from 'firebase-admin';
+import { randomUUID } from 'crypto';
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import {
   AccountStatus,
   COLLECTIONS,
@@ -11,9 +14,15 @@ import {
 import { normalizeSearchText, toMinorUnits } from '../common/utils/helpers';
 
 const PROJECT_ID = process.env.FIREBASE_PROJECT_ID ?? 'vegham-904ee';
-const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? 'admin@vegham.demo';
-const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD;
-const OWNER_PASSWORD = process.env.SEED_OWNER_PASSWORD;
+const STORAGE_BUCKET =
+  process.env.FIREBASE_STORAGE_BUCKET ?? 'vegham-904ee.firebasestorage.app';
+const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? 'admin@vegham.app';
+const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? 'admin@123';
+const OWNER_EMAIL = process.env.SEED_OWNER_EMAIL ?? 'rafi@malabarfresh.shop';
+const OWNER_PASSWORD = process.env.SEED_OWNER_PASSWORD ?? 'Rafi@2026';
+const ASSET_DIR = join(__dirname, '..', '..', 'seed-assets');
+const USING_EMULATOR = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
+const ALLOW_PRODUCTION = process.argv.includes('--allow-production');
 
 const CATEGORIES = [
   { id: 'groceries', name: 'Groceries', type: 'BOTH', sortOrder: 1, isActive: true },
@@ -26,249 +35,176 @@ const CATEGORIES = [
   { id: 'personal-care', name: 'Personal Care', type: 'PRODUCT', sortOrder: 8, isActive: true },
 ];
 
-async function upsertAuthUser(
+const SEED_PRODUCTS = [
+  { name: 'Nendran Banana (Kerala)', cat: 'fruits-vegetables', price: 68, offer: 59, unit: ProductUnit.KILOGRAM, qty: 45, image: 'bananas.jpg', description: 'Farm-picked Nendran bananas from Wayanad, ideal for chips, steaming and payasam.' },
+  { name: 'Alphonso Mangoes', cat: 'fruits-vegetables', price: 380, offer: 349, unit: ProductUnit.KILOGRAM, qty: 18, image: 'mangoes.jpg', description: 'Naturally ripened Alphonso mangoes, sweet and fibre-free. Sorted by hand.' },
+  { name: 'Farm Fresh Tomatoes', cat: 'fruits-vegetables', price: 42, offer: 36, unit: ProductUnit.KILOGRAM, qty: 60, image: 'tomatoes.jpg', description: 'Firm, vine-ripened tomatoes delivered the same morning they are picked.' },
+  { name: 'Kerala Matta Rice (Rosematta)', cat: 'groceries', price: 84, offer: 76, unit: ProductUnit.KILOGRAM, qty: 120, image: 'rice.jpg', description: 'Traditional red parboiled Palakkadan matta rice, rich in fibre and flavour.' },
+  { name: 'Virgin Coconut Oil (Cold Pressed)', cat: 'groceries', price: 360, offer: 329, unit: ProductUnit.LITRE, qty: 30, image: 'coconut_oil.jpg', description: 'Cold-pressed from fresh Kozhikode coconuts. No additives, no refining.' },
+  { name: 'Malabar Whole Spices Box', cat: 'groceries', price: 450, offer: 410, unit: ProductUnit.PACK, qty: 25, image: 'spices.jpg', description: 'Pepper, cardamom, cloves, cinnamon and bay leaf from Malabar spice farms.' },
+  { name: 'Wayanad Filter Coffee Powder', cat: 'beverages', price: 320, offer: 295, unit: ProductUnit.PACK, qty: 40, image: 'coffee.jpg', description: 'Freshly roasted and ground Arabica-Robusta blend with a hint of chicory.' },
+  { name: 'Fresh Toned Milk', cat: 'dairy-bakery', price: 56, offer: null, unit: ProductUnit.LITRE, qty: 80, image: 'milk.jpg', description: 'Pasteurised toned milk delivered chilled every morning.' },
+];
+
+async function wipeEverything(
   auth: admin.auth.Auth,
-  email: string,
-  password: string,
-  displayName: string,
-): Promise<string> {
-  try {
-    const existing = await auth.getUserByEmail(email);
-    await auth.updateUser(existing.uid, { displayName, password });
-    return existing.uid;
-  } catch {
-    const created = await auth.createUser({
-      email,
-      password,
-      displayName,
-      emailVerified: true,
-    });
-    return created.uid;
+  db: admin.firestore.Firestore,
+  bucket: ReturnType<admin.storage.Storage['bucket']>,
+): Promise<void> {
+  let pageToken: string | undefined;
+  do {
+    const page = await auth.listUsers(1000, pageToken);
+    if (page.users.length > 0) {
+      await auth.deleteUsers(page.users.map((u) => u.uid));
+    }
+    pageToken = page.pageToken;
+  } while (pageToken);
+
+  for (const collection of Object.values(COLLECTIONS)) {
+    await db.recursiveDelete(db.collection(collection));
   }
+  await bucket.deleteFiles({ prefix: 'shops/', force: true });
+  await bucket.deleteFiles({ prefix: 'products/', force: true });
 }
 
-async function seed() {
-  if (!ADMIN_PASSWORD || !OWNER_PASSWORD) {
+async function uploadSeedImage(
+  bucket: ReturnType<admin.storage.Storage['bucket']>,
+  folder: 'shops' | 'products',
+  ownerSegment: string,
+  fileName: string,
+): Promise<string> {
+  const storagePath = `${folder}/${ownerSegment}/${randomUUID()}.jpg`;
+  await bucket.file(storagePath).save(readFileSync(join(ASSET_DIR, fileName)), {
+    contentType: 'image/jpeg',
+    resumable: false,
+    metadata: { cacheControl: 'public, max-age=86400' },
+  });
+  return storagePath;
+}
+
+async function seed(): Promise<void> {
+  if (!USING_EMULATOR && !ALLOW_PRODUCTION) {
     throw new Error(
-      'Set SEED_ADMIN_PASSWORD and SEED_OWNER_PASSWORD before running the seed script.',
+      'Refusing to wipe a live Firebase project. Run against emulators, or pass --allow-production to confirm.',
     );
   }
 
-  if (admin.apps.length === 0) {
-    admin.initializeApp({ projectId: PROJECT_ID });
-  }
-
+  admin.initializeApp({ projectId: PROJECT_ID, storageBucket: STORAGE_BUCKET });
   const auth = admin.auth();
   const db = admin.firestore();
+  const bucket = admin.storage().bucket();
   const now = new Date().toISOString();
 
-  for (const cat of CATEGORIES) {
-    await db.collection(COLLECTIONS.CATEGORIES).doc(cat.id).set(cat, { merge: true });
+  await wipeEverything(auth, db, bucket);
+
+  for (const category of CATEGORIES) {
+    await db.collection(COLLECTIONS.CATEGORIES).doc(category.id).set(category);
   }
 
-  const adminUid = await upsertAuthUser(auth, ADMIN_EMAIL, ADMIN_PASSWORD, 'Vegham Admin');
-  await db.collection(COLLECTIONS.USERS).doc(adminUid).set(
-    {
-      id: adminUid,
-      email: ADMIN_EMAIL,
-      name: 'Vegham Admin',
-      mobileNumber: '+919876500001',
-      role: UserRole.ADMIN,
-      shopId: null,
-      accountStatus: AccountStatus.ACTIVE,
-      createdAt: now,
-      updatedAt: now,
-    },
-    { merge: true },
-  );
+  const adminUser = await auth.createUser({
+    email: ADMIN_EMAIL,
+    password: ADMIN_PASSWORD,
+    displayName: 'Vegham Admin',
+    emailVerified: true,
+  });
+  await db.collection(COLLECTIONS.USERS).doc(adminUser.uid).set({
+    id: adminUser.uid,
+    email: ADMIN_EMAIL,
+    name: 'Vegham Admin',
+    mobileNumber: '+919946000100',
+    role: UserRole.ADMIN,
+    shopId: null,
+    accountStatus: AccountStatus.ACTIVE,
+    createdAt: now,
+    updatedAt: now,
+  });
 
-  const ownerConfigs = [
-    {
-      key: 'owner1',
-      email: 'arjun.freshmart@vegham.demo',
-      name: 'Arjun Nair',
-      mobile: '+919876500011',
-      shopId: 'shop-freshmart-01',
-      shopName: 'FreshMart Express',
-      categoryId: 'groceries',
-      zone: DeliveryZone.ZONE_1,
-      address: '14 MG Road, Near Central Plaza, Kochi',
-      lat: 9.9679,
-      lng: 76.2886,
-      approvalStatus: ShopApprovalStatus.APPROVED,
-      isActive: true,
-      rejectionReason: null,
-    },
-    {
-      key: 'owner2',
-      email: 'meera.greenbasket@vegham.demo',
-      name: 'Meera Menon',
-      mobile: '+919876500012',
-      shopId: 'shop-greenbasket-02',
-      shopName: 'GreenBasket Organics',
-      categoryId: 'fruits-vegetables',
-      zone: DeliveryZone.ZONE_2,
-      address: '42 Panampilly Nagar, Kochi',
-      lat: 9.9635,
-      lng: 76.2994,
-      approvalStatus: ShopApprovalStatus.APPROVED,
-      isActive: true,
-      rejectionReason: null,
-    },
-    {
-      key: 'owner3',
-      email: 'rahul.dairyhub@vegham.demo',
-      name: 'Rahul Verma',
-      mobile: '+919876500013',
-      shopId: 'shop-dairyhub-03',
-      shopName: 'DailyDairy Hub',
-      categoryId: 'dairy-bakery',
-      zone: DeliveryZone.ZONE_3,
-      address: '8 Edappally Bypass, Kochi',
-      lat: 10.0261,
-      lng: 76.3125,
-      approvalStatus: ShopApprovalStatus.PENDING,
-      isActive: false,
-      rejectionReason: null,
-    },
-    {
-      key: 'owner4',
-      email: 'fatima.coastal@vegham.demo',
-      name: 'Fatima Salim',
-      mobile: '+919876500014',
-      shopId: 'shop-coastal-04',
-      shopName: 'Coastal Catch Market',
-      categoryId: 'meat-seafood',
-      zone: DeliveryZone.ZONE_4,
-      address: '21 Fort Kochi Harbour Road',
-      lat: 9.9658,
-      lng: 76.2421,
-      approvalStatus: ShopApprovalStatus.REJECTED,
-      isActive: false,
-      rejectionReason: 'Shop photograph was blurry. Please resubmit with a clear storefront photo.',
-    },
-  ];
+  const ownerName = 'Mohammed Rafi K';
+  const ownerMobile = '+919847123456';
+  const shopId = 'shop-malabar-fresh-mart';
+  const owner = await auth.createUser({
+    email: OWNER_EMAIL,
+    password: OWNER_PASSWORD,
+    displayName: ownerName,
+    emailVerified: true,
+  });
+  await db.collection(COLLECTIONS.USERS).doc(owner.uid).set({
+    id: owner.uid,
+    email: OWNER_EMAIL,
+    name: ownerName,
+    mobileNumber: ownerMobile,
+    role: UserRole.SHOP_OWNER,
+    shopId,
+    accountStatus: AccountStatus.ACTIVE,
+    createdAt: now,
+    updatedAt: now,
+  });
 
-  for (const cfg of ownerConfigs) {
-    const uid = await upsertAuthUser(auth, cfg.email, OWNER_PASSWORD, cfg.name);
-    await db.collection(COLLECTIONS.USERS).doc(uid).set(
-      {
-        id: uid,
-        email: cfg.email,
-        name: cfg.name,
-        mobileNumber: cfg.mobile,
-        role: UserRole.SHOP_OWNER,
-        shopId: cfg.shopId,
-        accountStatus: AccountStatus.ACTIVE,
-        createdAt: now,
-        updatedAt: now,
-      },
-      { merge: true },
-    );
+  const shopPhoto = await uploadSeedImage(bucket, 'shops', owner.uid, 'calicut_shop.jpg');
+  const shopName = 'Malabar Fresh Mart';
+  await db.collection(COLLECTIONS.SHOPS).doc(shopId).set({
+    ownerId: owner.uid,
+    ownerName,
+    shopName,
+    shopNameNormalized: normalizeSearchText(shopName),
+    mobileNumber: ownerMobile,
+    email: OWNER_EMAIL,
+    categoryId: 'fruits-vegetables',
+    address: 'Mavoor Road, Arayidathupalam, Kozhikode (Calicut), Kerala 673004',
+    deliveryZone: DeliveryZone.ZONE_1,
+    photographPath: shopPhoto,
+    latitude: 11.2588,
+    longitude: 75.7804,
+    approvalStatus: ShopApprovalStatus.APPROVED,
+    isActive: true,
+    rejectionReason: null,
+    approvedBy: adminUser.uid,
+    approvedAt: now,
+    createdAt: now,
+    updatedAt: now,
+  });
 
-    await db.collection(COLLECTIONS.SHOPS).doc(cfg.shopId).set(
-      {
-        ownerId: uid,
-        ownerName: cfg.name,
-        shopName: cfg.shopName,
-        shopNameNormalized: normalizeSearchText(cfg.shopName),
-        mobileNumber: cfg.mobile,
-        email: cfg.email,
-        categoryId: cfg.categoryId,
-        address: cfg.address,
-        deliveryZone: cfg.zone,
-        photographPath: null,
-        latitude: cfg.lat,
-        longitude: cfg.lng,
-        approvalStatus: cfg.approvalStatus,
-        isActive: cfg.isActive,
-        rejectionReason: cfg.rejectionReason,
-        approvedBy: cfg.approvalStatus === ShopApprovalStatus.APPROVED ? adminUid : null,
-        approvedAt: cfg.approvalStatus === ShopApprovalStatus.APPROVED ? now : null,
-        createdAt: now,
-        updatedAt: now,
-      },
-      { merge: true },
-    );
-  }
-
-  const sampleProducts = [
-    { name: 'Basmati Rice Premium', cat: 'groceries', price: 145, offer: 129, unit: ProductUnit.KILOGRAM, qty: 40 },
-    { name: 'Organic Brown Sugar', cat: 'groceries', price: 95, offer: 85, unit: ProductUnit.KILOGRAM, qty: 25 },
-    { name: 'Cold Pressed Coconut Oil', cat: 'groceries', price: 320, offer: 289, unit: ProductUnit.LITRE, qty: 18 },
-    { name: 'Toor Dal Unpolished', cat: 'groceries', price: 165, offer: 149, unit: ProductUnit.KILOGRAM, qty: 30 },
-    { name: 'Whole Wheat Atta', cat: 'groceries', price: 240, offer: 215, unit: ProductUnit.PACK, qty: 22 },
-    { name: 'Farm Fresh Tomatoes', cat: 'fruits-vegetables', price: 48, offer: 39, unit: ProductUnit.KILOGRAM, qty: 50 },
-    { name: 'Green Apples Imported', cat: 'fruits-vegetables', price: 210, offer: 185, unit: ProductUnit.KILOGRAM, qty: 15 },
-    { name: 'Baby Spinach Bunch', cat: 'fruits-vegetables', price: 35, offer: null, unit: ProductUnit.PACK, qty: 40 },
-    { name: 'Red Onions Nashik', cat: 'fruits-vegetables', price: 42, offer: 36, unit: ProductUnit.KILOGRAM, qty: 65 },
-    { name: 'Ripe Robusta Bananas', cat: 'fruits-vegetables', price: 60, offer: 52, unit: ProductUnit.DOZEN, qty: 28 },
-    { name: 'A2 Cow Milk Fresh', cat: 'dairy-bakery', price: 78, offer: 72, unit: ProductUnit.LITRE, qty: 35 },
-    { name: 'Greek Yogurt Natural', cat: 'dairy-bakery', price: 120, offer: 99, unit: ProductUnit.PACK, qty: 20 },
-    { name: 'Multigrain Sourdough Loaf', cat: 'dairy-bakery', price: 95, offer: null, unit: ProductUnit.PIECE, qty: 16 },
-    { name: 'Filter Coffee Decoction', cat: 'beverages', price: 160, offer: 145, unit: ProductUnit.MILLILITRE, qty: 24 },
-    { name: 'Cold Brew Orange Juice', cat: 'beverages', price: 110, offer: 95, unit: ProductUnit.LITRE, qty: 18 },
-    { name: 'Roasted Almonds Salted', cat: 'snacks', price: 299, offer: 265, unit: ProductUnit.GRAM, qty: 22 },
-    { name: 'Banana Chips Kerala Style', cat: 'snacks', price: 85, offer: 75, unit: ProductUnit.PACK, qty: 45 },
-    { name: 'Dark Chocolate 70%', cat: 'snacks', price: 195, offer: 169, unit: ProductUnit.PIECE, qty: 0 },
-    { name: 'Dishwash Lemon Gel', cat: 'household', price: 140, offer: 119, unit: ProductUnit.LITRE, qty: 26 },
-    { name: 'Laundry Liquid Lavender', cat: 'household', price: 260, offer: 225, unit: ProductUnit.LITRE, qty: 14 },
-    { name: 'Herbal Neem Soap Pack', cat: 'personal-care', price: 150, offer: 129, unit: ProductUnit.PACK, qty: 32 },
-    { name: 'Aloe Vera Face Wash', cat: 'personal-care', price: 199, offer: 169, unit: ProductUnit.MILLILITRE, qty: 19 },
-    { name: 'Green Tea Bags Classic', cat: 'beverages', price: 180, offer: 155, unit: ProductUnit.PACK, qty: 30 },
-    { name: 'Extra Virgin Olive Oil', cat: 'groceries', price: 690, offer: 620, unit: ProductUnit.LITRE, qty: 12 },
-    { name: 'Chia Seeds Organic', cat: 'groceries', price: 210, offer: 189, unit: ProductUnit.GRAM, qty: 27 },
-  ];
-
-  const createdBase = Date.now() - sampleProducts.length * 60000;
-  for (let i = 0; i < sampleProducts.length; i++) {
-    const p = sampleProducts[i];
-    const shopId = i % 2 === 0 ? 'shop-freshmart-01' : 'shop-greenbasket-02';
-    const ts = new Date(createdBase + i * 60000).toISOString();
-    const docId = `prod-seed-${String(i + 1).padStart(2, '0')}`;
-    await db.collection(COLLECTIONS.PRODUCTS).doc(docId).set(
-      {
+  const createdBase = Date.now() - SEED_PRODUCTS.length * 60000;
+  for (let i = 0; i < SEED_PRODUCTS.length; i++) {
+    const product = SEED_PRODUCTS[i];
+    const imagePath = await uploadSeedImage(bucket, 'products', shopId, product.image);
+    const timestamp = new Date(createdBase + i * 60000).toISOString();
+    await db
+      .collection(COLLECTIONS.PRODUCTS)
+      .doc(`prod-malabar-${String(i + 1).padStart(2, '0')}`)
+      .set({
         shopId,
-        name: p.name,
-        nameNormalized: normalizeSearchText(p.name),
-        categoryId: p.cat,
-        imagePath: null,
-        sellingPricePaise: toMinorUnits(p.price),
-        offerPricePaise: p.offer !== null ? toMinorUnits(p.offer) : null,
-        unit: p.unit,
-        availableQuantity: p.qty,
-        description: `Fresh quality ${p.name.toLowerCase()} delivered quickly by Vegham partners.`,
-        isAvailable: p.qty > 0,
+        name: product.name,
+        nameNormalized: normalizeSearchText(product.name),
+        categoryId: product.cat,
+        imagePath,
+        sellingPricePaise: toMinorUnits(product.price),
+        offerPricePaise: product.offer !== null ? toMinorUnits(product.offer) : null,
+        unit: product.unit,
+        availableQuantity: product.qty,
+        description: product.description,
+        isAvailable: product.qty > 0,
         isDeleted: false,
-        createdAt: ts,
-        updatedAt: ts,
-      },
-      { merge: true },
-    );
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      });
   }
 
-  await db
-    .collection(COLLECTIONS.DASHBOARD_STATS)
-    .doc(DASHBOARD_SUMMARY_DOC)
-    .set({
-      totalShops: ownerConfigs.length,
-      activeShops: ownerConfigs.filter(
-        (s) => s.approvalStatus === ShopApprovalStatus.APPROVED && s.isActive,
-      ).length,
-      pendingShops: ownerConfigs.filter(
-        (s) => s.approvalStatus === ShopApprovalStatus.PENDING,
-      ).length,
-      rejectedShops: ownerConfigs.filter(
-        (s) => s.approvalStatus === ShopApprovalStatus.REJECTED,
-      ).length,
-      totalProducts: sampleProducts.length,
-      updatedAt: now,
-    });
+  await db.collection(COLLECTIONS.DASHBOARD_STATS).doc(DASHBOARD_SUMMARY_DOC).set({
+    totalShops: 1,
+    activeShops: 1,
+    pendingShops: 0,
+    rejectedShops: 0,
+    totalProducts: SEED_PRODUCTS.length,
+    updatedAt: now,
+  });
 
-  console.log('Seed completed successfully for project:', PROJECT_ID);
+  console.log(`Seed completed for project ${PROJECT_ID}${USING_EMULATOR ? ' (emulator)' : ''}.`);
+  console.log(`Admin login: username "admin" (${ADMIN_EMAIL})`);
+  console.log(`Shop owner login: ${OWNER_EMAIL}`);
 }
 
-seed().catch((err) => {
-  console.error('Seed failed:', err);
+seed().catch((error: unknown) => {
+  console.error('Seed failed:', error);
   process.exit(1);
 });

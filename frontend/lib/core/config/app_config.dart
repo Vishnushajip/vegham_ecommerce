@@ -6,6 +6,17 @@ class AppConfig {
   static const String appName = 'Vegham';
   static const String firebaseProjectId = 'vegham-904ee';
 
+  static const String _emulatorHost = String.fromEnvironment('EMULATOR_HOST');
+
+  static bool get useEmulators =>
+      _emulatorHost.isNotEmpty ||
+      (kIsWeb && (Uri.base.host == 'localhost' || Uri.base.host == '127.0.0.1'));
+  static String get authEmulatorHost =>
+      _emulatorHost.isNotEmpty ? _emulatorHost : Uri.base.host;
+  static const int authEmulatorPort = 9099;
+  static const String adminUsername = 'admin';
+  static const String adminLoginEmail = 'admin@vegham.app';
+
   static const String _envApiBaseUrl = String.fromEnvironment('API_BASE_URL');
 
   static String get apiBaseUrl {
@@ -14,6 +25,9 @@ class AppConfig {
     }
     if (kIsWeb) {
       return '/api/v1';
+    }
+    if (_emulatorHost.isNotEmpty) {
+      return 'http://$_emulatorHost:5000/api/v1';
     }
     return 'https://vegham-904ee.web.app/api/v1';
   }

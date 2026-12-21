@@ -33,7 +33,7 @@ class _AppLoadingState extends State<AppLoading>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1100),
+      duration: const Duration(milliseconds: 1500),
     )..repeat();
   }
 
@@ -43,89 +43,80 @@ class _AppLoadingState extends State<AppLoading>
     super.dispose();
   }
 
+  bool get _isCompact =>
+      widget.mode == AppLoadingMode.button ||
+      widget.mode == AppLoadingMode.inline;
+
   @override
   Widget build(BuildContext context) {
     final reducedMotion =
         MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    final defaultSize = switch (widget.mode) {
-      AppLoadingMode.button => 18.0,
-      AppLoadingMode.inline => 20.0,
-      AppLoadingMode.pagination => 28.0,
-      AppLoadingMode.container => 44.0,
-      AppLoadingMode.fullScreen => 52.0,
-    };
-    final effectiveSize = widget.size ?? defaultSize;
-    final effectiveColor = widget.color ??
-        (widget.mode == AppLoadingMode.button
-            ? AppColors.textOnPrimary
-            : AppColors.primary);
+    final height = widget.size ??
+        switch (widget.mode) {
+          AppLoadingMode.button => 18.0,
+          AppLoadingMode.inline => 20.0,
+          AppLoadingMode.pagination => 44.0,
+          AppLoadingMode.container => 84.0,
+          AppLoadingMode.fullScreen => 120.0,
+        };
+    final onDark = widget.mode == AppLoadingMode.button;
+    final primary = widget.color ??
+        (onDark ? AppColors.textOnPrimary : AppColors.primary);
+    final accent = onDark ? AppColors.textOnPrimary : AppColors.accent;
 
-    final painterWidget = SizedBox(
-      width: effectiveSize,
-      height: effectiveSize,
-      child: reducedMotion
-          ? CustomPaint(
-              painter: _VeghamLoaderPainter(
-                progress: 0.35,
-                color: effectiveColor,
-              ),
-            )
-          : AnimatedBuilder(
-              animation: _controller,
-              builder: (_, __) => CustomPaint(
-                painter: _VeghamLoaderPainter(
-                  progress: _controller.value,
-                  color: effectiveColor,
-                ),
-              ),
+    Widget graphic(double progress) => _isCompact
+        ? CustomPaint(
+            size: Size(height * 1.5, height),
+            painter: _PulseDotsPainter(progress: progress, color: primary),
+          )
+        : CustomPaint(
+            size: Size(height * 2, height),
+            painter: _DeliveryScenePainter(
+              progress: progress,
+              primary: primary,
+              accent: accent,
             ),
-    );
+          );
 
-    if (widget.mode == AppLoadingMode.button ||
-        widget.mode == AppLoadingMode.inline) {
-      return painterWidget;
-    }
+    final animated = reducedMotion
+        ? graphic(0.2)
+        : RepaintBoundary(
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (_, _) => graphic(_controller.value),
+            ),
+          );
 
-    if (widget.mode == AppLoadingMode.pagination) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-        child: Center(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              painterWidget,
-              if (widget.label != null) ...[
-                const SizedBox(width: AppSpacing.xs),
-                Text(widget.label!, style: AppFonts.bodySmall),
-              ],
-            ],
-          ),
-        ),
-      );
-    }
+    if (_isCompact) return animated;
 
+    final label = widget.label;
     final content = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        painterWidget,
-        if (widget.label != null) ...[
-          const SizedBox(height: AppSpacing.sm),
+        animated,
+        if (label != null) ...[
+          const SizedBox(height: AppSpacing.xs),
           Text(
-            widget.label!,
-            style: AppFonts.bodySmall,
+            label,
+            style: AppFonts.bodySmall.copyWith(fontWeight: FontWeight.w600),
             textAlign: TextAlign.center,
           ),
         ],
       ],
     );
 
+    if (widget.mode == AppLoadingMode.pagination) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+        child: Center(child: content),
+      );
+    }
     if (widget.mode == AppLoadingMode.fullScreen) {
       return ColoredBox(
         color: AppColors.background,
         child: Center(child: content),
       );
     }
-
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.xl),
@@ -135,61 +126,151 @@ class _AppLoadingState extends State<AppLoading>
   }
 }
 
-class _VeghamLoaderPainter extends CustomPainter {
-  _VeghamLoaderPainter({required this.progress, required this.color});
+class _PulseDotsPainter extends CustomPainter {
+  _PulseDotsPainter({required this.progress, required this.color});
 
   final double progress;
   final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width * 0.4;
-    final stroke = math.max(2.2, size.width * 0.09);
-
-    final trackPaint = Paint()
-      ..color = color.withValues(alpha: 0.16)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawCircle(center, radius, trackPaint);
-
-    final arcPaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round;
-
-    final startAngle = progress * math.pi * 2;
-    final sweepAngle = math.pi * (0.45 + 0.35 * math.sin(progress * math.pi * 2));
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      startAngle,
-      sweepAngle,
-      false,
-      arcPaint,
-    );
-
-    final pulse = 0.5 + 0.5 * math.sin(progress * math.pi * 2);
-    final dotPaint = Paint()..color = color.withValues(alpha: 0.55 + 0.45 * pulse);
-    final chevronScale = size.width * 0.17;
-    final path = Path()
-      ..moveTo(center.dx - chevronScale * 0.85, center.dy - chevronScale * 0.85)
-      ..lineTo(center.dx, center.dy + chevronScale * 0.75)
-      ..lineTo(center.dx + chevronScale * 0.85, center.dy - chevronScale * 0.85);
-    final vPaint = Paint()
-      ..color = dotPaint.color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(1.8, stroke * 0.72)
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    canvas.drawPath(path, vPaint);
+    final radius = size.height * 0.2;
+    final gap = size.width / 3;
+    for (var i = 0; i < 3; i++) {
+      final phase = (progress * 2 * math.pi) - i * 0.9;
+      final lift = (math.sin(phase) + 1) / 2;
+      final center = Offset(gap * (i + 0.5), size.height / 2 - lift * radius);
+      canvas.drawCircle(
+        center,
+        radius * (0.8 + 0.3 * lift),
+        Paint()..color = color.withValues(alpha: 0.45 + 0.55 * lift),
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(covariant _VeghamLoaderPainter oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.color != color;
+  bool shouldRepaint(covariant _PulseDotsPainter old) =>
+      old.progress != progress || old.color != color;
+}
+
+class _DeliveryScenePainter extends CustomPainter {
+  _DeliveryScenePainter({
+    required this.progress,
+    required this.primary,
+    required this.accent,
+  });
+
+  final double progress;
+  final Color primary;
+  final Color accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final unit = size.height / 100;
+    canvas.save();
+    canvas.scale(unit, unit);
+    final width = size.width / unit;
+
+    final road = Paint()
+      ..color = primary.withValues(alpha: 0.25)
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round;
+    const roadY = 90.0;
+    for (var i = -1; i < 7; i++) {
+      final x = i * 40 - progress * 40;
+      canvas.drawLine(Offset(x, roadY), Offset(x + 18, roadY), road);
+    }
+
+    final speed = Paint()
+      ..color = primary.withValues(alpha: 0.35)
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round;
+    for (var k = 0; k < 3; k++) {
+      final t = (progress + k / 3) % 1;
+      final y = 44.0 + k * 12;
+      final x = 56 - t * 56;
+      canvas.drawLine(
+        Offset(x, y),
+        Offset(x + 10 + 6.0 * (1 - t), y),
+        speed..color = primary.withValues(alpha: 0.4 * (1 - t)),
+      );
+    }
+
+    final bob = math.sin(progress * math.pi * 4) * 1.3;
+    canvas.translate(width / 2 - 100 + 8, bob);
+
+    final body = Paint()..color = primary;
+    final dark = Paint()..color = AppColors.secondary;
+
+    final box = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(34, 28, 32, 28),
+      const Radius.circular(5),
+    );
+    canvas.drawRRect(box, Paint()..color = accent);
+    canvas.drawRect(
+      const Rect.fromLTWH(48, 28, 5, 28),
+      Paint()..color = Colors.white.withValues(alpha: 0.55),
+    );
+
+    final deck = Path()
+      ..moveTo(56, 58)
+      ..lineTo(122, 58)
+      ..quadraticBezierTo(132, 58, 136, 48)
+      ..lineTo(142, 34)
+      ..lineTo(150, 34)
+      ..lineTo(144, 52)
+      ..quadraticBezierTo(140, 66, 124, 66)
+      ..lineTo(56, 66)
+      ..quadraticBezierTo(48, 66, 48, 62)
+      ..quadraticBezierTo(48, 58, 56, 58)
+      ..close();
+    canvas.drawPath(deck, body);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(68, 50, 32, 8),
+        const Radius.circular(4),
+      ),
+      dark,
+    );
+    canvas.drawLine(
+      const Offset(142, 34),
+      const Offset(154, 32),
+      Paint()
+        ..color = AppColors.secondary
+        ..strokeWidth = 3.2
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawCircle(
+      const Offset(150, 49),
+      3,
+      Paint()..color = AppColors.accent,
+    );
+
+    for (final cx in [64.0, 134.0]) {
+      _wheel(canvas, Offset(cx, 78), 12, progress * math.pi * 4);
+    }
+    canvas.restore();
+  }
+
+  void _wheel(Canvas canvas, Offset c, double r, double angle) {
+    canvas.drawCircle(c, r, Paint()..color = AppColors.secondary);
+    canvas.drawCircle(c, r * 0.55, Paint()..color = Colors.white);
+    final spoke = Paint()
+      ..color = AppColors.secondary
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < 3; i++) {
+      final a = angle + i * math.pi / 1.5;
+      canvas.drawLine(c, c + Offset(math.cos(a), math.sin(a)) * r * 0.5, spoke);
+    }
+    canvas.drawCircle(c, 2.2, Paint()..color = AppColors.accent);
+  }
+
+  @override
+  bool shouldRepaint(covariant _DeliveryScenePainter old) =>
+      old.progress != progress ||
+      old.primary != primary ||
+      old.accent != accent;
 }
 
 class AppSkeleton extends StatefulWidget {
@@ -231,7 +312,7 @@ class _AppSkeletonState extends State<AppSkeleton>
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: _controller,
-      builder: (_, __) {
+      builder: (_, _) {
         final color = Color.lerp(
           AppColors.skeletonBase,
           AppColors.skeletonHighlight,
