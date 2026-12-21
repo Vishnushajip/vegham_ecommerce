@@ -34,6 +34,9 @@ These are permanent engineering rules for the Vegham Delivery monorepo (`fronten
   - `AppCachedImage`, `AppImagePicker`
   - `AppDialog`, `AppConfirmationDialog`, `AppBottomSheet`, `AppSnackbar`
   - `AppResponsiveLayout`, `AppResponsiveGrid`, `AppDataTable`, `AppStatusBadge`, `AppPageHeader`, `AppRefreshIndicator`, `AppFilter`, `AppTooltip`
+- **Custom Messenger**: Use a custom animated overlay messenger (`AppMessenger`) tailored for desktop (top-right floating card) and mobile (floating pill) instead of raw `ScaffoldMessenger.showSnackBar`.
+- **Optimistic UI**: Every interactive mutation (approve, reject, activate/deactivate, product availability toggle, delete, create, edit) must update UI state and relevant dashboard counters immediately on user action, execute the API call in the background, and automatically roll back with an error message via `AppMessenger` if the backend fails.
+- **No Unbounded Desktop Widths**: Every list/grid on desktop (including Admin shop products, Shop products, and Shop Management) must use responsive grid cards or properly proportioned containers inside `AppContentContainer` — never full-width stretched rows.
 - Do not use default unstyled `CircularProgressIndicator` or default `DropdownButton` as primary UI components.
 
 ## 4. Responsiveness & Component Width Control
