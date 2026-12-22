@@ -187,63 +187,22 @@ class _AdminShopsViewState extends ConsumerState<AdminShopsView> {
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Wrap(
-                    spacing: AppSpacing.sm,
-                    runSpacing: AppSpacing.sm,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      AppSearchField(
-                        hint: 'Search shop, owner, phone...',
-                        maxWidth: 260,
-                        onChanged: (q) =>
-                            ref.read(adminShopsProvider.notifier).setSearch(q),
-                      ),
-                      AppDropdown<String>(
-                        hint: 'All Categories',
-                        maxWidth: 190,
-                        value: state.categoryId,
-                        allowClear: true,
-                        searchable: true,
-                        items: categories
-                            .where((c) => c.type == 'SHOP' || c.type == 'BOTH')
-                            .map((c) => AppDropdownItem(value: c.id, label: c.name))
-                            .toList(),
-                        onChanged: (v) =>
-                            ref.read(adminShopsProvider.notifier).setCategory(v),
-                      ),
-                      AppDropdown<String>(
-                        hint: 'All Zones',
-                        maxWidth: 150,
-                        value: state.deliveryZone,
-                        allowClear: true,
-                        items: AppConstants.deliveryZones
-                            .map((z) => AppDropdownItem(value: z, label: z))
-                            .toList(),
-                        onChanged: (v) =>
-                            ref.read(adminShopsProvider.notifier).setZone(v),
-                      ),
-                      AppDropdown<String>(
-                        hint: 'All Statuses',
-                        maxWidth: 160,
-                        value: state.approvalStatus,
-                        allowClear: true,
-                        items: ShopApprovalStatus.values
-                            .map(
-                              (s) => AppDropdownItem(
-                                value: s.value,
-                                label: s.label,
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (v) =>
-                            ref.read(adminShopsProvider.notifier).setStatus(v),
-                      ),
-                    ],
-                  ),
-                ),
+              _ShopsFilterBar(
+                state: state,
+                categories: categories,
+                onSearchChanged: (q) =>
+                    ref.read(adminShopsProvider.notifier).setSearch(q),
+                onCategoryChanged: (v) =>
+                    ref.read(adminShopsProvider.notifier).setCategory(v),
+                onZoneChanged: (v) =>
+                    ref.read(adminShopsProvider.notifier).setZone(v),
+                onStatusChanged: (v) =>
+                    ref.read(adminShopsProvider.notifier).setStatus(v),
+                onClearAll: () {
+                  ref.read(adminShopsProvider.notifier).setCategory(null);
+                  ref.read(adminShopsProvider.notifier).setZone(null);
+                  ref.read(adminShopsProvider.notifier).setStatus(null);
+                },
               ),
               const SizedBox(height: AppSpacing.md),
               if (state.isLoading)
@@ -470,7 +429,138 @@ class _AdminShopsViewState extends ConsumerState<AdminShopsView> {
   }
 }
 
-class _ShopMobileCard extends StatelessWidget {
+class _ShopsFilterBar extends StatelessWidget {
+  const _ShopsFilterBar({
+    required this.state,
+    required this.categories,
+    required this.onSearchChanged,
+    required this.onCategoryChanged,
+    required this.onZoneChanged,
+    required this.onStatusChanged,
+    required this.onClearAll,
+  });
+
+  final ShopsListState state;
+  final List<CategoryModel> categories;
+  final ValueChanged<String> onSearchChanged;
+  final ValueChanged<String?> onCategoryChanged;
+  final ValueChanged<String?> onZoneChanged;
+  final ValueChanged<String?> onStatusChanged;
+  final VoidCallback onClearAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final isMobile = AppBreakpoints.isMobile(context);
+    final hasActiveFilters = state.categoryId != null ||
+        state.deliveryZone != null ||
+        state.approvalStatus != null;
+
+    final categoryDropdown = AppDropdown<String>(
+      hint: 'All Categories',
+      maxWidth: 200,
+      value: state.categoryId,
+      allowClear: true,
+      searchable: true,
+      items: categories
+          .where((c) => c.type == 'SHOP' || c.type == 'BOTH')
+          .map((c) => AppDropdownItem(value: c.id, label: c.name))
+          .toList(),
+      onChanged: onCategoryChanged,
+    );
+
+    final zoneDropdown = AppDropdown<String>(
+      hint: 'All Zones',
+      maxWidth: 155,
+      value: state.deliveryZone,
+      allowClear: true,
+      items: AppConstants.deliveryZones
+          .map((z) => AppDropdownItem(value: z, label: z))
+          .toList(),
+      onChanged: onZoneChanged,
+    );
+
+    final statusDropdown = AppDropdown<String>(
+      hint: 'All Statuses',
+      maxWidth: 165,
+      value: state.approvalStatus,
+      allowClear: true,
+      items: ShopApprovalStatus.values
+          .map((s) => AppDropdownItem(value: s.value, label: s.label))
+          .toList(),
+      onChanged: onStatusChanged,
+    );
+
+    return Container(
+      padding: EdgeInsets.all(isMobile ? AppSpacing.sm : AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadius.xlAll,
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.secondary.withValues(alpha: 0.04),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: isMobile
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppSearchField(
+                  hint: 'Search shop, owner, phone...',
+                  onChanged: onSearchChanged,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                categoryDropdown,
+                const SizedBox(height: AppSpacing.xs),
+                Row(
+                  children: [
+                    Expanded(child: zoneDropdown),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(child: statusDropdown),
+                  ],
+                ),
+                if (hasActiveFilters) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: onClearAll,
+                      icon: const Icon(Icons.filter_alt_off_rounded, size: 16),
+                      label: const Text('Clear filters'),
+                    ),
+                  ),
+                ],
+              ],
+            )
+          : Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                AppSearchField(
+                  hint: 'Search shop, owner, phone...',
+                  maxWidth: 340,
+                  onChanged: onSearchChanged,
+                ),
+                categoryDropdown,
+                zoneDropdown,
+                statusDropdown,
+                if (hasActiveFilters)
+                  TextButton.icon(
+                    onPressed: onClearAll,
+                    icon: const Icon(Icons.filter_alt_off_rounded, size: 16),
+                    label: const Text('Clear'),
+                  ),
+              ],
+            ),
+    );
+  }
+}
+
+class _ShopMobileCard extends StatefulWidget {
   const _ShopMobileCard({
     required this.shop,
     required this.categoryName,
@@ -490,97 +580,185 @@ class _ShopMobileCard extends StatelessWidget {
   final VoidCallback onViewProducts;
 
   @override
+  State<_ShopMobileCard> createState() => _ShopMobileCardState();
+}
+
+class _ShopMobileCardState extends State<_ShopMobileCard> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
+    final shop = widget.shop;
     final statusTone = switch (shop.approvalStatus) {
       ShopApprovalStatus.approved => AppBadgeTone.success,
       ShopApprovalStatus.pending => AppBadgeTone.warning,
       ShopApprovalStatus.rejected => AppBadgeTone.error,
     };
 
-    return Card(
-      child: Padding(
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        transform: Matrix4.translationValues(0, _hovered ? -2 : 0, 0),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: AppRadius.xlAll,
+          border: Border.all(
+            color: _hovered
+                ? AppColors.primary.withValues(alpha: 0.35)
+                : AppColors.border,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: _hovered
+                  ? AppColors.primary.withValues(alpha: 0.10)
+                  : AppColors.secondary.withValues(alpha: 0.04),
+              blurRadius: _hovered ? 22 : 12,
+              offset: Offset(0, _hovered ? 8 : 3),
+            ),
+          ],
+        ),
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 AppCachedImage(
                   storagePath: shop.photographPath,
-                  width: 52,
-                  height: 52,
+                  width: 56,
+                  height: 56,
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(shop.shopName, style: AppFonts.heading),
+                      Text(
+                        shop.shopName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppFonts.heading,
+                      ),
+                      const SizedBox(height: 2),
                       Text(
                         '${shop.ownerName} • ${shop.deliveryZone}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: AppFonts.note,
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          AppStatusBadge(
+                            label: shop.approvalStatus.label,
+                            tone: statusTone,
+                          ),
+                          if (shop.approvalStatus ==
+                              ShopApprovalStatus.approved)
+                            AppStatusBadge(
+                              label: shop.isActive ? 'Active' : 'Inactive',
+                              tone: shop.isActive
+                                  ? AppBadgeTone.info
+                                  : AppBadgeTone.neutral,
+                            ),
+                        ],
                       ),
                     ],
                   ),
-                ),
-                AppStatusBadge(
-                  label: shop.approvalStatus.label,
-                  tone: statusTone,
                 ),
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              '$categoryName • ${shop.mobileNumber}',
-              style: AppFonts.hint,
+              '${widget.categoryName} • ${shop.mobileNumber}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppFonts.hint.copyWith(color: AppColors.textSecondary),
             ),
-            Text(shop.address, style: AppFonts.hint),
+            const SizedBox(height: 2),
+            SizedBox(
+              height: 36,
+              child: Text(
+                shop.address,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppFonts.hint,
+              ),
+            ),
             if (shop.rejectionReason != null &&
                 shop.rejectionReason!.isNotEmpty) ...[
               const SizedBox(height: AppSpacing.xs),
               Text(
                 'Reason: ${shop.rejectionReason}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: AppFonts.hint.copyWith(color: AppColors.error),
               ),
             ],
             const SizedBox(height: AppSpacing.sm),
-            Wrap(
-              spacing: AppSpacing.xs,
-              runSpacing: AppSpacing.xs,
+            const Divider(height: 1),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
               children: [
-                AppButton(
-                  label: 'Products',
-                  variant: AppButtonVariant.outlined,
-                  icon: Icons.inventory_2_outlined,
-                  height: 36,
-                  onPressed: onViewProducts,
+                Expanded(
+                  child: AppButton(
+                    label: 'Products',
+                    variant: AppButtonVariant.outlined,
+                    icon: Icons.inventory_2_outlined,
+                    height: 36,
+                    onPressed: widget.onViewProducts,
+                  ),
                 ),
-                AppButton(
-                  label: 'Edit',
-                  variant: AppButtonVariant.outlined,
-                  height: 36,
-                  onPressed: onEdit,
+                const SizedBox(width: AppSpacing.xs),
+                AppIconButton(
+                  icon: Icons.edit_outlined,
+                  tooltip: 'Edit Shop',
+                  size: 36,
+                  onPressed: widget.onEdit,
                 ),
-                if (shop.approvalStatus != ShopApprovalStatus.approved)
-                  AppButton(
-                    label: 'Approve',
-                    height: 36,
-                    onPressed: onApprove,
+                if (shop.approvalStatus != ShopApprovalStatus.approved) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  AppIconButton(
+                    icon: Icons.check_rounded,
+                    color: AppColors.success,
+                    backgroundColor: AppColors.successSurface,
+                    tooltip: 'Approve Shop',
+                    size: 36,
+                    onPressed: widget.onApprove,
                   ),
-                if (shop.approvalStatus != ShopApprovalStatus.rejected)
-                  AppButton(
-                    label: 'Reject',
-                    variant: AppButtonVariant.danger,
-                    height: 36,
-                    onPressed: onReject,
+                ],
+                if (shop.approvalStatus != ShopApprovalStatus.rejected) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  AppIconButton(
+                    icon: Icons.close_rounded,
+                    color: AppColors.error,
+                    backgroundColor: AppColors.errorSurface,
+                    tooltip: 'Reject Shop',
+                    size: 36,
+                    onPressed: widget.onReject,
                   ),
-                if (shop.approvalStatus == ShopApprovalStatus.approved)
-                  AppButton(
-                    label: shop.isActive ? 'Deactivate' : 'Activate',
-                    variant: AppButtonVariant.secondary,
-                    height: 36,
-                    onPressed: onToggleActive,
+                ],
+                if (shop.approvalStatus == ShopApprovalStatus.approved) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  AppIconButton(
+                    icon: shop.isActive
+                        ? Icons.pause_circle_outline_rounded
+                        : Icons.play_circle_outline_rounded,
+                    color: shop.isActive ? AppColors.warning : AppColors.success,
+                    backgroundColor: shop.isActive
+                        ? AppColors.warningSurface
+                        : AppColors.successSurface,
+                    tooltip: shop.isActive ? 'Deactivate Shop' : 'Activate Shop',
+                    size: 36,
+                    onPressed: widget.onToggleActive,
                   ),
+                ],
               ],
             ),
           ],

@@ -17,6 +17,7 @@ class AppDialog {
     required Widget child,
     double maxWidth = AppBreakpoints.dialogMaxWidth,
   }) {
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.90;
     return showDialog<T>(
       context: context,
       barrierColor: AppColors.overlay,
@@ -26,29 +27,36 @@ class AppDialog {
         insetPadding: const EdgeInsets.all(AppSpacing.md),
         shape: RoundedRectangleBorder(borderRadius: AppRadius.xlAll),
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: maxWidth),
+          constraints: BoxConstraints(
+            maxWidth: maxWidth,
+            maxHeight: maxHeight,
+          ),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(title, style: AppFonts.sectionTitle),
-                      ),
-                      IconButton(
-                        onPressed: () => Navigator.of(ctx).pop(),
-                        icon: const Icon(Icons.close_rounded, size: 20),
-                      ),
-                    ],
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(title, style: AppFonts.sectionTitle),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      icon: const Icon(Icons.close_rounded, size: 20),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                const Divider(height: 1),
+                const SizedBox(height: AppSpacing.md),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: child,
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  child,
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

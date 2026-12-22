@@ -19,6 +19,7 @@ class _RouterRefreshNotifier extends ChangeNotifier {
 final appRouterProvider = Provider<GoRouter>((ref) {
   final refreshNotifier = _RouterRefreshNotifier(ref);
   ref.onDispose(refreshNotifier.dispose);
+  String? pendingLocation;
 
   return GoRouter(
     navigatorKey: rootNavigatorKey,
@@ -29,21 +30,30 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final location = state.matchedLocation;
 
       if (auth.isInitializing) {
-        return location == '/splash' ? null : '/splash';
+        if (location != '/splash') {
+          pendingLocation = location;
+          return '/splash';
+        }
+        return null;
       }
 
       if (!auth.isAuthenticated) {
-        if (location == '/login' ||
-            location == '/admin/login' ||
-            location == '/register') {
-          return null;
+        final target = location == '/splash' ? pendingLocation : location;
+        if (location == '/splash') {
+          pendingLocation = null;
         }
-        if (location.startsWith('/admin')) {
+        if (target == '/login' ||
+            target == '/admin/login' ||
+            target == '/register') {
+          return location == target ? null : target;
+        }
+        if (target != null && target.startsWith('/admin')) {
           return '/admin/login';
         }
         return '/login';
       }
 
+      pendingLocation = null;
       final targetHome = auth.user!.isAdmin ? '/admin' : '/shop';
       if (location == '/login' ||
           location == '/admin/login' ||

@@ -4,6 +4,7 @@ import '../../../../core/config/app_config.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_fonts.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/layouts/app_layout_widgets.dart';
 import '../../../../core/widgets/loaders/app_loading.dart';
 import '../../../../core/widgets/states/app_states.dart';
@@ -99,11 +100,41 @@ class _AdminShopProductsViewState extends ConsumerState<AdminShopProductsView> {
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Text('${widget.shop.shopName} — Products', style: AppFonts.heading),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Shops',
+                  style: AppFonts.hint.copyWith(color: AppColors.primary),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 16,
+                  color: AppColors.textMuted,
+                ),
+                Flexible(
+                  child: Text(
+                    widget.shop.shopName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppFonts.hint.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 16,
+                  color: AppColors.textMuted,
+                ),
+                Text('Products', style: AppFonts.hint),
+              ],
+            ),
             Text(
               '${widget.shop.deliveryZone} • ${widget.shop.address}',
-              style: AppFonts.hint,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppFonts.note,
             ),
           ],
         ),
@@ -199,7 +230,9 @@ class _AdminProductCard extends StatelessWidget {
                       Row(
                         children: [
                           Text(
-                            '₹${product.offerPrice ?? product.sellingPrice}',
+                            AppFormatters.price(
+                              product.offerPrice ?? product.sellingPrice,
+                            ),
                             style: AppFonts.sectionTitle.copyWith(
                               color: AppColors.primary,
                             ),
@@ -207,7 +240,7 @@ class _AdminProductCard extends StatelessWidget {
                           if (product.hasOffer) ...[
                             const SizedBox(width: 6),
                             Text(
-                              '₹${product.sellingPrice}',
+                              AppFormatters.price(product.sellingPrice),
                               style: AppFonts.note.copyWith(
                                 decoration: TextDecoration.lineThrough,
                                 color: AppColors.textMuted,
@@ -230,7 +263,7 @@ class _AdminProductCard extends StatelessWidget {
                           ),
                           const Spacer(),
                           Text(
-                            'Qty: ${product.availableQuantity}',
+                            'Qty: ${AppFormatters.quantity(product.availableQuantity)}',
                             style: AppFonts.hint,
                           ),
                         ],
@@ -241,11 +274,14 @@ class _AdminProductCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
-            Text(
-              product.description,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppFonts.note,
+            SizedBox(
+              height: 38,
+              child: Text(
+                product.description,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppFonts.note,
+              ),
             ),
           ],
         ),

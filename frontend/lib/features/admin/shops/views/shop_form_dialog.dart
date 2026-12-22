@@ -123,31 +123,42 @@ class _ShopFormDialogState extends ConsumerState<ShopFormDialog> {
             validator: (v) => AppValidators.minLength(v, 2, label: 'Owner name'),
           ),
           const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              SizedBox(
-                width: 280,
-                child: AppTextField(
-                  controller: _mobile,
-                  label: 'Mobile Number',
-                  hint: '+919876543210',
-                  keyboardType: TextInputType.phone,
-                  validator: AppValidators.phone,
-                ),
-              ),
-              SizedBox(
-                width: 280,
-                child: AppTextField(
-                  controller: _email,
-                  label: 'Email Address',
-                  hint: 'shop@example.com',
-                  keyboardType: TextInputType.emailAddress,
-                  validator: AppValidators.email,
-                ),
-              ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final twoCol = constraints.maxWidth >= 460;
+              final mobileField = AppTextField(
+                controller: _mobile,
+                label: 'Mobile Number',
+                hint: '+919876543210',
+                keyboardType: TextInputType.phone,
+                validator: AppValidators.phone,
+              );
+              final emailField = AppTextField(
+                controller: _email,
+                label: 'Email Address',
+                hint: 'shop@example.com',
+                keyboardType: TextInputType.emailAddress,
+                validator: AppValidators.email,
+              );
+              if (!twoCol) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    mobileField,
+                    const SizedBox(height: AppSpacing.sm),
+                    emailField,
+                  ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: mobileField),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(child: emailField),
+                ],
+              );
+            },
           ),
           const SizedBox(height: AppSpacing.sm),
           Wrap(

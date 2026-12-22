@@ -57,7 +57,7 @@ class AppDropdown<T> extends StatelessWidget {
     final isMobile = AppBreakpoints.isMobile(context);
 
     if (isMobile) {
-      final result = await showModalBottomSheet<T?>(
+      final result = await showModalBottomSheet<Object?>(
         context: context,
         isScrollControlled: true,
         backgroundColor: AppColors.surface,
@@ -74,12 +74,10 @@ class AppDropdown<T> extends StatelessWidget {
           allowClear: allowClear,
         ),
       );
-      if (result != null || (allowClear && context.mounted)) {
-        if (result == _clearSentinel) {
-          onChanged(null);
-        } else if (result != null) {
-          onChanged(result);
-        }
+      if (result == _clearSentinel) {
+        onChanged(null);
+      } else if (result is T) {
+        onChanged(result);
       }
       return;
     }

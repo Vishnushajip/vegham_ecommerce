@@ -75,7 +75,17 @@ export async function createConfiguredExpressApp(): Promise<Express> {
   expressApp.use('/api/v1/uploads', uploadLimiter);
   expressApp.use('/api/v1', globalLimiter);
 
-  expressApp.get('/api/v1/security/handshake', (_req, res) => {
+  expressApp.get('/api/v1/security/handshake', (req, res) => {
+    const origin = req.headers.origin;
+    if (
+      origin &&
+      (config.allowedOrigins.includes(origin) ||
+        /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin))
+    ) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader('Vary', 'Origin');
+    }
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       success: true,

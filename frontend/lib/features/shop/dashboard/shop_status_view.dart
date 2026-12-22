@@ -6,6 +6,7 @@ import '../../../core/theme/app_fonts.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/buttons/app_button.dart';
 import '../../../core/widgets/layouts/app_layout_widgets.dart';
+import '../../../core/widgets/layouts/app_profile_menu.dart';
 import '../../../core/widgets/states/app_states.dart';
 import '../../auth/viewmodels/auth_viewmodel.dart';
 import '../../shared/models/domain_models.dart';
@@ -43,19 +44,33 @@ class ShopStatusView extends ConsumerWidget {
                 AppBadgeTone.neutral,
               );
 
+    final user = ref.watch(authProvider).user;
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const AppBrandMark(size: 32),
         actions: [
-          IconButton(
-            tooltip: 'Logout',
-            onPressed: () => ref.read(authProvider.notifier).logout(),
-            icon: const Icon(Icons.logout_rounded, color: AppColors.icon),
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.sm),
+            child: AppProfileMenuButton(
+              name: user?.name ?? shop.ownerName,
+              email: user?.email ?? shop.email,
+              roleLabel: 'Shop Owner',
+              subtitle: shop.deliveryZone,
+              compact: true,
+              onLogout: () => ref.read(authProvider.notifier).logout(),
+            ),
           ),
         ],
       ),
-      body: Center(
+      body: AppRefreshIndicator(
+        onRefresh: () => ref.read(authProvider.notifier).refreshProfile(),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
           child: Padding(
@@ -122,6 +137,10 @@ class ShopStatusView extends ConsumerWidget {
                     ),
                   ],
                 ),
+              ),
+            ),
+          ),
+        ),
               ),
             ),
           ),

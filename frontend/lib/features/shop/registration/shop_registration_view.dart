@@ -12,6 +12,7 @@ import '../../../core/widgets/dialogs/app_dialogs.dart';
 import '../../../core/widgets/dropdowns/app_dropdown.dart';
 import '../../../core/widgets/inputs/app_text_field.dart';
 import '../../../core/widgets/layouts/app_layout_widgets.dart';
+import '../../../core/widgets/layouts/app_profile_menu.dart';
 import '../../../services/location/location_service.dart';
 import '../../../services/storage/image_upload_service.dart';
 import '../../admin/shops/repositories/shop_repository.dart';
@@ -153,15 +154,22 @@ class _ShopRegistrationViewState extends ConsumerState<ShopRegistrationView> {
         .where((c) => c.type == 'SHOP' || c.type == 'BOTH')
         .toList();
 
+    final user = ref.watch(authProvider).user;
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Register Your Shop'),
         actions: [
-          IconButton(
-            tooltip: 'Logout',
-            onPressed: () => ref.read(authProvider.notifier).logout(),
-            icon: const Icon(Icons.logout_rounded, color: AppColors.icon),
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.sm),
+            child: AppProfileMenuButton(
+              name: user?.name ?? 'Shop Owner',
+              email: user?.email ?? '',
+              roleLabel: 'Shop Owner',
+              subtitle: 'New Registration',
+              compact: true,
+              onLogout: () => ref.read(authProvider.notifier).logout(),
+            ),
           ),
         ],
       ),
@@ -225,31 +233,42 @@ class _ShopRegistrationViewState extends ConsumerState<ShopRegistrationView> {
                           AppValidators.minLength(v, 2, label: 'Owner name'),
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    Wrap(
-                      spacing: AppSpacing.md,
-                      runSpacing: AppSpacing.md,
-                      children: [
-                        SizedBox(
-                          width: 300,
-                          child: AppTextField(
-                            controller: _mobile,
-                            label: 'Mobile Number',
-                            hint: '+919876543210',
-                            keyboardType: TextInputType.phone,
-                            validator: AppValidators.phone,
-                          ),
-                        ),
-                        SizedBox(
-                          width: 300,
-                          child: AppTextField(
-                            controller: _email,
-                            label: 'Email Address',
-                            hint: 'owner@example.com',
-                            keyboardType: TextInputType.emailAddress,
-                            validator: AppValidators.email,
-                          ),
-                        ),
-                      ],
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final twoCol = constraints.maxWidth >= 500;
+                        final mobileField = AppTextField(
+                          controller: _mobile,
+                          label: 'Mobile Number',
+                          hint: '+919876543210',
+                          keyboardType: TextInputType.phone,
+                          validator: AppValidators.phone,
+                        );
+                        final emailField = AppTextField(
+                          controller: _email,
+                          label: 'Email Address',
+                          hint: 'owner@example.com',
+                          keyboardType: TextInputType.emailAddress,
+                          validator: AppValidators.email,
+                        );
+                        if (!twoCol) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              mobileField,
+                              const SizedBox(height: AppSpacing.md),
+                              emailField,
+                            ],
+                          );
+                        }
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: mobileField),
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(child: emailField),
+                          ],
+                        );
+                      },
                     ),
                     const SizedBox(height: AppSpacing.md),
                     Wrap(

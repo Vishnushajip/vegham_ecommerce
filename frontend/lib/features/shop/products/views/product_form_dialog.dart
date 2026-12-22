@@ -197,43 +197,63 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              SizedBox(
-                width: 190,
-                child: AppTextField(
-                  controller: _sellingPrice,
-                  label: 'Selling Price (₹)',
-                  hint: '120',
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  validator: (v) =>
-                      AppValidators.positivePrice(v, label: 'Selling price'),
-                ),
-              ),
-              SizedBox(
-                width: 190,
-                child: AppTextField(
-                  controller: _offerPrice,
-                  label: 'Offer Price (₹)',
-                  hint: 'Optional',
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  validator: (v) =>
-                      AppValidators.offerPrice(v, _sellingPrice.text),
-                ),
-              ),
-              SizedBox(
-                width: 180,
-                child: AppTextField(
-                  controller: _quantity,
-                  label: 'Available Quantity',
-                  hint: '10',
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  validator: AppValidators.nonNegativeQuantity,
-                ),
-              ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final threeCol = constraints.maxWidth >= 520;
+              final sellingField = AppTextField(
+                controller: _sellingPrice,
+                label: 'Selling Price (₹)',
+                hint: '120',
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                validator: (v) =>
+                    AppValidators.positivePrice(v, label: 'Selling price'),
+              );
+              final offerField = AppTextField(
+                controller: _offerPrice,
+                label: 'Offer Price (₹)',
+                hint: 'Optional',
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                validator: (v) =>
+                    AppValidators.offerPrice(v, _sellingPrice.text),
+              );
+              final qtyField = AppTextField(
+                controller: _quantity,
+                label: 'Available Quantity',
+                hint: '10',
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                validator: AppValidators.nonNegativeQuantity,
+              );
+              if (threeCol) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: sellingField),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(child: offerField),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(child: qtyField),
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: sellingField),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(child: offerField),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  qtyField,
+                ],
+              );
+            },
           ),
           const SizedBox(height: AppSpacing.sm),
           AppTextField(

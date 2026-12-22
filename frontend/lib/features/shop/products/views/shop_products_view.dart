@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/config/app_config.dart';
+import '../../../../core/responsive/app_breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_fonts.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/utils/formatters.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/dialogs/app_dialogs.dart';
 import '../../../../core/widgets/dropdowns/app_dropdown.dart';
 import '../../../../core/widgets/inputs/app_text_field.dart';
 import '../../../../core/widgets/layouts/app_layout_widgets.dart';
+import '../../../../core/widgets/layouts/app_profile_menu.dart';
 import '../../../../core/widgets/loaders/app_loading.dart';
 import '../../../../core/widgets/states/app_states.dart';
 import '../../../../services/connectivity/connectivity_service.dart';
@@ -29,6 +32,7 @@ class ShopProductsView extends ConsumerStatefulWidget {
 
 class _ShopProductsViewState extends ConsumerState<ShopProductsView> {
   final _scrollController = ScrollController();
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
 
   @override
   void initState() {
@@ -120,31 +124,76 @@ class _ShopProductsViewState extends ConsumerState<ShopProductsView> {
   Widget build(BuildContext context) {
     final state = ref.watch(shopProductsProvider);
     final network = ref.watch(connectivityProvider);
+    final user = ref.watch(authProvider).user;
+    final isMobile = AppBreakpoints.isMobile(context);
     final categories = (ref.watch(categoriesProvider).valueOrNull ?? [])
         .where((c) => c.type == 'PRODUCT' || c.type == 'BOTH')
         .toList();
     final categoryNames = {for (final c in categories) c.id: c.name};
 
+    final activeFilterCount =
+        (state.categoryId != null ? 1 : 0) + (state.isAvailable != null ? 1 : 0);
+
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: AppColors.background,
+      endDrawer: _ProductFilterSidebar(
+        categories: categories,
+        selectedCategoryId: state.categoryId,
+        selectedAvailability: state.isAvailable,
+        onApply: (categoryId, isAvailable) {
+          final notifier = ref.read(shopProductsProvider.notifier);
+          notifier.setCategory(categoryId);
+          notifier.setAvailability(isAvailable);
+        },
+        onClearAll: () {
+          final notifier = ref.read(shopProductsProvider.notifier);
+          notifier.setCategory(null);
+          notifier.setAvailability(null);
+        },
+      ),
       appBar: AppBar(
+        backgroundColor: AppColors.surface,
+        elevation: 0,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: AppColors.border),
+        ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Text(widget.shop.shopName, style: AppFonts.heading),
-            Text(widget.shop.deliveryZone, style: AppFonts.hint),
+            Text(
+              widget.shop.shopName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppFonts.heading,
+            ),
+            Text(
+              widget.shop.deliveryZone,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppFonts.hint,
+            ),
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: () => ref.read(shopProductsProvider.notifier).refresh(),
-            icon: const Icon(Icons.refresh_rounded, color: AppColors.icon),
-          ),
-          IconButton(
-            tooltip: 'Logout',
-            onPressed: () => ref.read(authProvider.notifier).logout(),
-            icon: const Icon(Icons.logout_rounded, color: AppColors.icon),
+          if (!isMobile)
+            IconButton(
+              tooltip: 'Refresh Products',
+              onPressed: () => ref.read(shopProductsProvider.notifier).refresh(),
+              icon: const Icon(Icons.refresh_rounded, color: AppColors.icon),
+            ),
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.sm),
+            child: AppProfileMenuButton(
+              name: user?.name ?? widget.shop.ownerName,
+              email: user?.email ?? widget.shop.email,
+              roleLabel: 'Shop Owner',
+              subtitle: widget.shop.deliveryZone,
+              compact: isMobile,
+              onLogout: () => ref.read(authProvider.notifier).logout(),
+            ),
           ),
         ],
       ),
@@ -165,8 +214,93 @@ class _ShopProductsViewState extends ConsumerState<ShopProductsView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: AppSearchField(
+                              hint: 'Search products...',
+                              maxWidth: isMobile ? null : 420,
+                              onChanged: (q) => ref
+                                  .read(shopProductsProvider.notifier)
+                                  .setSearch(q),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                          _FilterSidebarButton(
+                            activeCount: activeFilterCount,
+                            showLabel: !isMobile,
+                            onPressed: () =>
+                                _scaffoldKey.currentState?.openEndDrawer(),
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                          if (isMobile)
+                            AppIconButton(
+                              icon: Icons.add_rounded,
+                              tooltip: 'Add Product',
+                              color: AppColors.textOnPrimary,
+                              backgroundColor: AppColors.primary,
+                              size: 48,
+                              onPressed: _handleAdd,
+                            )
+                          else
+                            AppButton(
+                              label: 'Add Product',
+                              icon: Icons.add_rounded,
+                              height: 48,
+                              onPressed: _handleAdd,
+                            ),
+                        ],
+                      ),
+                      if (activeFilterCount > 0) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        Wrap(
+                          spacing: AppSpacing.xs,
+                          runSpacing: AppSpacing.xs,
+                          children: [
+                            if (state.categoryId != null)
+                              InputChip(
+                                label: Text(
+                                  categoryNames[state.categoryId] ??
+                                      state.categoryId!,
+                                  style: AppFonts.hint.copyWith(
+                                    color: AppColors.primaryDark,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                backgroundColor: AppColors.primarySurface,
+                                side: BorderSide.none,
+                                deleteIconColor: AppColors.primaryDark,
+                                onDeleted: () => ref
+                                    .read(shopProductsProvider.notifier)
+                                    .setCategory(null),
+                              ),
+                            if (state.isAvailable != null)
+                              InputChip(
+                                label: Text(
+                                  state.isAvailable!
+                                      ? 'Available'
+                                      : 'Out of Stock',
+                                  style: AppFonts.hint.copyWith(
+                                    color: AppColors.primaryDark,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                backgroundColor: AppColors.primarySurface,
+                                side: BorderSide.none,
+                                deleteIconColor: AppColors.primaryDark,
+                                onDeleted: () => ref
+                                    .read(shopProductsProvider.notifier)
+                                    .setAvailability(null),
+                              ),
+                          ],
+                        ),
+                      ],
+                      const SizedBox(height: AppSpacing.sm),
                       Container(
-                        padding: const EdgeInsets.all(AppSpacing.md),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                          vertical: AppSpacing.xs,
+                        ),
                         decoration: BoxDecoration(
                           color: AppColors.surface,
                           borderRadius: AppRadius.lgAll,
@@ -176,8 +310,8 @@ class _ShopProductsViewState extends ConsumerState<ShopProductsView> {
                           children: [
                             AppCachedImage(
                               storagePath: widget.shop.photographPath,
-                              width: 54,
-                              height: 54,
+                              width: 38,
+                              height: 38,
                             ),
                             const SizedBox(width: AppSpacing.sm),
                             Expanded(
@@ -186,11 +320,13 @@ class _ShopProductsViewState extends ConsumerState<ShopProductsView> {
                                 children: [
                                   Text(
                                     widget.shop.shopName,
-                                    style: AppFonts.heading,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppFonts.label,
                                   ),
                                   Text(
                                     '${widget.shop.deliveryZone} • ${widget.shop.address}',
-                                    maxLines: 2,
+                                    maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: AppFonts.hint,
                                   ),
@@ -203,69 +339,6 @@ class _ShopProductsViewState extends ConsumerState<ShopProductsView> {
                               tone: AppBadgeTone.success,
                             ),
                           ],
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      AppPageHeader(
-                        title: 'Products',
-                        subtitle: 'Manage pricing, stock, and availability.',
-                        trailing: AppButton(
-                          label: 'Add Product',
-                          icon: Icons.add_rounded,
-                          onPressed: _handleAdd,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(AppSpacing.md),
-                          child: Wrap(
-                            spacing: AppSpacing.sm,
-                            runSpacing: AppSpacing.sm,
-                            children: [
-                              AppSearchField(
-                                hint: 'Search products...',
-                                onChanged: (q) => ref
-                                    .read(shopProductsProvider.notifier)
-                                    .setSearch(q),
-                              ),
-                              AppDropdown<String>(
-                                hint: 'All Categories',
-                                value: state.categoryId,
-                                allowClear: true,
-                                searchable: true,
-                                items: categories
-                                    .map(
-                                      (c) => AppDropdownItem(
-                                        value: c.id,
-                                        label: c.name,
-                                      ),
-                                    )
-                                    .toList(),
-                                onChanged: (v) => ref
-                                    .read(shopProductsProvider.notifier)
-                                    .setCategory(v),
-                              ),
-                              AppDropdown<bool>(
-                                hint: 'All Stock',
-                                value: state.isAvailable,
-                                allowClear: true,
-                                items: const [
-                                  AppDropdownItem(
-                                    value: true,
-                                    label: 'Available',
-                                  ),
-                                  AppDropdownItem(
-                                    value: false,
-                                    label: 'Out of Stock',
-                                  ),
-                                ],
-                                onChanged: (v) => ref
-                                    .read(shopProductsProvider.notifier)
-                                    .setAvailability(v),
-                              ),
-                            ],
-                          ),
                         ),
                       ),
                       const SizedBox(height: AppSpacing.md),
@@ -399,7 +472,9 @@ class _ProductCard extends StatelessWidget {
             Row(
               children: [
                 Text(
-                  '₹${product.offerPrice ?? product.sellingPrice}',
+                  AppFormatters.price(
+                    product.offerPrice ?? product.sellingPrice,
+                  ),
                   style: AppFonts.sectionTitle.copyWith(
                     color: AppColors.primary,
                   ),
@@ -407,7 +482,7 @@ class _ProductCard extends StatelessWidget {
                 if (product.hasOffer) ...[
                   const SizedBox(width: 6),
                   Text(
-                    '₹${product.sellingPrice}',
+                    AppFormatters.price(product.sellingPrice),
                     style: AppFonts.note.copyWith(
                       decoration: TextDecoration.lineThrough,
                       color: AppColors.textMuted,
@@ -417,22 +492,25 @@ class _ProductCard extends StatelessWidget {
                 Text(' / ${product.unit}', style: AppFonts.hint),
                 const Spacer(),
                 Text(
-                  'Qty: ${product.availableQuantity}',
+                  'Qty: ${AppFormatters.quantity(product.availableQuantity)}',
                   style: AppFonts.hint,
                 ),
               ],
             ),
             const SizedBox(height: AppSpacing.xs),
-            Text(
-              product.description,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppFonts.note,
+            SizedBox(
+              height: 38,
+              child: Text(
+                product.description,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppFonts.note,
+              ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            Wrap(
-              spacing: AppSpacing.xs,
-              runSpacing: AppSpacing.xs,
+            const Divider(height: 1),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
               children: [
                 AppButton(
                   label: 'Edit',
@@ -440,15 +518,30 @@ class _ProductCard extends StatelessWidget {
                   height: 34,
                   onPressed: onEdit,
                 ),
-                AppButton(
-                  label: product.isAvailable ? 'Mark OOS' : 'Mark Available',
-                  variant: AppButtonVariant.secondary,
-                  height: 34,
-                  onPressed: onToggle,
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: product.availableQuantity <= 0
+                      ? AppButton(
+                          label: 'Restock',
+                          variant: AppButtonVariant.secondary,
+                          icon: Icons.add_box_outlined,
+                          height: 34,
+                          onPressed: onEdit,
+                        )
+                      : AppButton(
+                          label: product.isAvailable
+                              ? 'Mark OOS'
+                              : 'Mark Available',
+                          variant: AppButtonVariant.secondary,
+                          height: 34,
+                          onPressed: onToggle,
+                        ),
                 ),
+                const SizedBox(width: AppSpacing.xs),
                 AppIconButton(
                   icon: Icons.delete_outline_rounded,
                   color: AppColors.error,
+                  backgroundColor: AppColors.errorSurface,
                   tooltip: 'Delete',
                   size: 34,
                   onPressed: onDelete,
@@ -456,6 +549,248 @@ class _ProductCard extends StatelessWidget {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FilterSidebarButton extends StatelessWidget {
+  const _FilterSidebarButton({
+    required this.activeCount,
+    required this.showLabel,
+    required this.onPressed,
+  });
+
+  final int activeCount;
+  final bool showLabel;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasActive = activeCount > 0;
+    return Material(
+      color: hasActive ? AppColors.primarySurface : AppColors.surface,
+      borderRadius: AppRadius.mdAll,
+      child: InkWell(
+        borderRadius: AppRadius.mdAll,
+        onTap: onPressed,
+        child: Container(
+          height: 48,
+          padding: EdgeInsets.symmetric(horizontal: showLabel ? 14 : 12),
+          decoration: BoxDecoration(
+            borderRadius: AppRadius.mdAll,
+            border: Border.all(
+              color: hasActive ? AppColors.primary : AppColors.border,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.tune_rounded,
+                size: 19,
+                color: hasActive ? AppColors.primaryDark : AppColors.icon,
+              ),
+              if (showLabel) ...[
+                const SizedBox(width: 6),
+                Text(
+                  'Filters',
+                  style: AppFonts.label.copyWith(
+                    color: hasActive
+                        ? AppColors.primaryDark
+                        : AppColors.textPrimary,
+                  ),
+                ),
+              ],
+              if (hasActive) ...[
+                const SizedBox(width: 6),
+                Container(
+                  width: 20,
+                  height: 20,
+                  decoration: const BoxDecoration(
+                    color: AppColors.primary,
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    '$activeCount',
+                    style: AppFonts.hint.copyWith(
+                      fontSize: 11,
+                      color: AppColors.textOnPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProductFilterSidebar extends StatefulWidget {
+  const _ProductFilterSidebar({
+    required this.categories,
+    required this.selectedCategoryId,
+    required this.selectedAvailability,
+    required this.onApply,
+    required this.onClearAll,
+  });
+
+  final List<CategoryModel> categories;
+  final String? selectedCategoryId;
+  final bool? selectedAvailability;
+  final void Function(String? categoryId, bool? isAvailable) onApply;
+  final VoidCallback onClearAll;
+
+  @override
+  State<_ProductFilterSidebar> createState() => _ProductFilterSidebarState();
+}
+
+class _ProductFilterSidebarState extends State<_ProductFilterSidebar> {
+  String? _categoryId;
+  bool? _isAvailable;
+
+  @override
+  void initState() {
+    super.initState();
+    _categoryId = widget.selectedCategoryId;
+    _isAvailable = widget.selectedAvailability;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Drawer(
+      width: 320,
+      backgroundColor: AppColors.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.horizontal(
+          left: Radius.circular(AppRadius.xl),
+        ),
+      ),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: AppColors.primarySurface,
+                      borderRadius: AppRadius.mdAll,
+                    ),
+                    child: const Icon(
+                      Icons.tune_rounded,
+                      size: 18,
+                      color: AppColors.primaryDark,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text('Filter Products', style: AppFonts.sectionTitle),
+                  ),
+                  IconButton(
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded, color: AppColors.icon),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              const Divider(height: 1),
+              const SizedBox(height: AppSpacing.lg),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AppDropdown<String>(
+                        label: 'Category',
+                        hint: 'All Categories',
+                        value: _categoryId,
+                        allowClear: true,
+                        searchable: true,
+                        items: widget.categories
+                            .map(
+                              (c) => AppDropdownItem(
+                                value: c.id,
+                                label: c.name,
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (v) => setState(() => _categoryId = v),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      Text('Stock Status', style: AppFonts.label),
+                      const SizedBox(height: AppSpacing.xs),
+                      Wrap(
+                        spacing: AppSpacing.xs,
+                        runSpacing: AppSpacing.xs,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('All'),
+                            selected: _isAvailable == null,
+                            selectedColor: AppColors.primarySurface,
+                            onSelected: (_) =>
+                                setState(() => _isAvailable = null),
+                          ),
+                          ChoiceChip(
+                            label: const Text('Available'),
+                            selected: _isAvailable == true,
+                            selectedColor: AppColors.successSurface,
+                            onSelected: (_) =>
+                                setState(() => _isAvailable = true),
+                          ),
+                          ChoiceChip(
+                            label: const Text('Out of Stock'),
+                            selected: _isAvailable == false,
+                            selectedColor: AppColors.errorSurface,
+                            onSelected: (_) =>
+                                setState(() => _isAvailable = false),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              const Divider(height: 1),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: AppButton(
+                      label: 'Clear All',
+                      variant: AppButtonVariant.outlined,
+                      onPressed: () {
+                        widget.onClearAll();
+                        Navigator.of(context).pop();
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: AppButton(
+                      label: 'Apply Filters',
+                      onPressed: () {
+                        widget.onApply(_categoryId, _isAvailable);
+                        Navigator.of(context).pop();
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

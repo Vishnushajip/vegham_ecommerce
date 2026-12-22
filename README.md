@@ -113,3 +113,10 @@ Shop Owner (Malabar Fresh Mart — Calicut, Kerala)
 Email: irfan.malabar@gmail.com
 Password: Malabar@123
 
+
+
+cd frontend
+flutter build web --wasm --release
+cd ..
+firebase deploy
+
