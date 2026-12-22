@@ -301,6 +301,20 @@
           "order": "ASCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "orders",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "shopId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "totalPaise",
+          "order": "ASCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": []

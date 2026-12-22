@@ -55,7 +55,7 @@ void main() {
       );
       expect(
         _staff([ShopPage.orders, ShopPage.analytics]).firstAllowedRoute,
-        '/shop/orders',
+        '/shop/purchases',
       );
       expect(_staff([ShopPage.analytics]).firstAllowedRoute, '/shop/analytics');
       expect(_staff(const []).firstAllowedRoute, '/shop/profile');
@@ -63,7 +63,7 @@ void main() {
 
     test('maps routes to pages for the router guard', () {
       expect(ShopPage.pageForLocation('/shop'), ShopPage.dashboard);
-      expect(ShopPage.pageForLocation('/shop/orders'), ShopPage.orders);
+      expect(ShopPage.pageForLocation('/shop/purchases'), ShopPage.orders);
       expect(ShopPage.pageForLocation('/shop/products/new'), ShopPage.products);
       expect(
         ShopPage.pageForLocation('/shop/products/p1/edit'),

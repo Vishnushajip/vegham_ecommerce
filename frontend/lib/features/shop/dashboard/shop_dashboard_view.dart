@@ -87,7 +87,7 @@ class ShopDashboardView extends ConsumerWidget {
               AppPageHeader(
                 title: '${_greeting()}, $firstName',
                 subtitle:
-                    '${shop.shopName} • ${user?.roleDisplayLabel ?? 'Shop Owner'}. Here is how your store is doing right now.',
+                    '${shop.shopName} â€¢ ${user?.roleDisplayLabel ?? 'Shop Owner'}. Here is how your store is doing right now.',
                 trailing: Wrap(
                   spacing: AppSpacing.xs,
                   runSpacing: AppSpacing.xs,
@@ -109,7 +109,8 @@ class ShopDashboardView extends ConsumerWidget {
                         label: 'View Purchases',
                         variant: AppButtonVariant.outlined,
                         icon: Icons.receipt_long_outlined,
-                        onPressed: () => context.go('/shop/orders'),
+                        onPressed: () =>
+                            context.go(ShopPage.routeFor(ShopPage.orders)),
                       ),
                   ],
                 ),
@@ -284,7 +285,7 @@ class _TrendSection extends StatelessWidget {
     return ShopTwoColumn(
       primary: ShopSectionCard(
         title: 'Sales this week',
-        subtitle: 'Daily revenue • hover or tap a point for details',
+        subtitle: 'Daily revenue â€¢ hover or tap a point for details',
         action: onViewAnalytics == null
             ? null
             : TextButton(
@@ -342,7 +343,7 @@ class _OnlineCustomersCard extends ConsumerWidget {
                     _PersonRow(
                       name: customer.name,
                       subtitle:
-                          '${customer.phone} • ${customer.loyaltyPoints} pts',
+                          '${customer.phone} â€¢ ${customer.loyaltyPoints} pts',
                       trailing: const AppStatusBadge(
                         label: 'Online',
                         tone: AppBadgeTone.success,
@@ -365,7 +366,7 @@ class _RecentOrdersCard extends ConsumerWidget {
       title: 'Recent purchases',
       subtitle: 'Latest orders placed in your shop',
       action: TextButton(
-        onPressed: () => context.go('/shop/orders'),
+        onPressed: () => context.go(ShopPage.routeFor(ShopPage.orders)),
         child: const Text('View all'),
       ),
       child: recent.when(
@@ -409,7 +410,7 @@ class _InventorySection extends ConsumerWidget {
 
     return ShopSectionCard(
       title: 'Inventory health',
-      subtitle: '$inStock in stock • $outOfStock out of stock',
+      subtitle: '$inStock in stock â€¢ $outOfStock out of stock',
       action: canOpenProducts
           ? TextButton(
               onPressed: () => context.go('/shop/products'),
@@ -472,7 +473,7 @@ class _TeamCard extends ConsumerWidget {
                     _PersonRow(
                       name: member.name,
                       subtitle:
-                          '${member.staffRole} • ${member.allowedPages.length} pages • @${member.username}',
+                          '${member.staffRole} â€¢ ${member.allowedPages.length} pages â€¢ @${member.username}',
                       trailing: AppStatusBadge(
                         label: member.isActive ? 'Active' : 'Suspended',
                         tone: member.isActive

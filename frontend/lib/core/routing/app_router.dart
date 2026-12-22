@@ -177,9 +177,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
-            path: '/shop/orders',
+            path: '/shop/purchases',
             builder: (_, _) => const ShopOrdersView(),
           ),
+          GoRoute(path: '/shop/orders', redirect: (_, _) => '/shop/purchases'),
           GoRoute(
             path: '/shop/analytics',
             builder: (_, _) => const ShopAnalyticsView(),

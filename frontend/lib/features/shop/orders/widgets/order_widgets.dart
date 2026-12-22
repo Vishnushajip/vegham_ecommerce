@@ -154,6 +154,26 @@ Future<void> showOrderDetail(BuildContext context, OrderModel order) {
           ),
           child: Column(
             children: [
+              if (order.items.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          order.itemsSummary.isEmpty
+                              ? 'Item details were not recorded for this order.'
+                              : order.itemsSummary,
+                          style: AppFonts.label,
+                        ),
+                      ),
+                      Text(
+                        AppFormatters.price(order.totalAmount),
+                        style: AppFonts.label,
+                      ),
+                    ],
+                  ),
+                ),
               for (var i = 0; i < order.items.length; i++) ...[
                 if (i > 0) const Divider(height: 1),
                 Padding(

@@ -37,7 +37,7 @@ class ShopPage {
 
   static const _routes = {
     dashboard: '/shop',
-    orders: '/shop/orders',
+    orders: '/shop/purchases',
     products: '/shop/products',
     customers: '/shop/customers',
     analytics: '/shop/analytics',
