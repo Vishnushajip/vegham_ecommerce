@@ -17,32 +17,58 @@ import 'registration/shop_registration_view.dart';
 
 class _ShopNavItem {
   const _ShopNavItem({
+    required this.pageKey,
     required this.route,
     required this.label,
     required this.iconUrl,
     required this.fallbackIcon,
   });
 
+  final String pageKey;
   final String route;
   final String label;
   final String iconUrl;
   final IconData fallbackIcon;
 }
 
-const List<_ShopNavItem> _shopNavItems = [
+const List<_ShopNavItem> _allShopNavItems = [
   _ShopNavItem(
+    pageKey: 'dashboard',
     route: '/shop',
+    label: 'Dashboard',
+    iconUrl: AppFlatIcons.dashboard,
+    fallbackIcon: Icons.dashboard_rounded,
+  ),
+  _ShopNavItem(
+    pageKey: 'products',
+    route: '/shop/products',
     label: 'Products',
     iconUrl: AppFlatIcons.products,
     fallbackIcon: Icons.inventory_2_rounded,
   ),
   _ShopNavItem(
+    pageKey: 'customers',
+    route: '/shop/customers',
+    label: 'Customers',
+    iconUrl: AppFlatIcons.user,
+    fallbackIcon: Icons.people_rounded,
+  ),
+  _ShopNavItem(
+    pageKey: 'staff',
+    route: '/shop/staff',
+    label: 'Staff',
+    iconUrl: AppFlatIcons.roles,
+    fallbackIcon: Icons.badge_rounded,
+  ),
+  _ShopNavItem(
+    pageKey: 'profile',
     route: '/shop/profile',
     label: 'Profile',
-    iconUrl: AppFlatIcons.user,
+    iconUrl: AppFlatIcons.shop,
     fallbackIcon: Icons.person_rounded,
   ),
   _ShopNavItem(
+    pageKey: 'settings',
     route: '/shop/settings',
     label: 'Settings',
     iconUrl: AppFlatIcons.settings,
@@ -60,9 +86,13 @@ class ShopOwnerShell extends ConsumerWidget {
   final Widget child;
   final String location;
 
-  int get _selectedIndex {
-    if (location.startsWith('/shop/profile')) return 1;
-    if (location.startsWith('/shop/settings')) return 2;
+  int _selectedIndexFor(List<_ShopNavItem> items) {
+    if (items.isEmpty) return 0;
+    for (var i = 0; i < items.length; i++) {
+      final item = items[i];
+      if (item.route == '/shop' && location == '/shop') return i;
+      if (item.route != '/shop' && location.startsWith(item.route)) return i;
+    }
     return 0;
   }
 
@@ -78,17 +108,23 @@ class ShopOwnerShell extends ConsumerWidget {
     }
 
     final user = auth.user;
+    final visibleItems = _allShopNavItems
+        .where((item) => user == null || user.canAccessPage(item.pageKey))
+        .toList();
+    final navItems =
+        visibleItems.isEmpty ? [_allShopNavItems.first] : visibleItems;
+    final selected = _selectedIndexFor(navItems);
     final network = ref.watch(connectivityProvider);
     final isDesktop = AppBreakpoints.isDesktop(context);
     final isTablet = AppBreakpoints.isTablet(context);
     final userName = user?.name ?? shop.ownerName;
     final userEmail = user?.email ?? shop.email;
-    final selected = _selectedIndex;
+    final roleLabel = user?.roleDisplayLabel ?? 'Shop Owner';
     final sectionTitle = location.startsWith('/shop/products/new')
         ? 'Add Product'
         : location.contains('/edit')
             ? 'Edit Product'
-            : _shopNavItems[selected].label;
+            : navItems[selected].label;
 
     final pageBody = Column(
       children: [
@@ -108,8 +144,10 @@ class ShopOwnerShell extends ConsumerWidget {
           children: [
             _ShopDesktopSidebar(
               shop: shop,
+              roleLabel: roleLabel,
+              items: navItems,
               selectedIndex: selected,
-              onSelect: (index) => context.go(_shopNavItems[index].route),
+              onSelect: (index) => context.go(navItems[index].route),
             ),
             Expanded(
               child: Column(
@@ -119,7 +157,9 @@ class ShopOwnerShell extends ConsumerWidget {
                     sectionTitle: sectionTitle,
                     userName: userName,
                     userEmail: userEmail,
-                    showRefresh: location == '/shop',
+                    roleLabel: roleLabel,
+                    showRefresh: location == '/shop' ||
+                        location == '/shop/products',
                     onRefresh: () =>
                         ref.read(shopProductsProvider.notifier).refresh(),
                     onLogout: () => ref.read(authProvider.notifier).logout(),
@@ -142,14 +182,13 @@ class ShopOwnerShell extends ConsumerWidget {
               backgroundColor: AppColors.surface,
               selectedIndex: selected,
               indicatorColor: AppColors.selected,
-              onDestinationSelected: (i) =>
-                  context.go(_shopNavItems[i].route),
+              onDestinationSelected: (i) => context.go(navItems[i].route),
               labelType: NavigationRailLabelType.all,
               leading: const Padding(
                 padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
                 child: AppBrandMark(showTitle: false, size: 36),
               ),
-              destinations: _shopNavItems
+              destinations: navItems
                   .map(
                     (item) => NavigationRailDestination(
                       icon: AppFlatIcon(
@@ -176,8 +215,10 @@ class ShopOwnerShell extends ConsumerWidget {
                     sectionTitle: sectionTitle,
                     userName: userName,
                     userEmail: userEmail,
+                    roleLabel: roleLabel,
                     compactProfile: true,
-                    showRefresh: location == '/shop',
+                    showRefresh: location == '/shop' ||
+                        location == '/shop/products',
                     onRefresh: () =>
                         ref.read(shopProductsProvider.notifier).refresh(),
                     onLogout: () => ref.read(authProvider.notifier).logout(),
@@ -190,6 +231,9 @@ class ShopOwnerShell extends ConsumerWidget {
         ),
       );
     }
+
+    final mobileItems = navItems.take(5).toList();
+    final mobileSelected = selected >= mobileItems.length ? 0 : selected;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -211,7 +255,7 @@ class ShopOwnerShell extends ConsumerWidget {
               style: AppFonts.heading,
             ),
             Text(
-              shop.deliveryZone,
+              '${shop.deliveryZone} • $roleLabel',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppFonts.hint,
@@ -224,7 +268,7 @@ class ShopOwnerShell extends ConsumerWidget {
             child: AppProfileMenuButton(
               name: userName,
               email: userEmail,
-              roleLabel: 'Shop Owner',
+              roleLabel: roleLabel,
               subtitle: shop.deliveryZone,
               shopName: shop.shopName,
               phone: shop.mobileNumber,
@@ -236,34 +280,37 @@ class ShopOwnerShell extends ConsumerWidget {
         ],
       ),
       body: pageBody,
-      bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: AppColors.border)),
-        ),
-        child: NavigationBar(
-          backgroundColor: AppColors.surface,
-          indicatorColor: AppColors.selected,
-          selectedIndex: selected,
-          onDestinationSelected: (i) => context.go(_shopNavItems[i].route),
-          destinations: _shopNavItems
-              .map(
-                (item) => NavigationDestination(
-                  icon: AppFlatIcon(
-                    url: item.iconUrl,
-                    fallbackIcon: item.fallbackIcon,
-                    size: 21,
-                  ),
-                  selectedIcon: AppFlatIcon(
-                    url: item.iconUrl,
-                    fallbackIcon: item.fallbackIcon,
-                    size: 23,
-                  ),
-                  label: item.label,
-                ),
-              )
-              .toList(),
-        ),
-      ),
+      bottomNavigationBar: mobileItems.length < 2
+          ? null
+          : Container(
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: AppColors.border)),
+              ),
+              child: NavigationBar(
+                backgroundColor: AppColors.surface,
+                indicatorColor: AppColors.selected,
+                selectedIndex: mobileSelected,
+                onDestinationSelected: (i) =>
+                    context.go(mobileItems[i].route),
+                destinations: mobileItems
+                    .map(
+                      (item) => NavigationDestination(
+                        icon: AppFlatIcon(
+                          url: item.iconUrl,
+                          fallbackIcon: item.fallbackIcon,
+                          size: 20,
+                        ),
+                        selectedIcon: AppFlatIcon(
+                          url: item.iconUrl,
+                          fallbackIcon: item.fallbackIcon,
+                          size: 22,
+                        ),
+                        label: item.label,
+                      ),
+                    )
+                    .toList(),
+              ),
+            ),
     );
   }
 }
@@ -274,6 +321,7 @@ class _ShopTopBar extends StatelessWidget {
     required this.sectionTitle,
     required this.userName,
     required this.userEmail,
+    required this.roleLabel,
     required this.onRefresh,
     required this.onLogout,
     this.compactProfile = false,
@@ -284,6 +332,7 @@ class _ShopTopBar extends StatelessWidget {
   final String sectionTitle;
   final String userName;
   final String userEmail;
+  final String roleLabel;
   final VoidCallback onRefresh;
   final VoidCallback onLogout;
   final bool compactProfile;
@@ -340,7 +389,7 @@ class _ShopTopBar extends StatelessWidget {
           ),
           if (showRefresh) ...[
             IconButton(
-              tooltip: 'Refresh Products',
+              tooltip: 'Refresh',
               onPressed: onRefresh,
               icon: const Icon(Icons.refresh_rounded, color: AppColors.icon),
             ),
@@ -349,7 +398,7 @@ class _ShopTopBar extends StatelessWidget {
           AppProfileMenuButton(
             name: userName,
             email: userEmail,
-            roleLabel: 'Shop Owner',
+            roleLabel: roleLabel,
             subtitle: shop.deliveryZone,
             shopName: shop.shopName,
             phone: shop.mobileNumber,
@@ -366,11 +415,15 @@ class _ShopTopBar extends StatelessWidget {
 class _ShopDesktopSidebar extends StatelessWidget {
   const _ShopDesktopSidebar({
     required this.shop,
+    required this.roleLabel,
+    required this.items,
     required this.selectedIndex,
     required this.onSelect,
   });
 
   final ShopModel shop;
+  final String roleLabel;
+  final List<_ShopNavItem> items;
   final int selectedIndex;
   final ValueChanged<int> onSelect;
 
@@ -399,7 +452,7 @@ class _ShopDesktopSidebar extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
                 child: Text(
-                  'SHOP PORTAL',
+                  roleLabel.toUpperCase(),
                   style: AppFonts.hint.copyWith(
                     letterSpacing: 1.0,
                     fontWeight: FontWeight.w700,
@@ -407,12 +460,12 @@ class _ShopDesktopSidebar extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.xs),
-              for (var i = 0; i < _shopNavItems.length; i++) ...[
+              for (var i = 0; i < items.length; i++) ...[
                 if (i > 0) const SizedBox(height: 6),
                 _ShopSidebarItem(
-                  iconUrl: _shopNavItems[i].iconUrl,
-                  fallbackIcon: _shopNavItems[i].fallbackIcon,
-                  label: _shopNavItems[i].label,
+                  iconUrl: items[i].iconUrl,
+                  fallbackIcon: items[i].fallbackIcon,
+                  label: items[i].label,
                   isSelected: selectedIndex == i,
                   onTap: () => onSelect(i),
                 ),

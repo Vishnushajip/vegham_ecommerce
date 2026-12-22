@@ -173,7 +173,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
           _product == null ? 'Product added.' : 'Product updated.',
           isSuccess: true,
         );
-        context.go('/shop');
+        context.go('/shop/products');
       }
     } catch (e) {
       if (mounted) {
@@ -211,7 +211,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
             Row(
               children: [
                 TextButton.icon(
-                  onPressed: _isSaving ? null : () => context.go('/shop'),
+                  onPressed: _isSaving ? null : () => context.go('/shop/products'),
                   icon: const Icon(Icons.arrow_back_rounded, size: 18),
                   label: const Text('Products'),
                 ),
@@ -447,7 +447,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                           label: 'Cancel',
                           variant: AppButtonVariant.outlined,
                           onPressed:
-                              _isSaving ? null : () => context.go('/shop'),
+                              _isSaving ? null : () => context.go('/shop/products'),
                         ),
                         AppButton(
                           label: isEdit ? 'Save Changes' : 'Add Product',

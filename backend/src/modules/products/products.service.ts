@@ -163,7 +163,17 @@ export class ProductsService {
       isActive: boolean;
     };
 
-    if (shop.ownerId !== user.uid) {
+    if (user.role === UserRole.SHOP_STAFF) {
+      if (!user.allowedPages?.includes('products')) {
+        throw new AppException(
+          'FORBIDDEN',
+          'Your assigned role does not permit managing products.',
+          HttpStatus.FORBIDDEN,
+        );
+      }
+    }
+
+    if (user.role === UserRole.SHOP_OWNER && shop.ownerId !== user.uid) {
       throw new AppException(
         'FORBIDDEN',
         'You do not own this shop.',
@@ -236,6 +246,17 @@ export class ProductsService {
     let shopIdFilter = query.shopId;
 
     if (user.role !== UserRole.ADMIN) {
+      if (
+        user.role === UserRole.SHOP_STAFF &&
+        !user.allowedPages?.includes('products') &&
+        !user.allowedPages?.includes('dashboard')
+      ) {
+        throw new AppException(
+          'FORBIDDEN',
+          'Your assigned role does not permit viewing products.',
+          HttpStatus.FORBIDDEN,
+        );
+      }
       if (!user.shopId) {
         return { items: [], nextCursor: null, hasMore: false };
       }

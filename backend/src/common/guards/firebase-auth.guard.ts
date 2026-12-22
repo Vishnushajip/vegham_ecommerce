@@ -89,14 +89,21 @@ export class FirebaseAuthGuard implements CanActivate {
       );
     }
 
+    const role = (data.role as UserRole) ?? UserRole.SHOP_OWNER;
+    const allowedPages = Array.isArray(data.allowedPages)
+      ? (data.allowedPages as AuthUser['allowedPages'])
+      : undefined;
+
     request.user = {
       uid: decoded.uid,
       email: (data.email as string) ?? decoded.email ?? '',
       name: (data.name as string) ?? '',
       mobileNumber: (data.mobileNumber as string) ?? '',
-      role: (data.role as UserRole) ?? UserRole.SHOP_OWNER,
+      role,
       shopId: (data.shopId as string | null) ?? null,
       accountStatus,
+      staffRole: (data.staffRole as string | null) ?? null,
+      allowedPages,
     };
 
     return true;

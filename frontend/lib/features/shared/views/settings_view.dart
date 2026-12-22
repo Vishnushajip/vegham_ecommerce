@@ -43,7 +43,6 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
       child: AppContentContainer(
-        maxWidth: 820,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -54,92 +53,118 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   : 'Manage store preferences, cache, and account security.',
             ),
             const SizedBox(height: AppSpacing.md),
-            _SectionCard(
-              title: 'Account & Security',
-              icon: Icons.shield_outlined,
-              children: [
-                _StatusRow(
-                  label: 'Signed in as',
-                  value: user?.email ?? '',
-                ),
-                _StatusRow(
-                  label: 'Role',
-                  badge: AppStatusBadge(
-                    label: widget.isAdmin ? 'Administrator' : 'Shop Owner',
-                    tone: widget.isAdmin
-                        ? AppBadgeTone.success
-                        : AppBadgeTone.info,
-                  ),
-                ),
-                if (!widget.isAdmin && shop != null)
-                  _StatusRow(
-                    label: 'Store',
-                    value: '${shop.shopName} (${shop.deliveryZone})',
-                  ),
-                const _StatusRow(
-                  label: 'API Transport Encryption',
-                  badge: AppStatusBadge(
-                    label: 'X25519 + AES-256-GCM',
-                    tone: AppBadgeTone.success,
-                  ),
-                ),
-                const _StatusRow(
-                  label: 'Session Protection',
-                  badge: AppStatusBadge(
-                    label: 'JWT + Auto-Logout (401)',
-                    tone: AppBadgeTone.success,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            _SectionCard(
-              title: 'Workspace Preferences',
-              icon: Icons.tune_rounded,
-              children: [
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  activeTrackColor: AppColors.primary,
-                  title: Text('In-app Notifications', style: AppFonts.label),
-                  subtitle: Text(
-                    'Show toast feedback for saves, approvals, and stock changes.',
-                    style: AppFonts.hint,
-                  ),
-                  value: _notificationsEnabled,
-                  onChanged: (v) {
-                    setState(() => _notificationsEnabled = v);
-                    AppSnackbar.show(
-                      context,
-                      v ? 'Notifications enabled.' : 'Notifications muted.',
-                      isSuccess: true,
-                    );
-                  },
-                ),
-                const Divider(height: 1),
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  activeTrackColor: AppColors.primary,
-                  title: Text('Automatic Dashboard Sync', style: AppFonts.label),
-                  subtitle: Text(
-                    'Keep dashboard counts synced immediately after mutations.',
-                    style: AppFonts.hint,
-                  ),
-                  value: _autoRefreshEnabled,
-                  onChanged: (v) => setState(() => _autoRefreshEnabled = v),
-                ),
-                const Divider(height: 1),
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  activeTrackColor: AppColors.primary,
-                  title: Text('Compact Density', style: AppFonts.label),
-                  subtitle: Text(
-                    'Prefer tighter spacing for high-density catalogs.',
-                    style: AppFonts.hint,
-                  ),
-                  value: _compactCards,
-                  onChanged: (v) => setState(() => _compactCards = v),
-                ),
-              ],
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final securityCard = _SectionCard(
+                  title: 'Account & Security',
+                  icon: Icons.shield_outlined,
+                  children: [
+                    _StatusRow(
+                      label: 'Signed in as',
+                      value: user?.email ?? '',
+                    ),
+                    _StatusRow(
+                      label: 'Role',
+                      badge: AppStatusBadge(
+                        label: widget.isAdmin ? 'Administrator' : 'Shop Owner',
+                        tone: widget.isAdmin
+                            ? AppBadgeTone.success
+                            : AppBadgeTone.info,
+                      ),
+                    ),
+                    if (!widget.isAdmin && shop != null)
+                      _StatusRow(
+                        label: 'Store',
+                        value: '${shop.shopName} (${shop.deliveryZone})',
+                      ),
+                    const _StatusRow(
+                      label: 'API Transport Encryption',
+                      badge: AppStatusBadge(
+                        label: 'X25519 + AES-256-GCM',
+                        tone: AppBadgeTone.success,
+                      ),
+                    ),
+                    const _StatusRow(
+                      label: 'Session Protection',
+                      badge: AppStatusBadge(
+                        label: 'JWT + Auto-Logout (401)',
+                        tone: AppBadgeTone.success,
+                      ),
+                    ),
+                  ],
+                );
+                final prefsCard = _SectionCard(
+                  title: 'Workspace Preferences',
+                  icon: Icons.tune_rounded,
+                  children: [
+                    SwitchListTile.adaptive(
+                      contentPadding: EdgeInsets.zero,
+                      activeTrackColor: AppColors.primary,
+                      title: Text('In-app Notifications', style: AppFonts.label),
+                      subtitle: Text(
+                        'Show toast feedback for saves, approvals, and stock changes.',
+                        style: AppFonts.hint,
+                      ),
+                      value: _notificationsEnabled,
+                      onChanged: (v) {
+                        setState(() => _notificationsEnabled = v);
+                        AppSnackbar.show(
+                          context,
+                          v ? 'Notifications enabled.' : 'Notifications muted.',
+                          isSuccess: true,
+                        );
+                      },
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile.adaptive(
+                      contentPadding: EdgeInsets.zero,
+                      activeTrackColor: AppColors.primary,
+                      title: Text(
+                        'Automatic Dashboard Sync',
+                        style: AppFonts.label,
+                      ),
+                      subtitle: Text(
+                        'Keep dashboard counts synced immediately after mutations.',
+                        style: AppFonts.hint,
+                      ),
+                      value: _autoRefreshEnabled,
+                      onChanged: (v) =>
+                          setState(() => _autoRefreshEnabled = v),
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile.adaptive(
+                      contentPadding: EdgeInsets.zero,
+                      activeTrackColor: AppColors.primary,
+                      title: Text('Compact Density', style: AppFonts.label),
+                      subtitle: Text(
+                        'Prefer tighter spacing for high-density catalogs.',
+                        style: AppFonts.hint,
+                      ),
+                      value: _compactCards,
+                      onChanged: (v) => setState(() => _compactCards = v),
+                    ),
+                  ],
+                );
+
+                if (constraints.maxWidth >= 860) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: securityCard),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(child: prefsCard),
+                    ],
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    securityCard,
+                    const SizedBox(height: AppSpacing.md),
+                    prefsCard,
+                  ],
+                );
+              },
             ),
             const SizedBox(height: AppSpacing.md),
             _SectionCard(
@@ -251,6 +276,7 @@ class _StatusRow extends StatelessWidget {
                 value!,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.right,
                 style: AppFonts.label,
               ),
             ),

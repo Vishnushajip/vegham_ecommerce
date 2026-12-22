@@ -30,16 +30,18 @@ class ProductUnitOption {
 
 enum UserRole {
   admin('ADMIN'),
-  shopOwner('SHOP_OWNER');
+  shopOwner('SHOP_OWNER'),
+  shopStaff('SHOP_STAFF');
 
   const UserRole(this.value);
   final String value;
 
   static UserRole fromValue(String? raw) {
-    if (raw == 'ADMIN') {
-      return UserRole.admin;
-    }
-    return UserRole.shopOwner;
+    return switch (raw) {
+      'ADMIN' => UserRole.admin,
+      'SHOP_STAFF' => UserRole.shopStaff,
+      _ => UserRole.shopOwner,
+    };
   }
 }
 

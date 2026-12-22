@@ -1,7 +1,19 @@
 export enum UserRole {
   ADMIN = 'ADMIN',
   SHOP_OWNER = 'SHOP_OWNER',
+  SHOP_STAFF = 'SHOP_STAFF',
 }
+
+export const SHOP_PAGE_PERMISSIONS = [
+  'dashboard',
+  'products',
+  'customers',
+  'staff',
+  'profile',
+  'settings',
+] as const;
+
+export type ShopPagePermission = (typeof SHOP_PAGE_PERMISSIONS)[number];
 
 export enum AccountStatus {
   ACTIVE = 'ACTIVE',
@@ -41,6 +53,8 @@ export const COLLECTIONS = {
   SHOPS: 'shops',
   PRODUCTS: 'products',
   CATEGORIES: 'categories',
+  CUSTOMERS: 'customers',
+  ORDERS: 'orders',
   DASHBOARD_STATS: 'dashboard_stats',
   AUDIT_LOGS: 'audit_logs',
 } as const;

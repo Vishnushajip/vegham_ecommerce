@@ -9,6 +9,15 @@ class AppUser extends Equatable {
     required this.mobileNumber,
     required this.role,
     this.shopId,
+    this.staffRole,
+    this.allowedPages = const [
+      'dashboard',
+      'products',
+      'customers',
+      'staff',
+      'profile',
+      'settings',
+    ],
   });
 
   final String uid;
@@ -17,23 +26,69 @@ class AppUser extends Equatable {
   final String mobileNumber;
   final UserRole role;
   final String? shopId;
+  final String? staffRole;
+  final List<String> allowedPages;
 
   bool get isAdmin => role == UserRole.admin;
   bool get isShopOwner => role == UserRole.shopOwner;
+  bool get isStaff => role == UserRole.shopStaff;
+
+  bool canAccessPage(String page) {
+    if (isAdmin || isShopOwner) return true;
+    return allowedPages.contains(page);
+  }
+
+  String get roleDisplayLabel =>
+      isAdmin ? 'Administrator' : (isStaff ? (staffRole ?? 'Staff') : 'Shop Owner');
+
+  String get firstAllowedRoute {
+    if (isAdmin) return '/admin';
+    if (isShopOwner) return '/shop';
+    if (allowedPages.contains('dashboard')) return '/shop';
+    if (allowedPages.contains('products')) return '/shop/products';
+    if (allowedPages.contains('customers')) return '/shop/customers';
+    if (allowedPages.contains('staff')) return '/shop/staff';
+    if (allowedPages.contains('profile')) return '/shop/profile';
+    if (allowedPages.contains('settings')) return '/shop/settings';
+    return '/shop/profile';
+  }
 
   factory AppUser.fromJson(Map<String, dynamic> json) {
+    final role = UserRole.fromValue(json['role'] as String?);
+    final rawPages = json['allowedPages'];
+    final pages = rawPages is List
+        ? rawPages.map((e) => e.toString()).toList()
+        : const [
+            'dashboard',
+            'products',
+            'customers',
+            'staff',
+            'profile',
+            'settings',
+          ];
     return AppUser(
       uid: (json['uid'] ?? json['id'] ?? '') as String,
       email: (json['email'] ?? '') as String,
       name: (json['name'] ?? '') as String,
       mobileNumber: (json['mobileNumber'] ?? '') as String,
-      role: UserRole.fromValue(json['role'] as String?),
+      role: role,
       shopId: json['shopId'] as String?,
+      staffRole: json['staffRole'] as String?,
+      allowedPages: pages,
     );
   }
 
   @override
-  List<Object?> get props => [uid, email, name, mobileNumber, role, shopId];
+  List<Object?> get props => [
+        uid,
+        email,
+        name,
+        mobileNumber,
+        role,
+        shopId,
+        staffRole,
+        allowedPages,
+      ];
 }
 
 class CategoryModel extends Equatable {

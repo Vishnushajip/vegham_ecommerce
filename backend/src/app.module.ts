@@ -11,6 +11,8 @@ import { AuthModule } from './modules/auth/auth.module';
 import { ShopsModule } from './modules/shops/shops.module';
 import { ProductsModule } from './modules/products/products.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
+import { StaffModule } from './modules/staff/staff.module';
+import { CustomersModule } from './modules/customers/customers.module';
 import { FirebaseAuthGuard } from './common/guards/firebase-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
@@ -32,6 +34,8 @@ import { RequestLoggingInterceptor } from './common/interceptors/request-logging
     ShopsModule,
     ProductsModule,
     UploadsModule,
+    StaffModule,
+    CustomersModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: FirebaseAuthGuard },

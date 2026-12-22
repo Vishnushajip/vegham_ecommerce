@@ -12,10 +12,13 @@ import '../../features/auth/views/register_owner_view.dart';
 import '../../features/shared/models/domain_models.dart';
 import '../../features/shared/views/roles_access_view.dart';
 import '../../features/shared/views/settings_view.dart';
+import '../../features/shop/customers/shop_customers_view.dart';
+import '../../features/shop/dashboard/shop_dashboard_view.dart';
 import '../../features/shop/dashboard/shop_owner_profile_view.dart';
 import '../../features/shop/products/views/product_form_page.dart';
 import '../../features/shop/products/views/shop_products_view.dart';
 import '../../features/shop/shop_owner_shell.dart';
+import '../../features/shop/staff/shop_staff_view.dart';
 import '../../services/session/session_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/loaders/app_splash.dart';
@@ -75,7 +78,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       }
 
       pendingLocation = null;
-      final targetHome = auth.user!.isAdmin ? '/admin' : '/shop';
+      final user = auth.user!;
+      final targetHome = user.firstAllowedRoute;
       if (location == '/login' ||
           location == '/admin/login' ||
           location == '/register' ||
@@ -84,11 +88,36 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return targetHome;
       }
 
-      if (location.startsWith('/admin') && !auth.user!.isAdmin) {
-        return '/shop';
+      if (location.startsWith('/admin') && !user.isAdmin) {
+        return targetHome;
       }
-      if (location.startsWith('/shop') && auth.user!.isAdmin) {
+      if (location.startsWith('/shop') && user.isAdmin) {
         return '/admin';
+      }
+      if (user.isStaff && location.startsWith('/shop')) {
+        if (location == '/shop' && !user.canAccessPage('dashboard')) {
+          return targetHome;
+        }
+        if (location.startsWith('/shop/products') &&
+            !user.canAccessPage('products')) {
+          return targetHome;
+        }
+        if (location.startsWith('/shop/customers') &&
+            !user.canAccessPage('customers')) {
+          return targetHome;
+        }
+        if (location.startsWith('/shop/staff') &&
+            !user.canAccessPage('staff')) {
+          return targetHome;
+        }
+        if (location.startsWith('/shop/profile') &&
+            !user.canAccessPage('profile')) {
+          return targetHome;
+        }
+        if (location.startsWith('/shop/settings') &&
+            !user.canAccessPage('settings')) {
+          return targetHome;
+        }
       }
       return null;
     },
@@ -154,9 +183,27 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               builder: (_, ref, _) {
                 final shop = ref.watch(authProvider).shop;
                 if (shop == null) return const SizedBox.shrink();
+                return ShopDashboardView(shop: shop);
+              },
+            ),
+          ),
+          GoRoute(
+            path: '/shop/products',
+            builder: (context, _) => Consumer(
+              builder: (_, ref, _) {
+                final shop = ref.watch(authProvider).shop;
+                if (shop == null) return const SizedBox.shrink();
                 return ShopProductsView(shop: shop, embedded: true);
               },
             ),
+          ),
+          GoRoute(
+            path: '/shop/customers',
+            builder: (_, _) => const ShopCustomersView(),
+          ),
+          GoRoute(
+            path: '/shop/staff',
+            builder: (_, _) => const ShopStaffView(),
           ),
           GoRoute(
             path: '/shop/products/new',

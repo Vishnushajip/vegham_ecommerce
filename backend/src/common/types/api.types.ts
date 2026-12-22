@@ -1,4 +1,8 @@
-import { AccountStatus, UserRole } from '../constants/domain.constants';
+import {
+  AccountStatus,
+  ShopPagePermission,
+  UserRole,
+} from '../constants/domain.constants';
 
 export interface AuthUser {
   uid: string;
@@ -8,6 +12,8 @@ export interface AuthUser {
   role: UserRole;
   shopId: string | null;
   accountStatus: AccountStatus;
+  staffRole?: string | null;
+  allowedPages?: ShopPagePermission[];
 }
 
 export interface ApiSuccessResponse<T> {
