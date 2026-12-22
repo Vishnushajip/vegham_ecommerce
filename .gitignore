@@ -47,3 +47,6 @@ Thumbs.db
 .secret.local
 backend/.secret.local
 .emulator-data/
+
+frontend/test_visual/out/
+frontend/test_visual/before/

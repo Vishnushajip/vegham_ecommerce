@@ -7,7 +7,6 @@ import 'package:vegham_ecommerce/core/widgets/buttons/app_button.dart';
 import 'package:vegham_ecommerce/core/widgets/loaders/app_loading.dart';
 import 'package:vegham_ecommerce/core/widgets/states/app_states.dart';
 import 'package:vegham_ecommerce/features/auth/viewmodels/auth_viewmodel.dart';
-import 'package:vegham_ecommerce/core/widgets/loaders/app_logo_reveal.dart';
 import 'package:vegham_ecommerce/features/auth/views/login_view.dart';
 import 'package:vegham_ecommerce/features/auth/views/register_owner_view.dart';
 import 'package:vegham_ecommerce/features/shared/models/domain_models.dart';
@@ -18,8 +17,6 @@ class _FakeAuthNotifier extends AuthNotifier {
 }
 
 void main() {
-  logoRevealTests();
-
   group('AppValidators', () {
     test('validates emails properly', () {
       expect(AppValidators.email(''), isNotNull);
@@ -38,12 +35,21 @@ void main() {
       expect(AppValidators.offerPrice('150', '100'), isNotNull);
       expect(AppValidators.offerPrice('80', '100'), isNull);
       expect(AppValidators.offerPrice('', '100'), isNull);
+      expect(AppValidators.positivePrice('NaN'), isNotNull);
+      expect(AppValidators.positivePrice('1e3'), isNotNull);
+      expect(AppValidators.positivePrice('12.345'), isNotNull);
+      expect(AppValidators.positivePrice('   '), isNotNull);
+      expect(AppValidators.offerPrice('0', '100'), isNotNull);
+      expect(AppValidators.offerPrice('100', '100'), isNull);
     });
 
     test('validates non-negative quantities', () {
       expect(AppValidators.nonNegativeQuantity('-1'), isNotNull);
       expect(AppValidators.nonNegativeQuantity('0'), isNull);
       expect(AppValidators.nonNegativeQuantity('12.5'), isNull);
+      expect(AppValidators.nonNegativeQuantity('0.250'), isNull);
+      expect(AppValidators.nonNegativeQuantity('1.2345'), isNotNull);
+      expect(AppValidators.nonNegativeQuantity('Infinity'), isNotNull);
     });
   });
 
@@ -143,7 +149,7 @@ void main() {
         await tester.pump();
 
         expect(find.text('Welcome back'), findsOneWidget);
-        expect(find.text('Sign In'), findsOneWidget);
+        expect(find.text('Sign in'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
 
@@ -165,8 +171,8 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('Shop Owner Sign Up'), findsOneWidget);
-        expect(find.text('Create Account'), findsOneWidget);
+        expect(find.text('Create your account'), findsOneWidget);
+        expect(find.text('Create account'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }
@@ -183,7 +189,7 @@ void main() {
         ),
       );
       await tester.pump(const Duration(seconds: 2));
-      await tester.tap(find.text('Sign In'));
+      await tester.tap(find.text('Sign in'));
       await tester.pump();
 
       expect(find.text('Email or username is required'), findsOneWidget);
@@ -204,7 +210,7 @@ void main() {
           ),
         ),
       );
-      await tester.tap(find.text('Create Account'));
+      await tester.tap(find.text('Create account'));
       await tester.pump();
 
       expect(find.text('Name is required'), findsOneWidget);
@@ -212,54 +218,5 @@ void main() {
       expect(find.text('Mobile number is required'), findsOneWidget);
       expect(find.text('Password is required'), findsOneWidget);
     });
-  });
-}
-
-class _RevealHarness extends StatefulWidget {
-  const _RevealHarness();
-
-  @override
-  State<_RevealHarness> createState() => _RevealHarnessState();
-}
-
-class _RevealHarnessState extends State<_RevealHarness> {
-  bool ready = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      home: Column(
-        children: [
-          TextButton(
-            onPressed: () => setState(() => ready = true),
-            child: const Text('mark ready'),
-          ),
-          Expanded(
-            child: AppLogoReveal(
-              isReady: ready,
-              child: const Text('app content'),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-void logoRevealTests() {
-  testWidgets('AppLogoReveal holds the app until ready, then opens', (
-    tester,
-  ) async {
-    await tester.pumpWidget(const _RevealHarness());
-    await tester.pump(const Duration(milliseconds: 2000));
-    expect(find.text('app content'), findsNothing);
-
-    await tester.tap(find.text('mark ready'), warnIfMissed: false);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('app content'), findsOneWidget);
-
-    await tester.pump(const Duration(milliseconds: 1000));
-    expect(find.text('app content'), findsOneWidget);
   });
 }

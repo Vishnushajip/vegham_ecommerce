@@ -66,35 +66,31 @@ class AuthNotifier extends Notifier<AuthState> {
   }
 
   Future<void> _restoreSession() async {
-    final minSplashDelay = Future<void>.delayed(
-      const Duration(milliseconds: 900),
-    );
     final session = ref.read(sessionServiceProvider);
-    final notice = await session.consumePendingNotice();
     final repo = ref.read(authRepositoryProvider);
+    final (notice, firebaseUser) = await (
+      session.consumePendingNotice(),
+      repo.restoreFirebaseUser(),
+    ).wait;
 
-    if (repo.currentFirebaseUser == null) {
-      await minSplashDelay;
+    if (firebaseUser == null) {
       state = AuthState(isInitializing: false, noticeMessage: notice);
       return;
     }
 
     try {
       final profile = await repo.fetchProfile();
-      await minSplashDelay;
       state = AuthState(
         isInitializing: false,
         user: profile.user,
         shop: profile.shop,
       );
     } on AppException catch (e) {
-      await minSplashDelay;
       state = AuthState(
         isInitializing: false,
         noticeMessage: notice ?? (e.isUnauthorized ? e.message : null),
       );
     } catch (_) {
-      await minSplashDelay;
       state = AuthState(isInitializing: false, noticeMessage: notice);
     }
   }
@@ -169,27 +165,29 @@ class AuthNotifier extends Notifier<AuthState> {
     }
   }
 
-  Future<void> refreshProfile() async {
+  void clearMessages({bool keepNotice = false}) {
+    if (state.errorMessage == null &&
+        (keepNotice || state.noticeMessage == null)) {
+      return;
+    }
+    state = state.copyWith(clearError: true, clearNotice: !keepNotice);
+  }
+
+  Future<bool> refreshProfile() async {
     try {
       final profile = await ref.read(authRepositoryProvider).fetchProfile();
       state = state.copyWith(user: profile.user, shop: profile.shop);
-    } catch (_) {}
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   void setShop(ShopModel shop) {
     final currentUser = state.user;
     state = state.copyWith(
       shop: shop,
-      user: currentUser != null
-          ? AppUser(
-              uid: currentUser.uid,
-              email: currentUser.email,
-              name: currentUser.name,
-              mobileNumber: currentUser.mobileNumber,
-              role: currentUser.role,
-              shopId: shop.id,
-            )
-          : null,
+      user: currentUser?.copyWith(shopId: shop.id),
     );
   }
 

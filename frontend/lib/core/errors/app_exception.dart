@@ -14,6 +14,11 @@ class AppException implements Exception {
   bool get isNetworkError =>
       errorCode == 'NO_INTERNET' || errorCode == 'TIMEOUT';
 
+  static const genericMessage = 'Something went wrong. Please try again.';
+
+  static String describe(Object error) =>
+      error is AppException ? error.message : genericMessage;
+
   @override
   String toString() => message;
 }

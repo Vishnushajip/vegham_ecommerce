@@ -160,12 +160,6 @@ class ShopOwnerProfileView extends ConsumerWidget {
           label: 'Email / Username',
           value: ownerEmail,
         ),
-        const SizedBox(height: AppSpacing.md),
-        const _InfoRow(
-          icon: Icons.shield_outlined,
-          label: 'Session Security',
-          value: 'JWT Verified • X25519 + AES-256-GCM',
-        ),
       ],
     );
 

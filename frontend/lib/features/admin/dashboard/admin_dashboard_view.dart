@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/responsive/app_breakpoints.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_fonts.dart';
@@ -7,11 +8,11 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/buttons/app_button.dart';
 import '../../../core/widgets/charts/app_charts.dart';
 import '../../../core/widgets/layouts/app_layout_widgets.dart';
-import '../../../core/widgets/layouts/app_profile_menu.dart';
 import '../../../core/widgets/loaders/app_loading.dart';
 import '../../../core/widgets/states/app_states.dart';
 import '../../shared/models/domain_models.dart';
 import 'admin_dashboard_viewmodel.dart';
+import '../../../core/errors/app_exception.dart';
 
 class AdminDashboardView extends ConsumerWidget {
   const AdminDashboardView({super.key, required this.onViewShops});
@@ -33,9 +34,7 @@ class AdminDashboardView extends ConsumerWidget {
             children: [
               AppPageHeader(
                 title: 'Dashboard',
-                subtitle: isMobile
-                    ? 'Pull down anytime to refresh live metrics.'
-                    : 'Live overview of registered shops and catalog inventory.',
+                subtitle: 'Registered shops and catalogue across all zones.',
                 trailing: Wrap(
                   spacing: AppSpacing.xs,
                   runSpacing: AppSpacing.xs,
@@ -44,7 +43,7 @@ class AdminDashboardView extends ConsumerWidget {
                     if (!isMobile)
                       AppIconButton(
                         icon: Icons.refresh_rounded,
-                        tooltip: 'Refresh Metrics',
+                        tooltip: 'Refresh',
                         size: 44,
                         onPressed: () =>
                             ref.read(adminDashboardProvider.notifier).refresh(),
@@ -59,10 +58,16 @@ class AdminDashboardView extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.lg),
               statsAsync.when(
-                loading: () =>
-                    const AppLoading(label: 'Loading dashboard metrics...'),
+                loading: () => const Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppSkeletonCards(count: 5, minItemWidth: 190),
+                    SizedBox(height: AppSpacing.lg),
+                    AppSkeletonCards(count: 2, height: 300, minItemWidth: 420),
+                  ],
+                ),
                 error: (err, _) => AppError(
-                  message: err.toString(),
+                  message: AppException.describe(err),
                   onRetry: () =>
                       ref.read(adminDashboardProvider.notifier).refresh(),
                 ),
@@ -76,8 +81,7 @@ class AdminDashboardView extends ConsumerWidget {
                       value: stats.totalShops,
                       badge: 'Zones 1–6',
                       shortBadge: 'All',
-                      iconUrl: AppFlatIcons.shop,
-                      fallbackIcon: Icons.store_mall_directory_rounded,
+                      icon: Icons.store_mall_directory_rounded,
                       accentColor: AppColors.primary,
                       accentBg: AppColors.primarySurface,
                     ),
@@ -86,8 +90,7 @@ class AdminDashboardView extends ConsumerWidget {
                       value: stats.activeShops,
                       badge: '$activePct% Live',
                       shortBadge: '$activePct%',
-                      iconUrl: AppFlatIcons.activeShop,
-                      fallbackIcon: Icons.verified_rounded,
+                      icon: Icons.verified_rounded,
                       accentColor: AppColors.success,
                       accentBg: AppColors.successSurface,
                     ),
@@ -96,8 +99,7 @@ class AdminDashboardView extends ConsumerWidget {
                       value: stats.pendingShops,
                       badge: stats.pendingShops > 0 ? 'Review' : 'Clear',
                       shortBadge: stats.pendingShops > 0 ? 'Review' : 'Clear',
-                      iconUrl: AppFlatIcons.pending,
-                      fallbackIcon: Icons.pending_actions_rounded,
+                      icon: Icons.pending_actions_rounded,
                       accentColor: AppColors.warning,
                       accentBg: AppColors.warningSurface,
                     ),
@@ -106,8 +108,7 @@ class AdminDashboardView extends ConsumerWidget {
                       value: stats.rejectedShops,
                       badge: 'Declined',
                       shortBadge: 'Off',
-                      iconUrl: AppFlatIcons.rejected,
-                      fallbackIcon: Icons.block_rounded,
+                      icon: Icons.block_rounded,
                       accentColor: AppColors.error,
                       accentBg: AppColors.errorSurface,
                     ),
@@ -116,8 +117,7 @@ class AdminDashboardView extends ConsumerWidget {
                       value: stats.totalProducts,
                       badge: 'Catalog',
                       shortBadge: 'Catalog',
-                      iconUrl: AppFlatIcons.products,
-                      fallbackIcon: Icons.inventory_2_rounded,
+                      icon: Icons.inventory_2_rounded,
                       accentColor: AppColors.info,
                       accentBg: AppColors.infoSurface,
                     ),
@@ -202,81 +202,6 @@ class AdminDashboardView extends ConsumerWidget {
                       ),
                       const SizedBox(height: AppSpacing.lg),
                       DashboardCharts(stats: stats),
-                      const SizedBox(height: AppSpacing.lg),
-                      Container(
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [AppColors.primarySurface, AppColors.surface],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: AppRadius.xlAll,
-                          border: Border.all(
-                            color: AppColors.primary.withValues(alpha: 0.18),
-                          ),
-                          boxShadow: AppColors.softShadow,
-                        ),
-                        padding: EdgeInsets.all(
-                          isMobile ? AppSpacing.md : AppSpacing.lg,
-                        ),
-                        child: Wrap(
-                          alignment: WrapAlignment.spaceBetween,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: AppSpacing.md,
-                          runSpacing: AppSpacing.md,
-                          children: [
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 620),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Container(
-                                    width: 44,
-                                    height: 44,
-                                    decoration: BoxDecoration(
-                                      color: AppColors.surface,
-                                      borderRadius: AppRadius.mdAll,
-                                      border: Border.all(
-                                        color: AppColors.border,
-                                      ),
-                                    ),
-                                    alignment: Alignment.center,
-                                    child: const AppFlatIcon(
-                                      url: AppFlatIcons.shop,
-                                      fallbackIcon: Icons.storefront_rounded,
-                                      size: 26,
-                                    ),
-                                  ),
-                                  const SizedBox(width: AppSpacing.sm),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          'Partner Store Operations',
-                                          style: AppFonts.sectionTitle,
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          'Approve or reject pending registrations, toggle store availability across Zones 1–6, and inspect live product catalogs.',
-                                          style: AppFonts.note,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            AppButton(
-                              label: 'Open Shop Directory',
-                              icon: Icons.arrow_forward_rounded,
-                              expandOnMobile: true,
-                              onPressed: onViewShops,
-                            ),
-                          ],
-                        ),
-                      ),
                     ],
                   );
                 },
@@ -295,8 +220,7 @@ class _MetricCard extends StatefulWidget {
     required this.value,
     required this.badge,
     required this.shortBadge,
-    required this.iconUrl,
-    required this.fallbackIcon,
+    required this.icon,
     required this.accentColor,
     required this.accentBg,
   });
@@ -305,8 +229,7 @@ class _MetricCard extends StatefulWidget {
   final int value;
   final String badge;
   final String shortBadge;
-  final String iconUrl;
-  final IconData fallbackIcon;
+  final IconData icon;
   final Color accentColor;
   final Color accentBg;
 
@@ -363,9 +286,7 @@ class _MetricCardState extends State<_MetricCard> {
               ),
             ),
             Padding(
-              padding: EdgeInsets.all(
-                isMobile ? AppSpacing.sm : AppSpacing.md,
-              ),
+              padding: EdgeInsets.all(isMobile ? AppSpacing.sm : AppSpacing.md),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -379,9 +300,8 @@ class _MetricCardState extends State<_MetricCard> {
                           borderRadius: AppRadius.mdAll,
                         ),
                         alignment: Alignment.center,
-                        child: AppFlatIcon(
-                          url: widget.iconUrl,
-                          fallbackIcon: widget.fallbackIcon,
+                        child: Icon(
+                          widget.icon,
                           size: isMobile ? 19 : 22,
                           color: widget.accentColor,
                         ),
@@ -427,9 +347,7 @@ class _MetricCardState extends State<_MetricCard> {
                     widget.label,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: AppFonts.note.copyWith(
-                      fontSize: isMobile ? 12 : 13,
-                    ),
+                    style: AppFonts.note.copyWith(fontSize: isMobile ? 12 : 13),
                   ),
                 ],
               ),
@@ -448,8 +366,11 @@ class DashboardCharts extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final approved = (stats.totalShops - stats.pendingShops - stats.rejectedShops)
-        .clamp(0, 999999);
+    final approved =
+        (stats.totalShops - stats.pendingShops - stats.rejectedShops).clamp(
+          0,
+          999999,
+        );
     final inactiveApproved = (approved - stats.activeShops).clamp(0, 999999);
     final avgProducts = stats.totalShops > 0
         ? (stats.totalProducts / stats.totalShops).toStringAsFixed(1)
@@ -461,11 +382,31 @@ class DashboardCharts extends StatelessWidget {
       child: AppBarChart(
         height: 236,
         data: [
-          ChartDatum(label: 'Total', value: stats.totalShops, color: AppColors.primary),
-          ChartDatum(label: 'Active', value: stats.activeShops, color: AppColors.success),
-          ChartDatum(label: 'Pending', value: stats.pendingShops, color: AppColors.accent),
-          ChartDatum(label: 'Rejected', value: stats.rejectedShops, color: AppColors.error),
-          ChartDatum(label: 'Products', value: stats.totalProducts, color: AppColors.info),
+          ChartDatum(
+            label: 'Total',
+            value: stats.totalShops,
+            color: AppColors.primary,
+          ),
+          ChartDatum(
+            label: 'Active',
+            value: stats.activeShops,
+            color: AppColors.success,
+          ),
+          ChartDatum(
+            label: 'Pending',
+            value: stats.pendingShops,
+            color: AppColors.accent,
+          ),
+          ChartDatum(
+            label: 'Rejected',
+            value: stats.rejectedShops,
+            color: AppColors.error,
+          ),
+          ChartDatum(
+            label: 'Products',
+            value: stats.totalProducts,
+            color: AppColors.info,
+          ),
         ],
       ),
     );
@@ -477,10 +418,26 @@ class DashboardCharts extends StatelessWidget {
         centerValue: '${stats.totalShops}',
         centerLabel: 'shops',
         data: [
-          ChartDatum(label: 'Active', value: stats.activeShops, color: AppColors.success),
-          ChartDatum(label: 'Approved, inactive', value: inactiveApproved, color: AppColors.info),
-          ChartDatum(label: 'Pending', value: stats.pendingShops, color: AppColors.accent),
-          ChartDatum(label: 'Rejected', value: stats.rejectedShops, color: AppColors.error),
+          ChartDatum(
+            label: 'Active',
+            value: stats.activeShops,
+            color: AppColors.success,
+          ),
+          ChartDatum(
+            label: 'Approved, inactive',
+            value: inactiveApproved,
+            color: AppColors.info,
+          ),
+          ChartDatum(
+            label: 'Pending',
+            value: stats.pendingShops,
+            color: AppColors.accent,
+          ),
+          ChartDatum(
+            label: 'Rejected',
+            value: stats.rejectedShops,
+            color: AppColors.error,
+          ),
         ],
       ),
     );
@@ -499,7 +456,11 @@ class DashboardCharts extends StatelessWidget {
         }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [barChart, const SizedBox(height: AppSpacing.md), donut],
+          children: [
+            barChart,
+            const SizedBox(height: AppSpacing.md),
+            donut,
+          ],
         );
       },
     );

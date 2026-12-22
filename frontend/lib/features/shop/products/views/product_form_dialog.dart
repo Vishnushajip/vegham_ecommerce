@@ -1,6 +1,8 @@
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/responsive/app_breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -16,6 +18,7 @@ import '../../../shared/models/domain_models.dart';
 import '../../../shared/repositories/category_repository.dart';
 import '../../../../services/storage/image_upload_service.dart';
 import '../viewmodels/products_viewmodel.dart';
+import '../../../../core/errors/app_exception.dart';
 
 class ProductFormDialog extends ConsumerStatefulWidget {
   const ProductFormDialog({super.key, this.existingProduct});
@@ -89,7 +92,8 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
         setState(() => _pickedBytes = picked.bytes);
       }
     } catch (e) {
-      if (mounted) AppSnackbar.show(context, e.toString(), isError: true);
+      if (mounted)
+        AppSnackbar.show(context, AppException.describe(e), isError: true);
     }
   }
 
@@ -146,7 +150,8 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: AppButton(
-                    label: _pickedBytes == null &&
+                    label:
+                        _pickedBytes == null &&
                             widget.existingProduct?.imagePath == null
                         ? 'Upload Image'
                         : 'Replace Image',
@@ -204,8 +209,9 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
                 controller: _sellingPrice,
                 label: 'Selling Price (₹)',
                 hint: '120',
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 validator: (v) =>
                     AppValidators.positivePrice(v, label: 'Selling price'),
               );
@@ -213,8 +219,9 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
                 controller: _offerPrice,
                 label: 'Offer Price (₹)',
                 hint: 'Optional',
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 validator: (v) =>
                     AppValidators.offerPrice(v, _sellingPrice.text),
               );
@@ -222,8 +229,9 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
                 controller: _quantity,
                 label: 'Available Quantity',
                 hint: '10',
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 validator: AppValidators.nonNegativeQuantity,
               );
               if (threeCol) {

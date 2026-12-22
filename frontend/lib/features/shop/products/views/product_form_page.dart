@@ -21,6 +21,7 @@ import '../../../shared/models/domain_models.dart';
 import '../../../shared/repositories/category_repository.dart';
 import '../repositories/product_repository.dart';
 import '../viewmodels/products_viewmodel.dart';
+import '../../../../core/errors/app_exception.dart';
 
 class ProductFormPage extends ConsumerStatefulWidget {
   const ProductFormPage({super.key, this.existingProduct, this.productId});
@@ -102,7 +103,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _loadError = e.toString();
+        _loadError = AppException.describe(e);
         _isLoadingProduct = false;
       });
     }
@@ -125,7 +126,8 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
         setState(() => _pickedBytes = picked.bytes);
       }
     } catch (e) {
-      if (mounted) AppSnackbar.show(context, e.toString(), isError: true);
+      if (mounted)
+        AppSnackbar.show(context, AppException.describe(e), isError: true);
     }
   }
 
@@ -176,7 +178,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       }
     } catch (e) {
       if (mounted) {
-        AppSnackbar.show(context, e.toString(), isError: true);
+        AppSnackbar.show(context, AppException.describe(e), isError: true);
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);

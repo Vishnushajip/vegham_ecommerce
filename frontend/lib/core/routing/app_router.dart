@@ -23,6 +23,7 @@ import '../../features/shop/shop_owner_shell.dart';
 import '../../features/shop/staff/shop_staff_view.dart';
 import '../../services/session/session_service.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_motion.dart';
 import '../widgets/loaders/app_splash.dart';
 import '../widgets/states/app_states.dart';
 
@@ -57,34 +58,31 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       if (auth.isInitializing) {
         if (location != '/splash') {
-          pendingLocation = location;
+          pendingLocation = state.uri.toString();
           return '/splash';
         }
         return null;
       }
 
+      final resumeLocation = location == '/splash' ? pendingLocation : null;
+      if (location == '/splash') pendingLocation = null;
+
       if (!auth.isAuthenticated) {
-        final target = location == '/splash' ? pendingLocation : location;
-        if (location == '/splash') {
-          pendingLocation = null;
+        final target = resumeLocation ?? location;
+        if (_publicRoutes.contains(Uri.parse(target).path)) {
+          return target == location ? null : target;
         }
-        if (target == '/login' ||
-            target == '/admin/login' ||
-            target == '/register') {
-          return location == target ? null : target;
-        }
-        if (target != null && target.startsWith('/admin')) {
-          return '/admin/login';
-        }
-        return '/login';
+        return target.startsWith('/admin') ? '/admin/login' : '/login';
       }
 
-      pendingLocation = null;
       final user = auth.user!;
       final targetHome = user.firstAllowedRoute;
-      if (location == '/login' ||
-          location == '/admin/login' ||
-          location == '/register' ||
+      if (resumeLocation != null &&
+          !_publicRoutes.contains(Uri.parse(resumeLocation).path) &&
+          resumeLocation != '/') {
+        return resumeLocation;
+      }
+      if (_publicRoutes.contains(location) ||
           location == '/splash' ||
           location == '/') {
         return targetHome;
@@ -105,20 +103,23 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-      GoRoute(path: '/splash', builder: (_, _) => const AppSplashView()),
+      GoRoute(
+        path: '/splash',
+        pageBuilder: (_, state) => _page(state, const AppSplashView()),
+      ),
       GoRoute(
         path: '/login',
-        builder: (_, _) =>
-            const AppFadeReveal(child: LoginView(isAdminPortal: false)),
+        pageBuilder: (_, state) =>
+            _page(state, const LoginView(isAdminPortal: false)),
       ),
       GoRoute(
         path: '/admin/login',
-        builder: (_, _) =>
-            const AppFadeReveal(child: LoginView(isAdminPortal: true)),
+        pageBuilder: (_, state) =>
+            _page(state, const LoginView(isAdminPortal: true)),
       ),
       GoRoute(
         path: '/register',
-        builder: (_, _) => const AppFadeReveal(child: RegisterOwnerView()),
+        pageBuilder: (_, state) => _page(state, const RegisterOwnerView()),
       ),
       ShellRoute(
         builder: (context, state, child) =>
@@ -126,29 +127,36 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: '/admin',
-            builder: (context, _) => AdminDashboardView(
-              onViewShops: () => context.go('/admin/shops'),
+            pageBuilder: (context, state) => _page(
+              state,
+              AdminDashboardView(onViewShops: () => context.go('/admin/shops')),
             ),
           ),
           GoRoute(
             path: '/admin/shops',
-            builder: (_, _) => const AdminShopsView(),
+            pageBuilder: (_, state) => _page(state, const AdminShopsView()),
           ),
           GoRoute(
             path: '/admin/shops/:shopId/products',
-            builder: (_, state) => AdminShopProductsView(
-              shopId: state.pathParameters['shopId'] ?? '',
-              shop: state.extra is ShopModel ? state.extra! as ShopModel : null,
-              embedded: true,
+            pageBuilder: (_, state) => _page(
+              state,
+              AdminShopProductsView(
+                shopId: state.pathParameters['shopId'] ?? '',
+                shop: state.extra is ShopModel
+                    ? state.extra! as ShopModel
+                    : null,
+                embedded: true,
+              ),
             ),
           ),
           GoRoute(
             path: '/admin/roles',
-            builder: (_, _) => const RolesAccessView(),
+            pageBuilder: (_, state) => _page(state, const RolesAccessView()),
           ),
           GoRoute(
             path: '/admin/settings',
-            builder: (_, _) => const SettingsView(isAdmin: true),
+            pageBuilder: (_, state) =>
+                _page(state, const SettingsView(isAdmin: true)),
           ),
         ],
       ),
@@ -158,70 +166,109 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: '/shop',
-            builder: (context, _) => Consumer(
-              builder: (_, ref, _) {
-                final shop = ref.watch(authProvider).shop;
-                if (shop == null) return const SizedBox.shrink();
-                return ShopDashboardView(shop: shop);
-              },
+            pageBuilder: (_, state) => _page(
+              state,
+              _WithShop(builder: (shop) => ShopDashboardView(shop: shop)),
             ),
           ),
           GoRoute(
             path: '/shop/products',
-            builder: (context, _) => Consumer(
-              builder: (_, ref, _) {
-                final shop = ref.watch(authProvider).shop;
-                if (shop == null) return const SizedBox.shrink();
-                return ShopProductsView(shop: shop, embedded: true);
-              },
+            pageBuilder: (_, state) => _page(
+              state,
+              _WithShop(
+                builder: (shop) => ShopProductsView(shop: shop),
+              ),
             ),
           ),
           GoRoute(
             path: '/shop/purchases',
-            builder: (_, _) => const ShopOrdersView(),
+            pageBuilder: (_, state) => _page(state, const ShopOrdersView()),
           ),
           GoRoute(path: '/shop/orders', redirect: (_, _) => '/shop/purchases'),
           GoRoute(
             path: '/shop/analytics',
-            builder: (_, _) => const ShopAnalyticsView(),
+            pageBuilder: (_, state) => _page(state, const ShopAnalyticsView()),
           ),
           GoRoute(
             path: '/shop/customers',
-            builder: (_, _) => const ShopCustomersView(),
+            pageBuilder: (_, state) => _page(state, const ShopCustomersView()),
           ),
           GoRoute(
             path: '/shop/staff',
-            builder: (_, _) => const ShopStaffView(),
+            pageBuilder: (_, state) => _page(state, const ShopStaffView()),
           ),
           GoRoute(
             path: '/shop/products/new',
-            builder: (_, _) => const ProductFormPage(),
+            pageBuilder: (_, state) => _page(state, const ProductFormPage()),
           ),
           GoRoute(
             path: '/shop/products/:productId/edit',
-            builder: (_, state) => ProductFormPage(
-              productId: state.pathParameters['productId'],
-              existingProduct: state.extra is ProductModel
-                  ? state.extra! as ProductModel
-                  : null,
+            pageBuilder: (_, state) => _page(
+              state,
+              ProductFormPage(
+                productId: state.pathParameters['productId'],
+                existingProduct: state.extra is ProductModel
+                    ? state.extra! as ProductModel
+                    : null,
+              ),
             ),
           ),
           GoRoute(
             path: '/shop/profile',
-            builder: (_, _) => Consumer(
-              builder: (_, ref, _) {
-                final shop = ref.watch(authProvider).shop;
-                if (shop == null) return const SizedBox.shrink();
-                return ShopOwnerProfileView(shop: shop);
-              },
+            pageBuilder: (_, state) => _page(
+              state,
+              _WithShop(builder: (shop) => ShopOwnerProfileView(shop: shop)),
             ),
           ),
           GoRoute(
             path: '/shop/settings',
-            builder: (_, _) => const SettingsView(isAdmin: false),
+            pageBuilder: (_, state) =>
+                _page(state, const SettingsView(isAdmin: false)),
           ),
         ],
       ),
     ],
   );
 });
+
+const _publicRoutes = {'/login', '/admin/login', '/register'};
+
+CustomTransitionPage<void> _page(GoRouterState state, Widget child) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: AppMotion.page,
+    reverseTransitionDuration: AppMotion.fast,
+    transitionsBuilder: (context, animation, _, child) {
+      if (MediaQuery.disableAnimationsOf(context)) return child;
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: AppMotion.enter,
+        reverseCurve: AppMotion.exit,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween(
+            begin: const Offset(0, 0.012),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
+class _WithShop extends ConsumerWidget {
+  const _WithShop({required this.builder});
+
+  final Widget Function(ShopModel shop) builder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final shop = ref.watch(authProvider.select((s) => s.shop));
+    if (shop == null) return const SizedBox.shrink();
+    return builder(shop);
+  }
+}

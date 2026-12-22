@@ -106,6 +106,18 @@ class AppUser extends Equatable {
     return ShopPage.routeFor(ShopPage.profile);
   }
 
+  AppUser copyWith({String? shopId}) => AppUser(
+    uid: uid,
+    email: email,
+    name: name,
+    mobileNumber: mobileNumber,
+    role: role,
+    username: username,
+    shopId: shopId ?? this.shopId,
+    staffRole: staffRole,
+    allowedPages: allowedPages,
+  );
+
   factory AppUser.fromJson(Map<String, dynamic> json) {
     final role = UserRole.fromValue(json['role'] as String?);
     final rawPages = json['allowedPages'];

@@ -1,12 +1,80 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../responsive/app_breakpoints.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_fonts.dart';
+import '../../theme/app_motion.dart';
 import '../../theme/app_tokens.dart';
 import '../buttons/app_button.dart';
+
+Future<T?> _presentDialog<T>(
+  BuildContext context,
+  WidgetBuilder builder, {
+  bool dismissible = true,
+}) {
+  final reduced = AppMotion.reduced(context);
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: dismissible,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: AppColors.overlay,
+    transitionDuration: reduced ? Duration.zero : AppMotion.dialog,
+    pageBuilder: (ctx, _, _) => SafeArea(child: Builder(builder: builder)),
+    transitionBuilder: (ctx, animation, _, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: AppMotion.enter,
+        reverseCurve: AppMotion.exit,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          scale: Tween(begin: 0.96, end: 1.0).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
+class _DialogFrame extends StatelessWidget {
+  const _DialogFrame({required this.maxWidth, required this.child});
+
+  final double maxWidth;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    return Center(
+      child: Padding(
+        padding: EdgeInsets.only(
+          left: AppSpacing.md,
+          right: AppSpacing.md,
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: maxWidth,
+            maxHeight: size.height * 0.9,
+          ),
+          child: Material(
+            color: AppColors.surface,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            shadowColor: Colors.transparent,
+            borderRadius: AppRadius.lgAll,
+            clipBehavior: Clip.antiAlias,
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class AppDialog {
   AppDialog._();
@@ -17,48 +85,51 @@ class AppDialog {
     required Widget child,
     double maxWidth = AppBreakpoints.dialogMaxWidth,
   }) {
-    final maxHeight = MediaQuery.sizeOf(context).height * 0.90;
-    return showDialog<T>(
-      context: context,
-      barrierColor: AppColors.overlay,
-      builder: (ctx) => Dialog(
-        backgroundColor: AppColors.surface,
-        surfaceTintColor: Colors.transparent,
-        insetPadding: const EdgeInsets.all(AppSpacing.md),
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.xlAll),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: maxWidth,
-            maxHeight: maxHeight,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(title, style: AppFonts.sectionTitle),
+    return _presentDialog<T>(
+      context,
+      (ctx) => _DialogFrame(
+        maxWidth: maxWidth,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md,
+                AppSpacing.sm,
+                AppSpacing.md,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: AppFonts.sectionTitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    IconButton(
-                      onPressed: () => Navigator.of(ctx).pop(),
-                      icon: const Icon(Icons.close_rounded, size: 20),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                const Divider(height: 1),
-                const SizedBox(height: AppSpacing.md),
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: child,
                   ),
-                ),
-              ],
+                  IconButton(
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      size: 20,
+                      color: AppColors.icon,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
+            const Divider(height: 1),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: child,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -75,52 +146,155 @@ class AppConfirmationDialog {
     String confirmLabel = 'Confirm',
     String cancelLabel = 'Cancel',
     bool isDestructive = false,
+    IconData? icon,
   }) async {
-    final result = await showDialog<bool>(
-      context: context,
-      barrierColor: AppColors.overlay,
-      builder: (ctx) => Dialog(
-        backgroundColor: AppColors.surface,
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.xlAll),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(title, style: AppFonts.sectionTitle),
-                const SizedBox(height: AppSpacing.xs),
-                Text(message, style: AppFonts.text),
-                const SizedBox(height: AppSpacing.lg),
-                Wrap(
-                  alignment: WrapAlignment.end,
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.xs,
-                  children: [
-                    AppButton(
-                      label: cancelLabel,
-                      variant: AppButtonVariant.outlined,
-                      onPressed: () => Navigator.of(ctx).pop(false),
+    final tone = isDestructive ? AppColors.error : AppColors.primary;
+    final toneSurface = isDestructive
+        ? AppColors.errorSurface
+        : AppColors.primarySurface;
+    final result = await _presentDialog<bool>(
+      context,
+      (ctx) => CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.enter): () =>
+              Navigator.of(ctx).pop(true),
+          const SingleActivator(LogicalKeyboardKey.escape): () =>
+              Navigator.of(ctx).pop(false),
+        },
+        child: Focus(
+          autofocus: true,
+          child: _DialogFrame(
+            maxWidth: 420,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: toneSurface,
+                      shape: BoxShape.circle,
                     ),
-                    AppButton(
-                      label: confirmLabel,
-                      variant: isDestructive
-                          ? AppButtonVariant.danger
-                          : AppButtonVariant.primary,
-                      onPressed: () => Navigator.of(ctx).pop(true),
+                    child: Icon(
+                      icon ??
+                          (isDestructive
+                              ? Icons.warning_amber_rounded
+                              : Icons.help_outline_rounded),
+                      size: 20,
+                      color: tone,
                     ),
-                  ],
-                ),
-              ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(title, style: AppFonts.sectionTitle),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(message, style: AppFonts.note),
+                  const SizedBox(height: AppSpacing.lg),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Flexible(
+                        child: AppButton(
+                          label: cancelLabel,
+                          variant: AppButtonVariant.outlined,
+                          onPressed: () => Navigator.of(ctx).pop(false),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Flexible(
+                        child: AppButton(
+                          label: confirmLabel,
+                          variant: isDestructive
+                              ? AppButtonVariant.danger
+                              : AppButtonVariant.primary,
+                          onPressed: () => Navigator.of(ctx).pop(true),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
     return result ?? false;
+  }
+}
+
+class AppBottomSheet {
+  AppBottomSheet._();
+
+  static Future<T?> show<T>({
+    required BuildContext context,
+    required String title,
+    required WidgetBuilder builder,
+  }) {
+    return showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppColors.surface,
+      barrierColor: AppColors.overlay,
+      sheetAnimationStyle: AppMotion.reduced(context)
+          ? AnimationStyle.noAnimation
+          : null,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                margin: const EdgeInsets.only(top: AppSpacing.xs),
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: AppRadius.pillAll,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.sm,
+                AppSpacing.xs,
+              ),
+              child: Row(
+                children: [
+                  Expanded(child: Text(title, style: AppFonts.sectionTitle)),
+                  IconButton(
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                  ),
+                ],
+              ),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.xs,
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                ),
+                child: Builder(builder: builder),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

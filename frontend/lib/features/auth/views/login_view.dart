@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -36,9 +37,14 @@ class _LoginViewState extends ConsumerState<LoginView>
   @override
   void initState() {
     super.initState();
+    Future.microtask(() {
+      if (mounted) {
+        ref.read(authProvider.notifier).clearMessages(keepNotice: true);
+      }
+    });
     _entrance = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1100),
+      duration: const Duration(milliseconds: 600),
     );
   }
 
@@ -63,14 +69,17 @@ class _LoginViewState extends ConsumerState<LoginView>
   }
 
   Future<void> _submit() async {
+    if (ref.read(authProvider).isSubmitting) return;
     if (!_formKey.currentState!.validate()) return;
-    await ref
+    FocusScope.of(context).unfocus();
+    final ok = await ref
         .read(authProvider.notifier)
         .login(
           _emailController.text,
           _passwordController.text,
           requireAdmin: widget.isAdminPortal,
         );
+    if (ok) TextInput.finishAutofillContext();
   }
 
   @override
@@ -125,143 +134,134 @@ class _LoginViewState extends ConsumerState<LoginView>
       ),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(32),
+        borderRadius: AppRadius.xlAll,
         border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.10),
-            blurRadius: 60,
-            offset: const Offset(0, 24),
-          ),
-          BoxShadow(
-            color: AppColors.secondary.withValues(alpha: 0.05),
-            blurRadius: 12,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        boxShadow: AppColors.softShadow,
       ),
       padding: EdgeInsets.all(isSplit ? AppSpacing.xl : AppSpacing.lg),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Reveal(
-              animation: _entrance,
-              index: 0,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: _PortalBadge(isAdmin: isAdmin),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            _Reveal(
-              animation: _entrance,
-              index: 1,
-              child: Text(
-                isAdmin ? 'Admin sign in' : 'Welcome back',
-                style: AppFonts.style(
-                  size: 30,
-                  weight: FontWeight.w800,
-                  height: 1.15,
-                  letterSpacing: -0.9,
+      child: AutofillGroup(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Reveal(
+                animation: _entrance,
+                index: 0,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: _PortalBadge(isAdmin: isAdmin),
                 ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            _Reveal(
-              animation: _entrance,
-              index: 2,
-              child: Text(
-                isAdmin
-                    ? 'Authorized Vegham administrators only.'
-                    : 'Sign in to manage your shop and products.',
-                style: AppFonts.style(
-                  size: 14,
-                  color: AppColors.textSecondary,
-                  height: 1.5,
+              const SizedBox(height: AppSpacing.md),
+              _Reveal(
+                animation: _entrance,
+                index: 1,
+                child: Text(
+                  isAdmin ? 'Admin sign in' : 'Welcome back',
+                  style: AppFonts.style(
+                    size: 26,
+                    weight: FontWeight.w700,
+                    height: 1.2,
+                    letterSpacing: -0.6,
+                  ),
                 ),
               ),
-            ),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              alignment: Alignment.topCenter,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (authState.noticeMessage != null) ...[
-                    const SizedBox(height: AppSpacing.md),
-                    _AlertBanner(
-                      icon: Icons.info_outline_rounded,
-                      message: authState.noticeMessage!,
-                      background: AppColors.warningSurface,
-                      foreground: AppColors.warning,
-                    ),
+              const SizedBox(height: AppSpacing.xs),
+              _Reveal(
+                animation: _entrance,
+                index: 2,
+                child: Text(
+                  isAdmin
+                      ? 'Sign in to review shops and manage the platform.'
+                      : 'Sign in to manage your shop and products.',
+                  style: AppFonts.style(
+                    size: 14,
+                    color: AppColors.textSecondary,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (authState.noticeMessage != null) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      _AlertBanner(
+                        icon: Icons.info_outline_rounded,
+                        message: authState.noticeMessage!,
+                        background: AppColors.warningSurface,
+                        foreground: AppColors.warning,
+                      ),
+                    ],
+                    if (authState.errorMessage != null) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      _AlertBanner(
+                        icon: Icons.error_outline_rounded,
+                        message: authState.errorMessage!,
+                        background: AppColors.errorSurface,
+                        foreground: AppColors.error,
+                      ),
+                    ],
                   ],
-                  if (authState.errorMessage != null) ...[
-                    const SizedBox(height: AppSpacing.md),
-                    _AlertBanner(
-                      icon: Icons.error_outline_rounded,
-                      message: authState.errorMessage!,
-                      background: AppColors.errorSurface,
-                      foreground: AppColors.error,
-                    ),
-                  ],
-                ],
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            _Reveal(
-              animation: _entrance,
-              index: 3,
-              child: AppTextField(
-                controller: _emailController,
-                label: 'Email or Username',
-                hint: 'Enter your email or username',
-                keyboardType: TextInputType.text,
-                prefixIcon: Icons.person_outline_rounded,
-                textInputAction: TextInputAction.next,
-                autofillHints: const [AutofillHints.username],
-                validator: AppValidators.usernameOrEmail,
+              const SizedBox(height: AppSpacing.lg),
+              _Reveal(
+                animation: _entrance,
+                index: 3,
+                child: AppTextField(
+                  controller: _emailController,
+                  label: 'Email or Username',
+                  hint: 'Enter your email or username',
+                  keyboardType: TextInputType.text,
+                  prefixIcon: Icons.person_outline_rounded,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.username],
+                  validator: AppValidators.usernameOrEmail,
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            _Reveal(
-              animation: _entrance,
-              index: 4,
-              child: AppPasswordField(
-                controller: _passwordController,
-                validator: AppValidators.password,
-                textInputAction: TextInputAction.done,
-                onFieldSubmitted: (_) => _submit(),
+              const SizedBox(height: AppSpacing.md),
+              _Reveal(
+                animation: _entrance,
+                index: 4,
+                child: AppPasswordField(
+                  controller: _passwordController,
+                  validator: AppValidators.password,
+                  textInputAction: TextInputAction.done,
+                  onFieldSubmitted: (_) => _submit(),
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            _Reveal(
-              animation: _entrance,
-              index: 5,
-              child: AppButton(
-                label: 'Sign In',
-                icon: Icons.arrow_forward_rounded,
-                onPressed: _submit,
-                isLoading: authState.isSubmitting,
-                expandOnMobile: true,
-                maxWidth: double.infinity,
-                height: 50,
+              const SizedBox(height: AppSpacing.lg),
+              _Reveal(
+                animation: _entrance,
+                index: 5,
+                child: AppButton(
+                  label: 'Sign in',
+                  icon: Icons.arrow_forward_rounded,
+                  onPressed: _submit,
+                  isLoading: authState.isSubmitting,
+                  expandOnMobile: true,
+                  maxWidth: double.infinity,
+                  height: 50,
+                ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            _Reveal(
-              animation: _entrance,
-              index: 6,
-              child: _SwitchPortalPrompt(
-                isAdmin: isAdmin,
-                disabled: authState.isSubmitting,
+              const SizedBox(height: AppSpacing.lg),
+              _Reveal(
+                animation: _entrance,
+                index: 6,
+                child: _SwitchPortalPrompt(
+                  isAdmin: isAdmin,
+                  disabled: authState.isSubmitting,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

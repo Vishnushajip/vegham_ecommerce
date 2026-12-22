@@ -8,6 +8,46 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_fonts.dart';
 import '../../theme/app_tokens.dart';
 
+class AppResponsiveGrid extends StatelessWidget {
+  const AppResponsiveGrid({
+    super.key,
+    required this.children,
+    this.minItemWidth = 280,
+    this.maxColumns = 4,
+    this.spacing,
+  });
+
+  final List<Widget> children;
+  final double minItemWidth;
+  final int maxColumns;
+  final double? spacing;
+
+  @override
+  Widget build(BuildContext context) {
+    final gap =
+        spacing ??
+        (AppBreakpoints.isMobile(context) ? AppSpacing.sm : AppSpacing.md);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final columns = ((width + gap) / (minItemWidth + gap)).floor().clamp(
+          1,
+          maxColumns,
+        );
+        final itemWidth = (width - gap * (columns - 1)) / columns;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final child in children)
+              SizedBox(width: itemWidth, child: child),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class AppContentContainer extends StatelessWidget {
   const AppContentContainer({
     super.key,

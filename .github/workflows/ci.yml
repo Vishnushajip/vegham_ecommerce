@@ -63,3 +63,5 @@ jobs:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
       - run: npm install -g firebase-tools
       - run: firebase deploy --only functions,hosting,firestore,storage --project vegham-904ee --non-interactive
+        env:
+          FUNCTIONS_DISCOVERY_TIMEOUT: '60'

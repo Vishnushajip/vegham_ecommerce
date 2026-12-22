@@ -379,8 +379,8 @@ class _FullContent extends StatelessWidget {
                   index: 4,
                   offset: 6 * math.sin(phase + 4.2),
                   indent: 16,
-                  title: 'Secure access',
-                  description: 'Role-based, token-verified sessions',
+                  title: 'Staff roles',
+                  description: 'Owners decide what each employee sees',
                 ),
               ],
             );

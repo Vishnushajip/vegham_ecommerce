@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../responsive/app_breakpoints.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_fonts.dart';
@@ -6,83 +7,20 @@ import '../../theme/app_tokens.dart';
 import '../buttons/app_button.dart';
 import '../dialogs/app_dialogs.dart';
 
-class AppFlatIcons {
-  AppFlatIcons._();
-
-  static const String dashboard =
-      'https://cdn-icons-png.flaticon.com/128/1828/1828765.png';
-  static const String shop =
-      'https://cdn-icons-png.flaticon.com/128/869/869636.png';
-  static const String activeShop =
-      'https://cdn-icons-png.flaticon.com/128/190/190411.png';
-  static const String pending =
-      'https://cdn-icons-png.flaticon.com/128/2972/2972531.png';
-  static const String rejected =
-      'https://cdn-icons-png.flaticon.com/128/1828/1828843.png';
-  static const String products =
-      'https://cdn-icons-png.flaticon.com/128/679/679821.png';
-  static const String user =
-      'https://cdn-icons-png.flaticon.com/128/3135/3135715.png';
-  static const String roles =
-      'https://cdn-icons-png.flaticon.com/128/1067/1067566.png';
-  static const String settings =
-      'https://cdn-icons-png.flaticon.com/128/3524/3524659.png';
-}
-
 Future<void> confirmAndLogout(
   BuildContext context,
   VoidCallback onLogout,
 ) async {
   final confirmed = await AppConfirmationDialog.show(
     context: context,
-    title: 'Sign Out',
-    message: 'Are you sure you want to sign out of your Vegham account?',
-    confirmLabel: 'Sign Out',
-    cancelLabel: 'Cancel',
+    title: 'Sign out?',
+    message: 'You will need to sign in again to continue.',
+    confirmLabel: 'Sign out',
     isDestructive: true,
+    icon: Icons.logout_rounded,
   );
   if (confirmed) {
     onLogout();
-  }
-}
-
-class AppFlatIcon extends StatelessWidget {
-  const AppFlatIcon({
-    super.key,
-    required this.url,
-    required this.fallbackIcon,
-    this.size = 22,
-    this.color,
-    this.preserveColor = true,
-  });
-
-  final String url;
-  final IconData fallbackIcon;
-  final double size;
-  final Color? color;
-  final bool preserveColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final fallback = Icon(
-      fallbackIcon,
-      size: size,
-      color: color ?? AppColors.icon,
-    );
-    return Image.network(
-      url,
-      width: size,
-      height: size,
-      fit: BoxFit.contain,
-      color: preserveColor ? null : color,
-      colorBlendMode: preserveColor ? null : BlendMode.srcIn,
-      filterQuality: FilterQuality.medium,
-      errorBuilder: (_, _, _) => fallback,
-      loadingBuilder: (context, child, progress) {
-        if (progress == null) return child;
-        return fallback;
-      },
-    );
   }
 }
 
@@ -123,9 +61,7 @@ class AppProfileMenuButton extends StatelessWidget {
       context: context,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppRadius.xl),
-        ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
       ),
       builder: (sheetCtx) => SafeArea(
         child: Padding(
@@ -188,10 +124,7 @@ class AppProfileMenuButton extends StatelessWidget {
       color: Colors.transparent,
       borderRadius: AppRadius.pillAll,
       child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: compact ? 3 : 8,
-          vertical: 3,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: compact ? 3 : 8, vertical: 3),
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: AppRadius.pillAll,
@@ -353,7 +286,8 @@ class _ProfileSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasExtra = (shopName != null && shopName!.isNotEmpty) ||
+    final hasExtra =
+        (shopName != null && shopName!.isNotEmpty) ||
         (phone != null && phone!.isNotEmpty) ||
         (address != null && address!.isNotEmpty);
 
@@ -425,7 +359,10 @@ class _ProfileSummaryCard extends StatelessWidget {
             ),
             if (subtitle != null && subtitle!.isNotEmpty)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.surfaceMuted,
                   borderRadius: AppRadius.pillAll,

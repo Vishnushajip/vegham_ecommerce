@@ -14,6 +14,7 @@ import '../../../core/widgets/states/app_states.dart';
 import '../orders/repositories/orders_repository.dart';
 import '../orders/widgets/order_widgets.dart';
 import 'repositories/customers_repository.dart';
+import '../../../core/errors/app_exception.dart';
 
 class ShopCustomersView extends ConsumerStatefulWidget {
   const ShopCustomersView({super.key});
@@ -75,7 +76,7 @@ class _ShopCustomersViewState extends ConsumerState<ShopCustomersView> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = AppException.describe(e);
         _isLoading = false;
         _isLoadingMore = false;
       });
@@ -387,7 +388,7 @@ class _CustomerOrdersSheetState extends ConsumerState<_CustomerOrdersSheet> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = AppException.describe(e);
         _loading = false;
         _loadingMore = false;
       });

@@ -183,6 +183,17 @@ class ProductsNotifier extends Notifier<ProductsListState> {
     refresh();
   }
 
+  void applyFilters({String? categoryId, bool? isAvailable}) {
+    state = state.copyWith(
+      categoryId: categoryId,
+      clearCategory: categoryId == null,
+      isAvailable: isAvailable,
+      clearAvailability: isAvailable == null,
+      items: const [],
+    );
+    refresh();
+  }
+
   void setSearch(String query) {
     if (query == state.search) return;
     state = state.copyWith(search: query, items: const []);

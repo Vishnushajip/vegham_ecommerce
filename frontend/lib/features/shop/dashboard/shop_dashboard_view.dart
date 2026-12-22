@@ -11,6 +11,7 @@ import '../../../core/widgets/buttons/app_button.dart';
 import '../../../core/widgets/charts/app_charts.dart';
 import '../../../core/widgets/layouts/app_layout_widgets.dart';
 import '../../../core/widgets/loaders/app_loading.dart';
+import '../../../core/widgets/motion/app_fade_in.dart';
 import '../../../core/widgets/states/app_states.dart';
 import '../../../services/api/api_client.dart';
 import '../../auth/viewmodels/auth_viewmodel.dart';
@@ -21,6 +22,7 @@ import '../orders/widgets/order_widgets.dart';
 import '../products/viewmodels/products_viewmodel.dart';
 import '../staff/repositories/staff_repository.dart';
 import '../widgets/shop_insight_widgets.dart';
+import '../../../core/errors/app_exception.dart';
 
 const int _dashboardRangeDays = 7;
 
@@ -75,6 +77,11 @@ class ShopDashboardView extends ConsumerWidget {
     final isOwner = user?.isShopOwner ?? false;
     final firstName = (user?.name ?? shop.ownerName).split(' ').first;
     final isMobile = AppBreakpoints.isMobile(context);
+    final gap = isMobile ? AppSpacing.sm : AppSpacing.md;
+    final today = AppFormatters.date(DateTime.now());
+    final subtitle = isOwner
+        ? today
+        : '$today • ${user?.roleDisplayLabel ?? ''}';
 
     return AppRefreshIndicator(
       onRefresh: () => _refreshAll(ref, user),
@@ -86,8 +93,7 @@ class ShopDashboardView extends ConsumerWidget {
             children: [
               AppPageHeader(
                 title: '${_greeting()}, $firstName',
-                subtitle:
-                    '${shop.shopName} â€¢ ${user?.roleDisplayLabel ?? 'Shop Owner'}. Here is how your store is doing right now.',
+                subtitle: subtitle,
                 trailing: Wrap(
                   spacing: AppSpacing.xs,
                   runSpacing: AppSpacing.xs,
@@ -100,27 +106,22 @@ class ShopDashboardView extends ConsumerWidget {
                     ),
                     if (canProducts)
                       AppButton(
-                        label: 'Add Product',
+                        label: 'Add product',
                         icon: Icons.add_rounded,
                         onPressed: () => context.go('/shop/products/new'),
-                      ),
-                    if (canOrders)
-                      AppButton(
-                        label: 'View Purchases',
-                        variant: AppButtonVariant.outlined,
-                        icon: Icons.receipt_long_outlined,
-                        onPressed: () =>
-                            context.go(ShopPage.routeFor(ShopPage.orders)),
                       ),
                   ],
                 ),
               ),
-              const SizedBox(height: AppSpacing.md),
+              SizedBox(height: gap),
               analytics.when(
-                loading: () =>
-                    const AppLoading(label: 'Loading store analytics...'),
+                loading: () => const AppSkeletonCards(
+                  count: 6,
+                  height: 104,
+                  minItemWidth: 180,
+                ),
                 error: (error, _) => AppError(
-                  message: error.toString(),
+                  message: AppException.describe(error),
                   onRetry: () => ref.invalidate(
                     shopAnalyticsProvider(_dashboardRangeDays),
                   ),
@@ -128,34 +129,36 @@ class ShopDashboardView extends ConsumerWidget {
                 data: (data) => Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _KpiSection(data: data),
-                    const SizedBox(height: AppSpacing.md),
+                    AppFadeIn(child: _KpiSection(data: data)),
+                    SizedBox(height: gap),
                     _TrendSection(
                       data: data,
                       onViewAnalytics: canAnalytics
                           ? () => context.go('/shop/analytics')
                           : null,
                     ),
-                    if (canCustomers || canOrders) ...[
-                      const SizedBox(height: AppSpacing.md),
-                      ShopTwoColumn(
+                    if (canCustomers && canOrders) ...[
+                      SizedBox(height: gap),
+                      const ShopTwoColumn(
                         primaryFlex: 1,
                         secondaryFlex: 1,
-                        primary: canCustomers
-                            ? const _OnlineCustomersCard()
-                            : const SizedBox.shrink(),
-                        secondary: canOrders
-                            ? const _RecentOrdersCard()
-                            : const SizedBox.shrink(),
+                        primary: _RecentOrdersCard(),
+                        secondary: _OnlineCustomersCard(),
                       ),
+                    ] else if (canOrders) ...[
+                      SizedBox(height: gap),
+                      const _RecentOrdersCard(),
+                    ] else if (canCustomers) ...[
+                      SizedBox(height: gap),
+                      const _OnlineCustomersCard(),
                     ],
-                    const SizedBox(height: AppSpacing.md),
+                    SizedBox(height: gap),
                     ShopTwoColumn(
                       primaryFlex: 1,
                       secondaryFlex: 1,
                       primary: ShopSectionCard(
-                        title: 'Top selling products',
-                        subtitle: 'By revenue, last $_dashboardRangeDays days',
+                        title: 'Top sellers',
+                        subtitle: 'Last $_dashboardRangeDays days',
                         child: data.topProducts.isEmpty
                             ? const _EmptyLine('No sales recorded yet.')
                             : AppRankedBars(
@@ -178,9 +181,7 @@ class ShopDashboardView extends ConsumerWidget {
                       ),
                     ),
                     if (isOwner) ...[
-                      SizedBox(
-                        height: isMobile ? AppSpacing.sm : AppSpacing.md,
-                      ),
+                      SizedBox(height: gap),
                       const _TeamCard(),
                     ],
                   ],
@@ -234,19 +235,19 @@ class _KpiSection extends StatelessWidget {
           icon: Icons.savings_rounded,
           color: AppColors.primaryDark,
           background: AppColors.primarySurface,
-          badge: '${data.totalOrders} orders',
+          badge: '${AppFormatters.count(data.totalOrders)} orders',
         ),
         ShopKpiCard(
-          label: 'Online customers',
+          label: 'Online now',
           value: data.onlineCustomers.toDouble(),
           format: (v) => v.round().toString(),
           icon: Icons.wifi_tethering_rounded,
           color: AppColors.info,
           background: AppColors.infoSurface,
-          badge: '${data.totalCustomers} total',
+          badge: '${AppFormatters.count(data.totalCustomers)} customers',
         ),
         ShopKpiCard(
-          label: 'Avg. order value',
+          label: 'Avg. order',
           value: data.averageOrderValue,
           format: (v) => AppFormatters.price(v.round()),
           icon: Icons.shopping_basket_rounded,
@@ -254,9 +255,9 @@ class _KpiSection extends StatelessWidget {
           background: AppColors.warningSurface,
         ),
         ShopKpiCard(
-          label: 'Loyalty points issued',
+          label: 'Points issued',
           value: data.totalLoyaltyPoints.toDouble(),
-          format: (v) => AppFormatters.quantity(v.round()),
+          format: AppFormatters.count,
           icon: Icons.stars_rounded,
           color: AppColors.accent,
           background: AppColors.accentSurface,
@@ -285,7 +286,7 @@ class _TrendSection extends StatelessWidget {
     return ShopTwoColumn(
       primary: ShopSectionCard(
         title: 'Sales this week',
-        subtitle: 'Daily revenue â€¢ hover or tap a point for details',
+        subtitle: 'Daily revenue',
         action: onViewAnalytics == null
             ? null
             : TextButton(
@@ -301,15 +302,16 @@ class _TrendSection extends StatelessWidget {
               ),
       ),
       secondary: ShopSectionCard(
-        title: 'How customers pay',
-        subtitle: 'Revenue share by payment method',
+        title: 'Payment methods',
+        subtitle: 'Last $_dashboardRangeDays days',
         child: paymentData.isEmpty
             ? const _EmptyLine('No payments recorded yet.')
             : AppDonutChart(
                 data: paymentData,
                 centerValue: AppFormatters.compactPrice(data.rangeSales),
-                centerLabel: 'last $_dashboardRangeDays days',
-                size: 170,
+                centerLabel: 'collected',
+                size: 160,
+                valueFormatter: AppFormatters.price,
               ),
       ),
     );
@@ -323,8 +325,7 @@ class _OnlineCustomersCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final online = ref.watch(_onlineCustomersProvider);
     return ShopSectionCard(
-      title: 'Customers online now',
-      subtitle: 'Live from your customer directory',
+      title: 'Customers online',
       action: TextButton(
         onPressed: () => context.go('/shop/customers'),
         child: const Text('View all'),
@@ -332,7 +333,7 @@ class _OnlineCustomersCard extends ConsumerWidget {
       child: online.when(
         loading: () => const AppLoading(mode: AppLoadingMode.inline),
         error: (e, _) => AppError(
-          message: e.toString(),
+          message: AppException.describe(e),
           onRetry: () => ref.invalidate(_onlineCustomersProvider),
         ),
         data: (page) => page.items.isEmpty
@@ -343,7 +344,7 @@ class _OnlineCustomersCard extends ConsumerWidget {
                     _PersonRow(
                       name: customer.name,
                       subtitle:
-                          '${customer.phone} â€¢ ${customer.loyaltyPoints} pts',
+                          '${customer.phone} • ${AppFormatters.count(customer.loyaltyPoints)} pts',
                       trailing: const AppStatusBadge(
                         label: 'Online',
                         tone: AppBadgeTone.success,
@@ -364,7 +365,6 @@ class _RecentOrdersCard extends ConsumerWidget {
     final recent = ref.watch(_recentOrdersProvider);
     return ShopSectionCard(
       title: 'Recent purchases',
-      subtitle: 'Latest orders placed in your shop',
       action: TextButton(
         onPressed: () => context.go(ShopPage.routeFor(ShopPage.orders)),
         child: const Text('View all'),
@@ -372,7 +372,7 @@ class _RecentOrdersCard extends ConsumerWidget {
       child: recent.when(
         loading: () => const AppLoading(mode: AppLoadingMode.inline),
         error: (e, _) => AppError(
-          message: e.toString(),
+          message: AppException.describe(e),
           onRetry: () => ref.invalidate(_recentOrdersProvider),
         ),
         data: (page) => page.items.isEmpty
@@ -409,8 +409,8 @@ class _InventorySection extends ConsumerWidget {
         .toList();
 
     return ShopSectionCard(
-      title: 'Inventory health',
-      subtitle: '$inStock in stock â€¢ $outOfStock out of stock',
+      title: 'Low stock',
+      subtitle: '$inStock in stock • $outOfStock out of stock',
       action: canOpenProducts
           ? TextButton(
               onPressed: () => context.go('/shop/products'),
@@ -418,7 +418,7 @@ class _InventorySection extends ConsumerWidget {
             )
           : null,
       child: lowStock.isEmpty
-          ? const _EmptyLine('All active products are comfortably stocked.')
+          ? const _EmptyLine('Every product is well stocked.')
           : Column(
               children: [
                 for (final p in lowStock.take(5))
@@ -452,7 +452,6 @@ class _TeamCard extends ConsumerWidget {
     final team = ref.watch(_teamProvider);
     return ShopSectionCard(
       title: 'Your team',
-      subtitle: 'Staff logins and what each person can open',
       action: TextButton(
         onPressed: () => context.go('/shop/staff'),
         child: const Text('Manage staff'),
@@ -460,20 +459,18 @@ class _TeamCard extends ConsumerWidget {
       child: team.when(
         loading: () => const AppLoading(mode: AppLoadingMode.inline),
         error: (e, _) => AppError(
-          message: e.toString(),
+          message: AppException.describe(e),
           onRetry: () => ref.invalidate(_teamProvider),
         ),
         data: (members) => members.isEmpty
-            ? const _EmptyLine(
-                'No staff yet. Add a cashier or manager from Staff & Roles.',
-              )
+            ? const _EmptyLine('No staff accounts yet.')
             : Column(
                 children: [
                   for (final member in members.take(6))
                     _PersonRow(
                       name: member.name,
                       subtitle:
-                          '${member.staffRole} â€¢ ${member.allowedPages.length} pages â€¢ @${member.username}',
+                          '${member.staffRole} • @${member.username}',
                       trailing: AppStatusBadge(
                         label: member.isActive ? 'Active' : 'Suspended',
                         tone: member.isActive
@@ -509,11 +506,11 @@ class _PersonRow extends StatelessWidget {
         children: [
           leading ??
               CircleAvatar(
-                radius: 20,
+                radius: 18,
                 backgroundColor: AppColors.primarySurface,
                 child: Text(
                   name.isNotEmpty ? name[0].toUpperCase() : '?',
-                  style: AppFonts.heading.copyWith(color: AppColors.primary),
+                  style: AppFonts.label.copyWith(color: AppColors.primary),
                 ),
               ),
           const SizedBox(width: AppSpacing.sm),

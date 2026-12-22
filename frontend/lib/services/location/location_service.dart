@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
+
 import '../../core/errors/app_exception.dart';
 
 class GeoPointResult {
@@ -31,17 +34,31 @@ class LocationService {
     }
     if (permission == LocationPermission.deniedForever) {
       throw const AppException(
-        message: 'Location permission is permanently denied. Enable it in settings.',
+        message:
+            'Location permission is permanently denied. Enable it in settings.',
         errorCode: 'PERMISSION_DENIED_FOREVER',
       );
     }
 
-    final position = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-        timeLimit: Duration(seconds: 15),
-      ),
-    );
+    final Position position;
+    try {
+      position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 15),
+        ),
+      );
+    } on TimeoutException {
+      throw const AppException(
+        message: 'Location took too long to detect. Please try again.',
+        errorCode: 'LOCATION_TIMEOUT',
+      );
+    } catch (_) {
+      throw const AppException(
+        message: 'We could not detect your location. Please try again.',
+        errorCode: 'LOCATION_UNAVAILABLE',
+      );
+    }
 
     return GeoPointResult(
       latitude: position.latitude,

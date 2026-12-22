@@ -6,104 +6,92 @@ import '../../core/responsive/app_breakpoints.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_fonts.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/dialogs/app_dialogs.dart';
 import '../../core/widgets/layouts/app_layout_widgets.dart';
 import '../../core/widgets/layouts/app_profile_menu.dart';
+import '../../core/widgets/layouts/app_shell_navigation.dart';
 import '../../core/widgets/states/app_states.dart';
 import '../../services/connectivity/connectivity_service.dart';
 import '../auth/viewmodels/auth_viewmodel.dart';
 import '../shared/models/domain_models.dart';
 import 'dashboard/shop_status_view.dart';
-import 'products/viewmodels/products_viewmodel.dart';
 import 'registration/shop_registration_view.dart';
 
-class _ShopNavItem {
-  const _ShopNavItem({
-    required this.pageKey,
-    required this.label,
-    required this.fallbackIcon,
-    this.iconUrl,
-  });
+class _ShopDestination {
+  const _ShopDestination(this.pageKey, this.nav);
 
   final String pageKey;
-  final String label;
-  final IconData fallbackIcon;
-  final String? iconUrl;
+  final AppNavItem nav;
 
   String get route => ShopPage.routeFor(pageKey);
 }
 
-class _NavIcon extends StatelessWidget {
-  const _NavIcon({required this.item, required this.size, this.color});
-
-  final _ShopNavItem item;
-  final double size;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final url = item.iconUrl;
-    if (url == null) {
-      return Icon(
-        item.fallbackIcon,
-        size: size,
-        color: color ?? AppColors.icon,
-      );
-    }
-    return AppFlatIcon(
-      url: url,
-      fallbackIcon: item.fallbackIcon,
-      size: size,
-      color: color,
-    );
-  }
-}
-
-const List<_ShopNavItem> _allShopNavItems = [
-  _ShopNavItem(
-    pageKey: ShopPage.dashboard,
-    label: 'Dashboard',
-    iconUrl: AppFlatIcons.dashboard,
-    fallbackIcon: Icons.dashboard_rounded,
+const List<_ShopDestination> _allDestinations = [
+  _ShopDestination(
+    ShopPage.dashboard,
+    AppNavItem(
+      label: 'Dashboard',
+      shortLabel: 'Home',
+      icon: Icons.space_dashboard_outlined,
+      selectedIcon: Icons.space_dashboard_rounded,
+    ),
   ),
-  _ShopNavItem(
-    pageKey: ShopPage.orders,
-    label: 'Purchases',
-    fallbackIcon: Icons.receipt_long_rounded,
+  _ShopDestination(
+    ShopPage.orders,
+    AppNavItem(
+      label: 'Purchases',
+      icon: Icons.receipt_long_outlined,
+      selectedIcon: Icons.receipt_long_rounded,
+    ),
   ),
-  _ShopNavItem(
-    pageKey: ShopPage.products,
-    label: 'Products',
-    iconUrl: AppFlatIcons.products,
-    fallbackIcon: Icons.inventory_2_rounded,
+  _ShopDestination(
+    ShopPage.products,
+    AppNavItem(
+      label: 'Products',
+      icon: Icons.inventory_2_outlined,
+      selectedIcon: Icons.inventory_2_rounded,
+    ),
   ),
-  _ShopNavItem(
-    pageKey: ShopPage.customers,
-    label: 'Customers',
-    iconUrl: AppFlatIcons.user,
-    fallbackIcon: Icons.people_rounded,
+  _ShopDestination(
+    ShopPage.customers,
+    AppNavItem(
+      label: 'Customers',
+      icon: Icons.people_outline_rounded,
+      selectedIcon: Icons.people_rounded,
+    ),
   ),
-  _ShopNavItem(
-    pageKey: ShopPage.analytics,
-    label: 'Analytics',
-    fallbackIcon: Icons.insights_rounded,
+  _ShopDestination(
+    ShopPage.analytics,
+    AppNavItem(
+      label: 'Analytics',
+      icon: Icons.insights_outlined,
+      selectedIcon: Icons.insights_rounded,
+    ),
   ),
-  _ShopNavItem(
-    pageKey: ShopPage.staff,
-    label: 'Staff & Roles',
-    iconUrl: AppFlatIcons.roles,
-    fallbackIcon: Icons.badge_rounded,
+  _ShopDestination(
+    ShopPage.staff,
+    AppNavItem(
+      label: 'Staff & Roles',
+      shortLabel: 'Staff',
+      icon: Icons.badge_outlined,
+      selectedIcon: Icons.badge_rounded,
+    ),
   ),
-  _ShopNavItem(
-    pageKey: ShopPage.profile,
-    label: 'Profile',
-    iconUrl: AppFlatIcons.shop,
-    fallbackIcon: Icons.person_rounded,
+  _ShopDestination(
+    ShopPage.profile,
+    AppNavItem(
+      label: 'Profile',
+      icon: Icons.person_outline_rounded,
+      selectedIcon: Icons.person_rounded,
+    ),
   ),
-  _ShopNavItem(
-    pageKey: ShopPage.settings,
-    label: 'Settings',
-    iconUrl: AppFlatIcons.settings,
-    fallbackIcon: Icons.settings_rounded,
+  _ShopDestination(
+    ShopPage.settings,
+    AppNavItem(
+      label: 'Settings',
+      icon: Icons.settings_outlined,
+      selectedIcon: Icons.settings_rounded,
+    ),
   ),
 ];
 
@@ -119,48 +107,43 @@ class ShopOwnerShell extends ConsumerWidget {
   final Widget child;
   final String location;
 
-  int _selectedIndexFor(List<_ShopNavItem> items) {
+  int _selectedIndexFor(List<_ShopDestination> items) {
     final page = ShopPage.pageForLocation(location);
     final index = items.indexWhere((item) => item.pageKey == page);
     return index < 0 ? 0 : index;
   }
 
+  List<String> _breadcrumbs(String section) {
+    if (location.startsWith('/shop/products/new')) {
+      return [section, 'Add product'];
+    }
+    if (location.startsWith('/shop/products/') && location.endsWith('/edit')) {
+      return [section, 'Edit product'];
+    }
+    return [section];
+  }
+
   Future<void> _openMoreMenu(
     BuildContext context,
-    List<_ShopNavItem> overflow,
-    int selectedPageIndex,
-    List<_ShopNavItem> all,
+    List<_ShopDestination> overflow,
+    String? selectedPage,
   ) {
-    return showModalBottomSheet<void>(
+    return AppBottomSheet.show<void>(
       context: context,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-      ),
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('More pages', style: AppFonts.sectionTitle),
-              const SizedBox(height: AppSpacing.xs),
-              for (final item in overflow)
-                ListTile(
-                  leading: _NavIcon(item: item, size: 22),
-                  title: Text(item.label, style: AppFonts.text),
-                  selected: all.indexOf(item) == selectedPageIndex,
-                  selectedTileColor: AppColors.selected,
-                  shape: RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    context.go(item.route);
-                  },
-                ),
-            ],
-          ),
-        ),
+      title: 'More',
+      builder: (sheetContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final item in overflow)
+            _MoreTile(
+              item: item.nav,
+              selected: item.pageKey == selectedPage,
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                context.go(item.route);
+              },
+            ),
+        ],
       ),
     );
   }
@@ -177,24 +160,21 @@ class ShopOwnerShell extends ConsumerWidget {
     }
 
     final user = auth.user;
-    final visibleItems = _allShopNavItems
+    final visible = _allDestinations
         .where((item) => user == null || user.canAccessPage(item.pageKey))
         .toList();
-    final navItems = visibleItems.isEmpty
-        ? [_allShopNavItems.first]
-        : visibleItems;
-    final selected = _selectedIndexFor(navItems);
+    final destinations = visible.isEmpty ? [_allDestinations.first] : visible;
+    final selected = _selectedIndexFor(destinations);
     final network = ref.watch(connectivityProvider);
-    final isDesktop = AppBreakpoints.isDesktop(context);
-    final isTablet = AppBreakpoints.isTablet(context);
+    final width = MediaQuery.sizeOf(context).width;
+    final isMobile = width < AppBreakpoints.tabletMin;
+    final isDesktop = width >= AppBreakpoints.desktopMin;
+    final userCollapsed = ref.watch(sidebarCollapsedProvider);
     final userName = user?.name ?? shop.ownerName;
     final userEmail = user?.email ?? shop.email;
     final roleLabel = user?.roleDisplayLabel ?? 'Shop Owner';
-    final sectionTitle = location.startsWith('/shop/products/new')
-        ? 'Add Product'
-        : location.contains('/edit')
-        ? 'Edit Product'
-        : navItems[selected].label;
+    void logout() => ref.read(authProvider.notifier).logout();
+    void open(int i) => context.go(destinations[i].route);
 
     final pageBody = Column(
       children: [
@@ -207,81 +187,43 @@ class ShopOwnerShell extends ConsumerWidget {
       ],
     );
 
-    if (isDesktop) {
+    final profileMenu = AppProfileMenuButton(
+      name: userName,
+      email: userEmail,
+      roleLabel: roleLabel,
+      subtitle: shop.deliveryZone,
+      shopName: shop.shopName,
+      phone: shop.mobileNumber,
+      address: shop.address,
+      compact: !isDesktop,
+      onLogout: logout,
+    );
+
+    if (!isMobile) {
+      final collapsed = !isDesktop || userCollapsed;
       return Scaffold(
         backgroundColor: AppColors.background,
         body: Row(
           children: [
-            _ShopDesktopSidebar(
-              shop: shop,
-              roleLabel: roleLabel,
-              items: navItems,
+            AppSidebar(
+              items: [for (final d in destinations) d.nav],
               selectedIndex: selected,
-              onSelect: (index) => context.go(navItems[index].route),
+              collapsed: collapsed,
+              canToggle: isDesktop,
+              onSelect: open,
+              onToggle: () =>
+                  ref.read(sidebarCollapsedProvider.notifier).toggle(),
+              footer: _ShopSidebarCard(shop: shop),
             ),
             Expanded(
               child: Column(
                 children: [
-                  _ShopTopBar(
-                    shop: shop,
-                    sectionTitle: sectionTitle,
-                    userName: userName,
-                    userEmail: userEmail,
-                    roleLabel: roleLabel,
-                    showRefresh: location == '/shop/products',
-                    onRefresh: () =>
-                        ref.read(shopProductsProvider.notifier).refresh(),
-                    onLogout: () => ref.read(authProvider.notifier).logout(),
-                  ),
-                  Expanded(child: pageBody),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    if (isTablet) {
-      return Scaffold(
-        backgroundColor: AppColors.background,
-        body: Row(
-          children: [
-            NavigationRail(
-              backgroundColor: AppColors.surface,
-              selectedIndex: selected,
-              indicatorColor: AppColors.selected,
-              onDestinationSelected: (i) => context.go(navItems[i].route),
-              labelType: NavigationRailLabelType.all,
-              leading: const Padding(
-                padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
-                child: AppBrandMark(showTitle: false, size: 36),
-              ),
-              destinations: navItems
-                  .map(
-                    (item) => NavigationRailDestination(
-                      icon: _NavIcon(item: item, size: 22),
-                      selectedIcon: _NavIcon(item: item, size: 24),
-                      label: Text(item.label),
+                  AppShellTopBar(
+                    root: shop.shopName,
+                    breadcrumbs: _breadcrumbs(
+                      destinations[selected].nav.label,
                     ),
-                  )
-                  .toList(),
-            ),
-            const VerticalDivider(width: 1),
-            Expanded(
-              child: Column(
-                children: [
-                  _ShopTopBar(
-                    shop: shop,
-                    sectionTitle: sectionTitle,
-                    userName: userName,
-                    userEmail: userEmail,
-                    roleLabel: roleLabel,
-                    compactProfile: true,
-                    showRefresh: location == '/shop/products',
-                    onRefresh: () =>
-                        ref.read(shopProductsProvider.notifier).refresh(),
-                    onLogout: () => ref.read(authProvider.notifier).logout(),
+                    trailing: profileMenu,
                   ),
                   Expanded(child: pageBody),
                 ],
@@ -292,13 +234,13 @@ class ShopOwnerShell extends ConsumerWidget {
       );
     }
 
-    final hasOverflow = navItems.length > _mobileDirectDestinations + 1;
+    final hasOverflow = destinations.length > _mobileDirectDestinations + 1;
     final mobileItems = hasOverflow
-        ? navItems.take(_mobileDirectDestinations).toList()
-        : navItems;
+        ? destinations.take(_mobileDirectDestinations).toList()
+        : destinations;
     final overflowItems = hasOverflow
-        ? navItems.skip(_mobileDirectDestinations).toList()
-        : <_ShopNavItem>[];
+        ? destinations.skip(_mobileDirectDestinations).toList()
+        : <_ShopDestination>[];
     final mobileSelected = selected < mobileItems.length
         ? selected
         : mobileItems.length;
@@ -307,10 +249,12 @@ class ShopOwnerShell extends ConsumerWidget {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: AppColors.border),
+        titleSpacing: AppSpacing.md,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, color: AppColors.border),
         ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -320,10 +264,12 @@ class ShopOwnerShell extends ConsumerWidget {
               shop.shopName,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppFonts.heading,
+              style: AppFonts.label.copyWith(fontSize: 16),
             ),
             Text(
-              '${shop.deliveryZone} • $roleLabel',
+              user?.isShopOwner ?? true
+                  ? shop.deliveryZone
+                  : '${shop.deliveryZone} • $roleLabel',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppFonts.hint,
@@ -333,28 +279,19 @@ class ShopOwnerShell extends ConsumerWidget {
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: AppSpacing.sm),
-            child: AppProfileMenuButton(
-              name: userName,
-              email: userEmail,
-              roleLabel: roleLabel,
-              subtitle: shop.deliveryZone,
-              shopName: shop.shopName,
-              phone: shop.mobileNumber,
-              address: shop.address,
-              compact: true,
-              onLogout: () => ref.read(authProvider.notifier).logout(),
-            ),
+            child: profileMenu,
           ),
         ],
       ),
       body: pageBody,
-      bottomNavigationBar: navItems.length < 2
+      bottomNavigationBar: destinations.length < 2
           ? null
-          : Container(
+          : DecoratedBox(
               decoration: const BoxDecoration(
                 border: Border(top: BorderSide(color: AppColors.border)),
               ),
               child: NavigationBar(
+                height: 64,
                 backgroundColor: AppColors.surface,
                 indicatorColor: AppColors.selected,
                 selectedIndex: mobileSelected,
@@ -362,20 +299,37 @@ class ShopOwnerShell extends ConsumerWidget {
                   if (i < mobileItems.length) {
                     context.go(mobileItems[i].route);
                   } else {
-                    _openMoreMenu(context, overflowItems, selected, navItems);
+                    _openMoreMenu(
+                      context,
+                      overflowItems,
+                      destinations[selected].pageKey,
+                    );
                   }
                 },
                 destinations: [
                   for (final item in mobileItems)
                     NavigationDestination(
-                      icon: _NavIcon(item: item, size: 20),
-                      selectedIcon: _NavIcon(item: item, size: 22),
-                      label: item.label,
+                      icon: Icon(item.nav.icon, color: AppColors.icon),
+                      selectedIcon: Icon(
+                        item.nav.selectedIcon,
+                        color: AppColors.primary,
+                      ),
+                      label: item.nav.shortLabel,
                     ),
                   if (hasOverflow)
-                    const NavigationDestination(
-                      icon: Icon(Icons.apps_rounded, size: 22),
+                    NavigationDestination(
+                      icon: const Icon(
+                        Icons.more_horiz_rounded,
+                        color: AppColors.icon,
+                      ),
+                      selectedIcon: const Icon(
+                        Icons.more_horiz_rounded,
+                        color: AppColors.primary,
+                      ),
                       label: 'More',
+                      tooltip: overflowItems
+                          .map((item) => item.nav.label)
+                          .join(', '),
                     ),
                 ],
               ),
@@ -384,203 +338,52 @@ class ShopOwnerShell extends ConsumerWidget {
   }
 }
 
-class _ShopTopBar extends StatelessWidget {
-  const _ShopTopBar({
-    required this.shop,
-    required this.sectionTitle,
-    required this.userName,
-    required this.userEmail,
-    required this.roleLabel,
-    required this.onRefresh,
-    required this.onLogout,
-    this.compactProfile = false,
-    this.showRefresh = true,
+class _MoreTile extends StatelessWidget {
+  const _MoreTile({
+    required this.item,
+    required this.selected,
+    required this.onTap,
   });
 
-  final ShopModel shop;
-  final String sectionTitle;
-  final String userName;
-  final String userEmail;
-  final String roleLabel;
-  final VoidCallback onRefresh;
-  final VoidCallback onLogout;
-  final bool compactProfile;
-  final bool showRefresh;
+  final AppNavItem item;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 68,
-      padding: EdgeInsets.symmetric(
-        horizontal: AppBreakpoints.horizontalPadding(context),
-      ),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(bottom: BorderSide(color: AppColors.border)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: AppColors.primarySurface,
-              borderRadius: AppRadius.pillAll,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.storefront_rounded,
-                  size: 14,
-                  color: AppColors.primaryDark,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  shop.shopName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppFonts.hint.copyWith(
-                    color: AppColors.primaryDark,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(
-              sectionTitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppFonts.note.copyWith(color: AppColors.textMuted),
-            ),
-          ),
-          if (showRefresh) ...[
-            IconButton(
-              tooltip: 'Refresh',
-              onPressed: onRefresh,
-              icon: const Icon(Icons.refresh_rounded, color: AppColors.icon),
-            ),
-            const SizedBox(width: AppSpacing.xs),
-          ],
-          AppProfileMenuButton(
-            name: userName,
-            email: userEmail,
-            roleLabel: roleLabel,
-            subtitle: shop.deliveryZone,
-            shopName: shop.shopName,
-            phone: shop.mobileNumber,
-            address: shop.address,
-            compact: compactProfile,
-            onLogout: onLogout,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ShopDesktopSidebar extends StatelessWidget {
-  const _ShopDesktopSidebar({
-    required this.shop,
-    required this.roleLabel,
-    required this.items,
-    required this.selectedIndex,
-    required this.onSelect,
-  });
-
-  final ShopModel shop;
-  final String roleLabel;
-  final List<_ShopNavItem> items;
-  final int selectedIndex;
-  final ValueChanged<int> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 248,
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(right: BorderSide(color: AppColors.border)),
-      ),
-      child: SafeArea(
+    return Material(
+      color: selected ? AppColors.selected : Colors.transparent,
+      borderRadius: AppRadius.mdAll,
+      child: InkWell(
+        borderRadius: AppRadius.mdAll,
+        onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: 14,
+          ),
+          child: Row(
             children: [
-              const Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: AppSpacing.xs,
-                  vertical: AppSpacing.xs,
-                ),
-                child: AppBrandMark(size: 38),
+              Icon(
+                selected ? item.selectedIcon : item.icon,
+                size: 22,
+                color: selected ? AppColors.primary : AppColors.icon,
               ),
-              const SizedBox(height: AppSpacing.xl),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
                 child: Text(
-                  roleLabel.toUpperCase(),
-                  style: AppFonts.hint.copyWith(
-                    letterSpacing: 1.0,
-                    fontWeight: FontWeight.w700,
+                  item.label,
+                  style: AppFonts.text.copyWith(
+                    color: selected
+                        ? AppColors.primaryDark
+                        : AppColors.textPrimary,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                   ),
                 ),
               ),
-              const SizedBox(height: AppSpacing.xs),
-              for (var i = 0; i < items.length; i++) ...[
-                if (i > 0) const SizedBox(height: 6),
-                _ShopSidebarItem(
-                  item: items[i],
-                  label: items[i].label,
-                  isSelected: selectedIndex == i,
-                  onTap: () => onSelect(i),
-                ),
-              ],
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [AppColors.primarySurface, AppColors.surfaceMuted],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: AppRadius.lgAll,
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Row(
-                  children: [
-                    AppCachedImage(
-                      storagePath: shop.photographPath,
-                      width: 38,
-                      height: 38,
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            shop.shopName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppFonts.label.copyWith(
-                              color: AppColors.primaryDark,
-                            ),
-                          ),
-                          Text(
-                            '${shop.deliveryZone} • Approved',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppFonts.hint,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.textMuted,
               ),
             ],
           ),
@@ -590,96 +393,52 @@ class _ShopDesktopSidebar extends StatelessWidget {
   }
 }
 
-class _ShopSidebarItem extends StatefulWidget {
-  const _ShopSidebarItem({
-    required this.item,
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
+class _ShopSidebarCard extends StatelessWidget {
+  const _ShopSidebarCard({required this.shop});
 
-  final _ShopNavItem item;
-  final String label;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  State<_ShopSidebarItem> createState() => _ShopSidebarItemState();
-}
-
-class _ShopSidebarItemState extends State<_ShopSidebarItem> {
-  bool _hovered = false;
+  final ShopModel shop;
 
   @override
   Widget build(BuildContext context) {
-    final bg = widget.isSelected
-        ? AppColors.selected
-        : _hovered
-        ? AppColors.hover
-        : Colors.transparent;
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: AppRadius.mdAll,
-          border: widget.isSelected
-              ? Border.all(color: AppColors.primary.withValues(alpha: 0.22))
-              : Border.all(color: Colors.transparent),
-        ),
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: AppRadius.mdAll,
-          child: InkWell(
-            borderRadius: AppRadius.mdAll,
-            onTap: widget.onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
-                vertical: 11,
-              ),
-              child: Row(
-                children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    width: 3,
-                    height: widget.isSelected ? 18 : 0,
-                    margin: const EdgeInsets.only(right: 8),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: AppRadius.pillAll,
-                    ),
-                  ),
-                  _NavIcon(
-                    item: widget.item,
-                    size: 20,
-                    color: widget.isSelected
-                        ? AppColors.primary
-                        : AppColors.icon,
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      widget.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppFonts.text.copyWith(
-                        color: widget.isSelected
-                            ? AppColors.primaryDark
-                            : AppColors.textSecondary,
-                        fontWeight: widget.isSelected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceMuted,
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: AppRadius.smAll,
+            child: AppCachedImage(
+              storagePath: shop.photographPath,
+              width: 34,
+              height: 34,
+              placeholderIcon: Icons.storefront_rounded,
             ),
           ),
-        ),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  shop.shopName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppFonts.label,
+                ),
+                Text(
+                  shop.deliveryZone,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppFonts.hint,
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

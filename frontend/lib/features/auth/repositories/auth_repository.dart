@@ -21,6 +21,8 @@ class AuthRepository {
 
   User? get currentFirebaseUser => _firebaseAuth.currentUser;
 
+  Future<User?> restoreFirebaseUser() => _firebaseAuth.authStateChanges().first;
+
   Future<AuthSessionProfile> fetchProfile() async {
     final res = await _apiClient.get('/auth/me');
     final data = res['data'] as Map<String, dynamic>;

@@ -125,6 +125,10 @@ cd ..
 # Full deploy (rules, indexes, storage, backend functions, and hosting)
 firebase deploy --only firestore:rules,firestore:indexes,storage,functions,hosting --project vegham-904ee
 
+# If a machine hits the default 10s Functions discovery timeout:
+# PowerShell: $env:FUNCTIONS_DISCOVERY_TIMEOUT="60"; firebase deploy --only firestore:rules,firestore:indexes,storage,functions,hosting --project vegham-904ee
+# Bash/macOS/Linux: FUNCTIONS_DISCOVERY_TIMEOUT=60 firebase deploy --only firestore:rules,firestore:indexes,storage,functions,hosting --project vegham-904ee
+
 # Hosting-only deploy (after rebuilding frontend/build/web or changing firebase.json headers)
 firebase deploy --only hosting --project vegham-904ee
 ```

@@ -75,11 +75,17 @@ class AppValidators {
     return null;
   }
 
+  static final RegExp _moneyRegex = RegExp(r'^\d{1,7}(\.\d{1,2})?$');
+  static final RegExp _quantityRegex = RegExp(r'^\d{1,6}(\.\d{1,3})?$');
+
   static String? positivePrice(String? value, {String label = 'Price'}) {
     final req = required(value, label: label);
     if (req != null) return req;
-    final parsed = double.tryParse(value!.trim());
-    if (parsed == null || parsed <= 0) {
+    final text = value!.trim();
+    if (!_moneyRegex.hasMatch(text)) {
+      return 'Enter a valid amount with up to 2 decimals';
+    }
+    if (double.parse(text) <= 0) {
       return '$label must be greater than 0';
     }
     return null;
@@ -89,9 +95,13 @@ class AppValidators {
     if (value == null || value.trim().isEmpty) {
       return null;
     }
-    final offer = double.tryParse(value.trim());
-    if (offer == null || offer < 0) {
-      return 'Offer price must be a valid non-negative amount';
+    final text = value.trim();
+    if (!_moneyRegex.hasMatch(text)) {
+      return 'Enter a valid amount with up to 2 decimals';
+    }
+    final offer = double.parse(text);
+    if (offer <= 0) {
+      return 'Offer price must be greater than 0';
     }
     final selling = double.tryParse(sellingPriceRaw.trim());
     if (selling != null && offer > selling) {
@@ -103,9 +113,8 @@ class AppValidators {
   static String? nonNegativeQuantity(String? value) {
     final req = required(value, label: 'Quantity');
     if (req != null) return req;
-    final parsed = double.tryParse(value!.trim());
-    if (parsed == null || parsed < 0) {
-      return 'Quantity cannot be negative';
+    if (!_quantityRegex.hasMatch(value!.trim())) {
+      return 'Enter a valid quantity with up to 3 decimals';
     }
     return null;
   }

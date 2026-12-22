@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../shared/models/domain_models.dart';
@@ -62,25 +63,27 @@ class ShopsListState extends Equatable {
       loadMoreError: loadMoreError ?? this.loadMoreError,
       categoryId: clearCategory ? null : (categoryId ?? this.categoryId),
       deliveryZone: clearZone ? null : (deliveryZone ?? this.deliveryZone),
-      approvalStatus: clearStatus ? null : (approvalStatus ?? this.approvalStatus),
+      approvalStatus: clearStatus
+          ? null
+          : (approvalStatus ?? this.approvalStatus),
       search: search ?? this.search,
     );
   }
 
   @override
   List<Object?> get props => [
-        items,
-        isLoading,
-        isLoadingMore,
-        hasMore,
-        nextCursor,
-        errorMessage,
-        loadMoreError,
-        categoryId,
-        deliveryZone,
-        approvalStatus,
-        search,
-      ];
+    items,
+    isLoading,
+    isLoadingMore,
+    hasMore,
+    nextCursor,
+    errorMessage,
+    loadMoreError,
+    categoryId,
+    deliveryZone,
+    approvalStatus,
+    search,
+  ];
 }
 
 class AdminShopsNotifier extends Notifier<ShopsListState> {
@@ -108,7 +111,9 @@ class AdminShopsNotifier extends Notifier<ShopsListState> {
     );
 
     try {
-      final page = await ref.read(shopRepositoryProvider).fetchShops(
+      final page = await ref
+          .read(shopRepositoryProvider)
+          .fetchShops(
             categoryId: state.categoryId,
             deliveryZone: state.deliveryZone,
             approvalStatus: state.approvalStatus,
@@ -125,6 +130,12 @@ class AdminShopsNotifier extends Notifier<ShopsListState> {
     } on AppException catch (e) {
       if (e.errorCode == 'CANCELLED' || gen != _generation) return;
       state = state.copyWith(isLoading: false, errorMessage: e.message);
+    } catch (_) {
+      if (gen != _generation) return;
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: AppException.genericMessage,
+      );
     }
   }
 
@@ -134,7 +145,9 @@ class AdminShopsNotifier extends Notifier<ShopsListState> {
     state = state.copyWith(isLoadingMore: true, loadMoreError: false);
 
     try {
-      final page = await ref.read(shopRepositoryProvider).fetchShops(
+      final page = await ref
+          .read(shopRepositoryProvider)
+          .fetchShops(
             categoryId: state.categoryId,
             deliveryZone: state.deliveryZone,
             approvalStatus: state.approvalStatus,
@@ -180,6 +193,28 @@ class AdminShopsNotifier extends Notifier<ShopsListState> {
     refresh();
   }
 
+  void applyFilters({
+    String? categoryId,
+    String? deliveryZone,
+    String? approvalStatus,
+  }) {
+    if (categoryId == state.categoryId &&
+        deliveryZone == state.deliveryZone &&
+        approvalStatus == state.approvalStatus) {
+      return;
+    }
+    state = state.copyWith(
+      categoryId: categoryId,
+      clearCategory: categoryId == null,
+      deliveryZone: deliveryZone,
+      clearZone: deliveryZone == null,
+      approvalStatus: approvalStatus,
+      clearStatus: approvalStatus == null,
+      items: const [],
+    );
+    refresh();
+  }
+
   void setSearch(String query) {
     if (query == state.search) return;
     state = state.copyWith(search: query, items: const []);
@@ -212,17 +247,23 @@ class AdminShopsNotifier extends Notifier<ShopsListState> {
         updatedAt: DateTime.now().toIso8601String(),
       );
       _replaceItem(optimistic);
-      ref.read(adminDashboardProvider.notifier).applyOptimisticDelta(
+      ref
+          .read(adminDashboardProvider.notifier)
+          .applyOptimisticDelta(
             activeShops: 1,
-            pendingShops:
-                target.approvalStatus == ShopApprovalStatus.pending ? -1 : 0,
-            rejectedShops:
-                target.approvalStatus == ShopApprovalStatus.rejected ? -1 : 0,
+            pendingShops: target.approvalStatus == ShopApprovalStatus.pending
+                ? -1
+                : 0,
+            rejectedShops: target.approvalStatus == ShopApprovalStatus.rejected
+                ? -1
+                : 0,
           );
     }
 
     try {
-      final updated = await ref.read(shopRepositoryProvider).approveShop(shopId);
+      final updated = await ref
+          .read(shopRepositoryProvider)
+          .approveShop(shopId);
       _replaceItem(updated);
       ref.read(adminDashboardProvider.notifier).refresh();
     } catch (_) {
@@ -258,15 +299,18 @@ class AdminShopsNotifier extends Notifier<ShopsListState> {
         updatedAt: DateTime.now().toIso8601String(),
       );
       _replaceItem(optimistic);
-      ref.read(adminDashboardProvider.notifier).applyOptimisticDelta(
+      ref
+          .read(adminDashboardProvider.notifier)
+          .applyOptimisticDelta(
             rejectedShops: 1,
-            pendingShops:
-                target.approvalStatus == ShopApprovalStatus.pending ? -1 : 0,
+            pendingShops: target.approvalStatus == ShopApprovalStatus.pending
+                ? -1
+                : 0,
             activeShops:
                 target.approvalStatus == ShopApprovalStatus.approved &&
-                        target.isActive
-                    ? -1
-                    : 0,
+                    target.isActive
+                ? -1
+                : 0,
           );
     }
 
@@ -309,9 +353,9 @@ class AdminShopsNotifier extends Notifier<ShopsListState> {
         updatedAt: DateTime.now().toIso8601String(),
       );
       _replaceItem(optimistic);
-      ref.read(adminDashboardProvider.notifier).applyOptimisticDelta(
-            activeShops: isActive ? 1 : -1,
-          );
+      ref
+          .read(adminDashboardProvider.notifier)
+          .applyOptimisticDelta(activeShops: isActive ? 1 : -1);
     }
 
     try {
@@ -336,7 +380,8 @@ class AdminShopsNotifier extends Notifier<ShopsListState> {
     final previousItems = state.items;
     final previousDash = ref.read(adminDashboardProvider).valueOrNull;
     final now = DateTime.now().toIso8601String();
-    final tempId = existing?.id ?? 'pending-${DateTime.now().microsecondsSinceEpoch}';
+    final tempId =
+        existing?.id ?? 'pending-${DateTime.now().microsecondsSinceEpoch}';
     final optimistic = ShopModel(
       id: tempId,
       ownerId: existing?.ownerId ?? '',
@@ -358,10 +403,9 @@ class AdminShopsNotifier extends Notifier<ShopsListState> {
     );
     upsertOptimistic(optimistic);
     if (existing == null) {
-      ref.read(adminDashboardProvider.notifier).applyOptimisticDelta(
-            totalShops: 1,
-            activeShops: 1,
-          );
+      ref
+          .read(adminDashboardProvider.notifier)
+          .applyOptimisticDelta(totalShops: 1, activeShops: 1);
     }
 
     try {

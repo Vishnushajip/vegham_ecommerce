@@ -252,12 +252,14 @@ class AppDonutChart extends StatelessWidget {
     required this.centerValue,
     required this.centerLabel,
     this.size = 190,
+    this.valueFormatter,
   });
 
   final List<ChartDatum> data;
   final String centerValue;
   final String centerLabel;
   final double size;
+  final String Function(int value)? valueFormatter;
 
   @override
   Widget build(BuildContext context) {
@@ -317,7 +319,10 @@ class AppDonutChart extends StatelessWidget {
                       ),
                       const SizedBox(width: AppSpacing.xs),
                       Expanded(child: Text(d.label, style: AppFonts.note)),
-                      Text('${d.value}', style: AppFonts.label),
+                      Text(
+                        valueFormatter?.call(d.value) ?? '${d.value}',
+                        style: AppFonts.label,
+                      ),
                       const SizedBox(width: 6),
                       SizedBox(
                         width: 38,

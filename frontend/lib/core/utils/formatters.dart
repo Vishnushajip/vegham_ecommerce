@@ -24,6 +24,8 @@ class AppFormatters {
     return _compact.format(value);
   }
 
+  static String count(num value) => _grouped(value.round());
+
   static String _grouped(int value) {
     return NumberFormat.decimalPattern('en_IN').format(value);
   }

@@ -333,3 +333,44 @@ class _AppSkeletonState extends State<AppSkeleton>
     );
   }
 }
+
+class AppSkeletonCards extends StatelessWidget {
+  const AppSkeletonCards({
+    super.key,
+    this.count = 4,
+    this.height = 112,
+    this.minItemWidth = 200,
+    this.spacing = 16,
+  });
+
+  final int count;
+  final double height;
+  final double minItemWidth;
+  final double spacing;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = (constraints.maxWidth / minItemWidth).floor().clamp(
+          1,
+          count,
+        );
+        final width =
+            (constraints.maxWidth - spacing * (columns - 1)) / columns;
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: [
+            for (var i = 0; i < count; i++)
+              AppSkeleton(
+                width: width,
+                height: height,
+                borderRadius: BorderRadius.circular(16),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}

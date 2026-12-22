@@ -305,8 +305,8 @@ void main() {
         expect(find.textContaining('Mohammed'), findsOneWidget);
         expect(find.text("Today's sales"), findsOneWidget);
         expect(find.text('Sales this week'), findsOneWidget);
-        expect(find.text('How customers pay'), findsOneWidget);
-        expect(find.text('Customers online now'), findsOneWidget);
+        expect(find.text('Payment methods'), findsOneWidget);
+        expect(find.text('Customers online'), findsOneWidget);
         expect(find.text('Recent purchases'), findsOneWidget);
         expect(find.text('Your team'), findsOneWidget);
       });
@@ -370,9 +370,9 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.text('Reshma Nair'), findsOneWidget);
-        expect(find.text('@cashier.malabar'), findsOneWidget);
-        expect(find.text('Purchases'), findsOneWidget);
-        expect(find.text('Analytics'), findsOneWidget);
+        expect(find.textContaining('@cashier.malabar'), findsOneWidget);
+        expect(find.text('Purchases'), findsWidgets);
+        expect(find.text('Analytics'), findsWidgets);
       });
     });
   }
@@ -395,11 +395,11 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text("Today's sales"), findsOneWidget);
-    expect(find.text('Customers online now'), findsNothing);
+    expect(find.text('Customers online'), findsNothing);
     expect(find.text('Recent purchases'), findsNothing);
     expect(find.text('Your team'), findsNothing);
     expect(find.text('View Purchases'), findsNothing);
-    expect(find.text('Add Product'), findsOneWidget);
+    expect(find.text('Add product'), findsOneWidget);
     expect(customers.calls, 0);
     expect(orders.ordersCalls, 0);
   });

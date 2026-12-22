@@ -12,6 +12,7 @@ import '../../../core/widgets/states/app_states.dart';
 import '../orders/repositories/orders_repository.dart';
 import '../orders/widgets/order_widgets.dart';
 import '../widgets/shop_insight_widgets.dart';
+import '../../../core/errors/app_exception.dart';
 
 const List<int> _rangeOptions = [7, 30, 90];
 
@@ -57,7 +58,7 @@ class _ShopAnalyticsViewState extends ConsumerState<ShopAnalyticsView> {
                 loading: () =>
                     const AppLoading(label: 'Crunching your numbers...'),
                 error: (error, _) => AppError(
-                  message: error.toString(),
+                  message: AppException.describe(error),
                   onRetry: () => ref.invalidate(shopAnalyticsProvider(_days)),
                 ),
                 data: (data) => _AnalyticsBody(data: data, days: _days),

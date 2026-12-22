@@ -1,6 +1,8 @@
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/constants/app_constants.dart';
 import '../../../core/responsive/app_breakpoints.dart';
 import '../../../core/theme/app_colors.dart';
@@ -18,6 +20,7 @@ import '../../../services/storage/image_upload_service.dart';
 import '../../admin/shops/repositories/shop_repository.dart';
 import '../../auth/viewmodels/auth_viewmodel.dart';
 import '../../shared/repositories/category_repository.dart';
+import '../../../core/errors/app_exception.dart';
 
 class ShopRegistrationView extends ConsumerStatefulWidget {
   const ShopRegistrationView({super.key});
@@ -39,6 +42,7 @@ class _ShopRegistrationViewState extends ConsumerState<ShopRegistrationView> {
   String? _deliveryZone = AppConstants.deliveryZones.first;
   String? _categoryError;
   Uint8List? _imageBytes;
+  String? _uploadedPhotoPath;
   double? _latitude;
   double? _longitude;
   String? _gpsError;
@@ -68,10 +72,14 @@ class _ShopRegistrationViewState extends ConsumerState<ShopRegistrationView> {
     try {
       final picked = await ref.read(imageUploadServiceProvider).pickImage();
       if (picked != null && mounted) {
-        setState(() => _imageBytes = picked.bytes);
+        setState(() {
+          _imageBytes = picked.bytes;
+          _uploadedPhotoPath = null;
+        });
       }
     } catch (e) {
-      if (mounted) AppSnackbar.show(context, e.toString(), isError: true);
+      if (mounted)
+        AppSnackbar.show(context, AppException.describe(e), isError: true);
     }
   }
 
@@ -81,7 +89,9 @@ class _ShopRegistrationViewState extends ConsumerState<ShopRegistrationView> {
       _gpsError = null;
     });
     try {
-      final point = await ref.read(locationServiceProvider).getCurrentLocation();
+      final point = await ref
+          .read(locationServiceProvider)
+          .getCurrentLocation();
       if (mounted) {
         setState(() {
           _latitude = point.latitude;
@@ -89,13 +99,14 @@ class _ShopRegistrationViewState extends ConsumerState<ShopRegistrationView> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _gpsError = e.toString());
+      if (mounted) setState(() => _gpsError = AppException.describe(e));
     } finally {
       if (mounted) setState(() => _capturingGps = false);
     }
   }
 
   Future<void> _submit() async {
+    if (_submitting) return;
     final validForm = _formKey.currentState!.validate();
     setState(() {
       _categoryError = _categoryId == null ? 'Select a shop category' : null;
@@ -112,13 +123,12 @@ class _ShopRegistrationViewState extends ConsumerState<ShopRegistrationView> {
 
     setState(() => _submitting = true);
     try {
-      String? photoPath;
-      if (_imageBytes != null) {
-        photoPath = await ref.read(imageUploadServiceProvider).uploadImage(
-              folder: 'shops',
-              bytes: _imageBytes!,
-            );
+      if (_imageBytes != null && _uploadedPhotoPath == null) {
+        _uploadedPhotoPath = await ref
+            .read(imageUploadServiceProvider)
+            .uploadImage(folder: 'shops', bytes: _imageBytes!);
       }
+      final photoPath = _uploadedPhotoPath;
 
       final created = await ref.read(shopRepositoryProvider).registerShop({
         'ownerName': _ownerName.text.trim(),
@@ -137,12 +147,13 @@ class _ShopRegistrationViewState extends ConsumerState<ShopRegistrationView> {
         ref.read(authProvider.notifier).setShop(created);
         AppSnackbar.show(
           context,
-          'Shop submitted! Awaiting admin approval.',
+          'Shop submitted for approval.',
           isSuccess: true,
         );
       }
     } catch (e) {
-      if (mounted) AppSnackbar.show(context, e.toString(), isError: true);
+      if (mounted)
+        AppSnackbar.show(context, AppException.describe(e), isError: true);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -282,7 +293,10 @@ class _ShopRegistrationViewState extends ConsumerState<ShopRegistrationView> {
                           errorText: _categoryError,
                           searchable: true,
                           items: categories
-                              .map((c) => AppDropdownItem(value: c.id, label: c.name))
+                              .map(
+                                (c) =>
+                                    AppDropdownItem(value: c.id, label: c.name),
+                              )
                               .toList(),
                           onChanged: (v) => setState(() {
                             _categoryId = v;

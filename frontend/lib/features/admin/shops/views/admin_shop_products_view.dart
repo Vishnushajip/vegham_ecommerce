@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../../core/config/app_config.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_fonts.dart';
@@ -11,6 +12,7 @@ import '../../../../core/widgets/loaders/app_loading.dart';
 import '../../../../core/widgets/states/app_states.dart';
 import '../../../shared/models/domain_models.dart';
 import '../../../shop/products/repositories/product_repository.dart';
+import '../../../../core/errors/app_exception.dart';
 
 class AdminShopProductsView extends ConsumerStatefulWidget {
   const AdminShopProductsView({
@@ -72,7 +74,9 @@ class _AdminShopProductsViewState extends ConsumerState<AdminShopProductsView> {
       }
     });
     try {
-      final page = await ref.read(productRepositoryProvider).fetchProducts(
+      final page = await ref
+          .read(productRepositoryProvider)
+          .fetchProducts(
             shopId: widget.shopId,
             cursor: reset ? null : _nextCursor,
           );
@@ -94,7 +98,7 @@ class _AdminShopProductsViewState extends ConsumerState<AdminShopProductsView> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = AppException.describe(e);
         _isLoading = false;
         _isLoadingMore = false;
       });
@@ -113,96 +117,90 @@ class _AdminShopProductsViewState extends ConsumerState<AdminShopProductsView> {
       child: _isLoading
           ? const AppLoading(label: 'Loading products...')
           : _error != null
-              ? AppError(message: _error!, onRetry: () => _fetch(reset: true))
-              : _items.isEmpty
-                  ? const AppEmpty(
-                      title: 'No products yet',
-                      message: 'This shop has not listed any products.',
-                      icon: Icons.inventory_2_outlined,
-                    )
-                  : SingleChildScrollView(
-                      controller: _scrollController,
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      child: AppContentContainer(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                TextButton.icon(
-                                  onPressed: () => context.go('/admin/shops'),
-                                  icon: const Icon(
-                                    Icons.arrow_back_rounded,
-                                    size: 18,
-                                  ),
-                                  label: const Text('Shops'),
-                                ),
-                                const Icon(
-                                  Icons.chevron_right_rounded,
-                                  size: 16,
-                                  color: AppColors.textMuted,
-                                ),
-                                Flexible(
-                                  child: Text(
-                                    shopName,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppFonts.note.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                                const Icon(
-                                  Icons.chevron_right_rounded,
-                                  size: 16,
-                                  color: AppColors.textMuted,
-                                ),
-                                Text('Products', style: AppFonts.note),
-                              ],
-                            ),
-                            const SizedBox(height: AppSpacing.xs),
-                            AppPageHeader(
-                              title: '$shopName — Products',
-                              subtitle: subtitle,
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                            LayoutBuilder(
-                              builder: (context, constraints) {
-                                final w = constraints.maxWidth;
-                                final cols = w >= 1060
-                                    ? 3
-                                    : w >= 640
-                                        ? 2
-                                        : 1;
-                                const spacing = AppSpacing.md;
-                                final cardW = (w - spacing * (cols - 1)) / cols;
-                                return Wrap(
-                                  spacing: spacing,
-                                  runSpacing: spacing,
-                                  children: _items
-                                      .map(
-                                        (p) => SizedBox(
-                                          width: cardW,
-                                          child: _AdminProductCard(product: p),
-                                        ),
-                                      )
-                                      .toList(),
-                                );
-                              },
-                            ),
-                            if (_isLoadingMore) const AppPaginationLoader(),
-                          ],
+          ? AppError(message: _error!, onRetry: () => _fetch(reset: true))
+          : _items.isEmpty
+          ? const AppEmpty(
+              title: 'No products yet',
+              message: 'This shop has not listed any products.',
+              icon: Icons.inventory_2_outlined,
+            )
+          : SingleChildScrollView(
+              controller: _scrollController,
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: AppContentContainer(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        TextButton.icon(
+                          onPressed: () => context.go('/admin/shops'),
+                          icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                          label: const Text('Shops'),
                         ),
-                      ),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          size: 16,
+                          color: AppColors.textMuted,
+                        ),
+                        Flexible(
+                          child: Text(
+                            shopName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppFonts.note.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          size: 16,
+                          color: AppColors.textMuted,
+                        ),
+                        Text('Products', style: AppFonts.note),
+                      ],
                     ),
+                    const SizedBox(height: AppSpacing.xs),
+                    AppPageHeader(
+                      title: '$shopName — Products',
+                      subtitle: subtitle,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final w = constraints.maxWidth;
+                        final cols = w >= 1060
+                            ? 3
+                            : w >= 640
+                            ? 2
+                            : 1;
+                        const spacing = AppSpacing.md;
+                        final cardW = (w - spacing * (cols - 1)) / cols;
+                        return Wrap(
+                          spacing: spacing,
+                          runSpacing: spacing,
+                          children: _items
+                              .map(
+                                (p) => SizedBox(
+                                  width: cardW,
+                                  child: _AdminProductCard(product: p),
+                                ),
+                              )
+                              .toList(),
+                        );
+                      },
+                    ),
+                    if (_isLoadingMore) const AppPaginationLoader(),
+                  ],
+                ),
+              ),
+            ),
     );
 
     if (widget.embedded) return body;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: body,
-    );
+    return Scaffold(backgroundColor: AppColors.background, body: body);
   }
 }
 
