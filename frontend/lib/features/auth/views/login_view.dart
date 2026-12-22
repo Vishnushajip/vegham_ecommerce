@@ -218,10 +218,10 @@ class _LoginViewState extends ConsumerState<LoginView>
               index: 3,
               child: AppTextField(
                 controller: _emailController,
-                label: 'Username or Email',
-                hint: 'Enter your username or email',
+                label: 'Email Address',
+                hint: 'Enter your email address',
                 keyboardType: TextInputType.emailAddress,
-                prefixIcon: Icons.person_outline_rounded,
+                prefixIcon: Icons.mail_outline_rounded,
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.email],
                 validator: AppValidators.usernameOrEmail,

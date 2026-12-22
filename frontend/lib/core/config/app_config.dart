@@ -11,26 +11,26 @@ class AppConfig {
   static bool get useEmulators => _emulatorHost.isNotEmpty;
   static String get authEmulatorHost => _emulatorHost;
   static const int authEmulatorPort = 9099;
-  static const String adminUsername = 'admin';
-  static const String adminLoginEmail = 'admin@vegham.demo';
 
   static const String _envApiBaseUrl = String.fromEnvironment('API_BASE_URL');
+  static const String _prodApiBaseUrl = 'https://vegham-904ee.web.app/api/v1';
 
   static String get apiBaseUrl {
     if (_envApiBaseUrl.isNotEmpty) {
       return _envApiBaseUrl;
     }
     if (kIsWeb) {
-      final host = Uri.base.host;
-      if (host == 'localhost' || host == '127.0.0.1') {
-        return 'https://vegham-904ee.web.app/api/v1';
+      if (kDebugMode) {
+        final host = _emulatorHost.isNotEmpty ? _emulatorHost : 'localhost';
+        return 'http://$host:5000/api/v1';
       }
       return '/api/v1';
     }
-    if (_emulatorHost.isNotEmpty) {
-      return 'http://$_emulatorHost:5000/api/v1';
+    if (kDebugMode) {
+      final host = _emulatorHost.isNotEmpty ? _emulatorHost : 'localhost';
+      return 'http://$host:5000/api/v1';
     }
-    return 'https://vegham-904ee.web.app/api/v1';
+    return _prodApiBaseUrl;
   }
 
   static const Duration connectTimeout = Duration(seconds: 15);

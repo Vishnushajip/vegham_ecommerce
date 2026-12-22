@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../core/config/app_config.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/responsive/app_breakpoints.dart';
@@ -16,7 +17,6 @@ import '../../../../core/widgets/states/app_states.dart';
 import '../../../shared/models/domain_models.dart';
 import '../../../shared/repositories/category_repository.dart';
 import '../viewmodels/admin_shops_viewmodel.dart';
-import 'admin_shop_products_view.dart';
 import 'shop_form_dialog.dart';
 
 class AdminShopsView extends ConsumerStatefulWidget {
@@ -268,11 +268,7 @@ class _AdminShopsViewState extends ConsumerState<AdminShopsView> {
   }
 
   void _openShopProducts(ShopModel shop) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => AdminShopProductsView(shop: shop),
-      ),
-    );
+    context.go('/admin/shops/${shop.id}/products', extra: shop);
   }
 
   Widget _buildDesktopTable(

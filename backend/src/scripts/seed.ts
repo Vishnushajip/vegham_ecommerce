@@ -16,10 +16,15 @@ import { normalizeSearchText, toMinorUnits } from '../common/utils/helpers';
 const PROJECT_ID = process.env.FIREBASE_PROJECT_ID ?? 'vegham-904ee';
 const STORAGE_BUCKET =
   process.env.FIREBASE_STORAGE_BUCKET ?? 'vegham-904ee.firebasestorage.app';
-const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? 'admin@vegham.app';
-const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? 'admin@123';
-const OWNER_EMAIL = process.env.SEED_OWNER_EMAIL ?? 'rafi@malabarfresh.shop';
-const OWNER_PASSWORD = process.env.SEED_OWNER_PASSWORD ?? 'Rafi@2026';
+const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL;
+const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD;
+const OWNER_EMAIL = process.env.SEED_OWNER_EMAIL;
+const OWNER_PASSWORD = process.env.SEED_OWNER_PASSWORD;
+if (!ADMIN_EMAIL || !ADMIN_PASSWORD || !OWNER_EMAIL || !OWNER_PASSWORD) {
+  throw new Error(
+    'SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD, SEED_OWNER_EMAIL, and SEED_OWNER_PASSWORD environment variables are required.',
+  );
+}
 const ASSET_DIR = join(__dirname, '..', '..', 'seed-assets');
 const USING_EMULATOR = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
 const ALLOW_PRODUCTION = process.argv.includes('--allow-production');

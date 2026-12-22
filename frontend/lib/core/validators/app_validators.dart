@@ -36,12 +36,10 @@ class AppValidators {
   }
 
   static String? usernameOrEmail(String? value) {
-    final req = required(value, label: 'Username or email');
+    final req = required(value, label: 'Email');
     if (req != null) return req;
-    final trimmed = value!.trim().toLowerCase();
-    if (trimmed == 'admin') return null;
-    if (!_emailRegex.hasMatch(trimmed)) {
-      return 'Enter a valid email or username';
+    if (!_emailRegex.hasMatch(value!.trim().toLowerCase())) {
+      return 'Enter a valid email address';
     }
     return null;
   }
@@ -96,6 +94,26 @@ class AppValidators {
     final parsed = double.tryParse(value!.trim());
     if (parsed == null || parsed < 0) {
       return 'Quantity cannot be negative';
+    }
+    return null;
+  }
+
+  static String? latitude(String? value) {
+    final req = required(value, label: 'Latitude');
+    if (req != null) return req;
+    final parsed = double.tryParse(value!.trim());
+    if (parsed == null || parsed < -90 || parsed > 90) {
+      return 'Enter latitude between -90 and 90';
+    }
+    return null;
+  }
+
+  static String? longitude(String? value) {
+    final req = required(value, label: 'Longitude');
+    if (req != null) return req;
+    final parsed = double.tryParse(value!.trim());
+    if (parsed == null || parsed < -180 || parsed > 180) {
+      return 'Enter longitude between -180 and 180';
     }
     return null;
   }

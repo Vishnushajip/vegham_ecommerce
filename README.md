@@ -87,36 +87,43 @@ flutter run -d chrome --wasm
 
 ### Production Builds
 ```bash
-# WebAssembly Web Build (mandatory)
-cd frontend
-flutter build web --wasm --release
+# 1. Build backend (TypeScript -> dist/)
+cd backend
+npm run lint
+npm test
+npm run build
+cd ..
 
-# Android Release APK
+# 2. Build Flutter WebAssembly (mandatory for web)
+cd frontend
+flutter test
+flutter build web --wasm --release
+cd ..
+
+# 3. Android Release APK (optional mobile build)
+cd frontend
 flutter build apk --release
+cd ..
 ```
 
 ### Firebase Deployment
 ```bash
+# Full deploy (rules, indexes, storage, backend functions, and hosting)
 firebase deploy --only firestore:rules,firestore:indexes,storage,functions,hosting --project vegham-904ee
+
+# Hosting-only deploy (after rebuilding frontend/build/web or changing firebase.json headers)
+firebase deploy --only hosting --project vegham-904ee
 ```
 
+## Test Login Credentials
 
+### Admin
+- **Username / Email:** `admin` (or `admin@vegham.demo`)
+- **Password:** `admin@123`
+- **URL:** `https://vegham-904ee.web.app/admin/login`
 
-
-Admin
-
-Username / Email: admin (or admin@vegham.demo)
-Password: admin@123
-
-Shop Owner (Malabar Fresh Mart — Calicut, Kerala)
-
-Email: irfan.malabar@gmail.com
-Password: Malabar@123
-
-
-
-cd frontend
-flutter build web --wasm --release
-cd ..
-firebase deploy
+### Shop Owner (Malabar Fresh Mart — Calicut, Kerala)
+- **Email:** `irfan.malabar@gmail.com`
+- **Password:** `Malabar@123`
+- **URL:** `https://vegham-904ee.web.app/login`
 

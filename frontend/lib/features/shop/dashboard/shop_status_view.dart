@@ -130,8 +130,10 @@ class ShopStatusView extends ConsumerWidget {
                         AppButton(
                           label: 'Sign Out',
                           variant: AppButtonVariant.outlined,
-                          onPressed: () =>
-                              ref.read(authProvider.notifier).logout(),
+                          onPressed: () => confirmAndLogout(
+                            context,
+                            () => ref.read(authProvider.notifier).logout(),
+                          ),
                         ),
                       ],
                     ),

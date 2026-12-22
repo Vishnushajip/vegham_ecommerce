@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../core/responsive/app_breakpoints.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_fonts.dart';
@@ -9,35 +10,81 @@ import '../../../core/widgets/layouts/app_profile_menu.dart';
 import '../../../core/widgets/states/app_states.dart';
 import '../../../services/connectivity/connectivity_service.dart';
 import '../../auth/viewmodels/auth_viewmodel.dart';
-import '../dashboard/admin_dashboard_view.dart';
-import '../shops/views/admin_shops_view.dart';
 
-class AdminShell extends ConsumerStatefulWidget {
-  const AdminShell({super.key});
+class _AdminNavItem {
+  const _AdminNavItem({
+    required this.route,
+    required this.label,
+    required this.shortLabel,
+    required this.iconUrl,
+    required this.fallbackIcon,
+  });
 
-  @override
-  ConsumerState<AdminShell> createState() => _AdminShellState();
+  final String route;
+  final String label;
+  final String shortLabel;
+  final String iconUrl;
+  final IconData fallbackIcon;
 }
 
-class _AdminShellState extends ConsumerState<AdminShell> {
-  int _selectedIndex = 0;
+const List<_AdminNavItem> _adminNavItems = [
+  _AdminNavItem(
+    route: '/admin',
+    label: 'Dashboard',
+    shortLabel: 'Dashboard',
+    iconUrl: AppFlatIcons.dashboard,
+    fallbackIcon: Icons.dashboard_rounded,
+  ),
+  _AdminNavItem(
+    route: '/admin/shops',
+    label: 'Shop Management',
+    shortLabel: 'Shops',
+    iconUrl: AppFlatIcons.shop,
+    fallbackIcon: Icons.storefront_rounded,
+  ),
+  _AdminNavItem(
+    route: '/admin/roles',
+    label: 'Roles & Access',
+    shortLabel: 'Roles',
+    iconUrl: AppFlatIcons.roles,
+    fallbackIcon: Icons.admin_panel_settings_rounded,
+  ),
+  _AdminNavItem(
+    route: '/admin/settings',
+    label: 'Settings',
+    shortLabel: 'Settings',
+    iconUrl: AppFlatIcons.settings,
+    fallbackIcon: Icons.settings_rounded,
+  ),
+];
+
+class AdminShell extends ConsumerWidget {
+  const AdminShell({
+    super.key,
+    required this.child,
+    required this.location,
+  });
+
+  final Widget child;
+  final String location;
+
+  int get _selectedIndex {
+    if (location.startsWith('/admin/shops')) return 1;
+    if (location.startsWith('/admin/roles')) return 2;
+    if (location.startsWith('/admin/settings')) return 3;
+    return 0;
+  }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider).user;
     final network = ref.watch(connectivityProvider);
     final isDesktop = AppBreakpoints.isDesktop(context);
     final isTablet = AppBreakpoints.isTablet(context);
-    final userName = user?.name ?? 'Vegham Admin';
-    final userEmail = user?.email ?? 'admin@vegham.demo';
-    final sectionTitle = _selectedIndex == 0 ? 'Dashboard' : 'Shop Management';
-
-    final pages = [
-      AdminDashboardView(
-        onViewShops: () => setState(() => _selectedIndex = 1),
-      ),
-      const AdminShopsView(),
-    ];
+    final userName = user?.name ?? 'Admin';
+    final userEmail = user?.email ?? '';
+    final selected = _selectedIndex;
+    final sectionTitle = _adminNavItems[selected].label;
 
     final pageBody = Column(
       children: [
@@ -46,25 +93,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
             isOffline: network.isOffline,
             onRetry: () => ref.read(connectivityProvider.notifier).checkNow(),
           ),
-        Expanded(
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
-            layoutBuilder: (currentChild, previousChildren) => Stack(
-              alignment: Alignment.topCenter,
-              fit: StackFit.expand,
-              children: [
-                ...previousChildren,
-                if (currentChild != null) currentChild,
-              ],
-            ),
-            child: KeyedSubtree(
-              key: ValueKey(_selectedIndex),
-              child: pages[_selectedIndex],
-            ),
-          ),
-        ),
+        Expanded(child: child),
       ],
     );
 
@@ -74,8 +103,8 @@ class _AdminShellState extends ConsumerState<AdminShell> {
         body: Row(
           children: [
             _DesktopSidebar(
-              selectedIndex: _selectedIndex,
-              onSelect: (index) => setState(() => _selectedIndex = index),
+              selectedIndex: selected,
+              onSelect: (index) => context.go(_adminNavItems[index].route),
             ),
             Expanded(
               child: Column(
@@ -84,6 +113,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
                     sectionTitle: sectionTitle,
                     userName: userName,
                     userEmail: userEmail,
+                    phone: user?.mobileNumber,
                     onLogout: () => ref.read(authProvider.notifier).logout(),
                   ),
                   Expanded(child: pageBody),
@@ -102,42 +132,32 @@ class _AdminShellState extends ConsumerState<AdminShell> {
           children: [
             NavigationRail(
               backgroundColor: AppColors.surface,
-              selectedIndex: _selectedIndex,
+              selectedIndex: selected,
               indicatorColor: AppColors.selected,
-              onDestinationSelected: (i) => setState(() => _selectedIndex = i),
+              onDestinationSelected: (i) =>
+                  context.go(_adminNavItems[i].route),
               labelType: NavigationRailLabelType.all,
               leading: const Padding(
                 padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
                 child: AppBrandMark(showTitle: false, size: 36),
               ),
-              destinations: const [
-                NavigationRailDestination(
-                  icon: AppFlatIcon(
-                    url: AppFlatIcons.dashboard,
-                    fallbackIcon: Icons.dashboard_outlined,
-                    size: 22,
-                  ),
-                  selectedIcon: AppFlatIcon(
-                    url: AppFlatIcons.dashboard,
-                    fallbackIcon: Icons.dashboard_rounded,
-                    size: 24,
-                  ),
-                  label: Text('Dashboard'),
-                ),
-                NavigationRailDestination(
-                  icon: AppFlatIcon(
-                    url: AppFlatIcons.shop,
-                    fallbackIcon: Icons.storefront_outlined,
-                    size: 22,
-                  ),
-                  selectedIcon: AppFlatIcon(
-                    url: AppFlatIcons.shop,
-                    fallbackIcon: Icons.storefront_rounded,
-                    size: 24,
-                  ),
-                  label: Text('Shops'),
-                ),
-              ],
+              destinations: _adminNavItems
+                  .map(
+                    (item) => NavigationRailDestination(
+                      icon: AppFlatIcon(
+                        url: item.iconUrl,
+                        fallbackIcon: item.fallbackIcon,
+                        size: 22,
+                      ),
+                      selectedIcon: AppFlatIcon(
+                        url: item.iconUrl,
+                        fallbackIcon: item.fallbackIcon,
+                        size: 24,
+                      ),
+                      label: Text(item.shortLabel),
+                    ),
+                  )
+                  .toList(),
             ),
             const VerticalDivider(width: 1),
             Expanded(
@@ -147,6 +167,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
                     sectionTitle: sectionTitle,
                     userName: userName,
                     userEmail: userEmail,
+                    phone: user?.mobileNumber,
                     compactProfile: true,
                     onLogout: () => ref.read(authProvider.notifier).logout(),
                   ),
@@ -176,7 +197,8 @@ class _AdminShellState extends ConsumerState<AdminShell> {
               name: userName,
               email: userEmail,
               roleLabel: 'Administrator',
-              subtitle: 'Admin Panel',
+              subtitle: 'Zones 1–6',
+              phone: user?.mobileNumber,
               compact: true,
               onLogout: () => ref.read(authProvider.notifier).logout(),
             ),
@@ -191,36 +213,25 @@ class _AdminShellState extends ConsumerState<AdminShell> {
         child: NavigationBar(
           backgroundColor: AppColors.surface,
           indicatorColor: AppColors.selected,
-          selectedIndex: _selectedIndex,
-          onDestinationSelected: (i) => setState(() => _selectedIndex = i),
-          destinations: const [
-            NavigationDestination(
-              icon: AppFlatIcon(
-                url: AppFlatIcons.dashboard,
-                fallbackIcon: Icons.dashboard_outlined,
-                size: 22,
-              ),
-              selectedIcon: AppFlatIcon(
-                url: AppFlatIcons.dashboard,
-                fallbackIcon: Icons.dashboard_rounded,
-                size: 24,
-              ),
-              label: 'Dashboard',
-            ),
-            NavigationDestination(
-              icon: AppFlatIcon(
-                url: AppFlatIcons.shop,
-                fallbackIcon: Icons.storefront_outlined,
-                size: 22,
-              ),
-              selectedIcon: AppFlatIcon(
-                url: AppFlatIcons.shop,
-                fallbackIcon: Icons.storefront_rounded,
-                size: 24,
-              ),
-              label: 'Shops',
-            ),
-          ],
+          selectedIndex: selected,
+          onDestinationSelected: (i) => context.go(_adminNavItems[i].route),
+          destinations: _adminNavItems
+              .map(
+                (item) => NavigationDestination(
+                  icon: AppFlatIcon(
+                    url: item.iconUrl,
+                    fallbackIcon: item.fallbackIcon,
+                    size: 21,
+                  ),
+                  selectedIcon: AppFlatIcon(
+                    url: item.iconUrl,
+                    fallbackIcon: item.fallbackIcon,
+                    size: 23,
+                  ),
+                  label: item.shortLabel,
+                ),
+              )
+              .toList(),
         ),
       ),
     );
@@ -233,12 +244,14 @@ class _AdminTopBar extends StatelessWidget {
     required this.userName,
     required this.userEmail,
     required this.onLogout,
+    this.phone,
     this.compactProfile = false,
   });
 
   final String sectionTitle;
   final String userName;
   final String userEmail;
+  final String? phone;
   final VoidCallback onLogout;
   final bool compactProfile;
 
@@ -294,6 +307,7 @@ class _AdminTopBar extends StatelessWidget {
             email: userEmail,
             roleLabel: 'Administrator',
             subtitle: 'Zones 1–6',
+            phone: phone,
             compact: compactProfile,
             onLogout: onLogout,
           ),
@@ -345,21 +359,16 @@ class _DesktopSidebar extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.xs),
-              _SidebarItem(
-                iconUrl: AppFlatIcons.dashboard,
-                fallbackIcon: Icons.dashboard_rounded,
-                label: 'Dashboard',
-                isSelected: selectedIndex == 0,
-                onTap: () => onSelect(0),
-              ),
-              const SizedBox(height: 6),
-              _SidebarItem(
-                iconUrl: AppFlatIcons.shop,
-                fallbackIcon: Icons.storefront_rounded,
-                label: 'Shop Management',
-                isSelected: selectedIndex == 1,
-                onTap: () => onSelect(1),
-              ),
+              for (var i = 0; i < _adminNavItems.length; i++) ...[
+                if (i > 0) const SizedBox(height: 6),
+                _SidebarItem(
+                  iconUrl: _adminNavItems[i].iconUrl,
+                  fallbackIcon: _adminNavItems[i].fallbackIcon,
+                  label: _adminNavItems[i].label,
+                  isSelected: selectedIndex == i,
+                  onTap: () => onSelect(i),
+                ),
+              ],
               const Spacer(),
               Container(
                 padding: const EdgeInsets.all(AppSpacing.md),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../core/config/app_config.dart';
 import '../../../../core/responsive/app_breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -19,12 +20,16 @@ import '../../../auth/viewmodels/auth_viewmodel.dart';
 import '../../../shared/models/domain_models.dart';
 import '../../../shared/repositories/category_repository.dart';
 import '../viewmodels/products_viewmodel.dart';
-import 'product_form_dialog.dart';
 
 class ShopProductsView extends ConsumerStatefulWidget {
-  const ShopProductsView({super.key, required this.shop});
+  const ShopProductsView({
+    super.key,
+    required this.shop,
+    this.embedded = false,
+  });
 
   final ShopModel shop;
+  final bool embedded;
 
   @override
   ConsumerState<ShopProductsView> createState() => _ShopProductsViewState();
@@ -58,36 +63,12 @@ class _ShopProductsViewState extends ConsumerState<ShopProductsView> {
     }
   }
 
-  Future<void> _persist(
-    ProductDraft? draft, {
-    ProductModel? existing,
-    required String successMessage,
-  }) async {
-    if (draft == null || !mounted) return;
-    final messengerContext = context;
-    try {
-      await ref
-          .read(shopProductsProvider.notifier)
-          .saveProduct(existing: existing, draft: draft);
-      if (messengerContext.mounted) {
-        AppSnackbar.show(messengerContext, successMessage, isSuccess: true);
-      }
-    } catch (e) {
-      if (messengerContext.mounted) {
-        AppSnackbar.show(messengerContext, e.toString(), isError: true);
-      }
-    }
+  void _handleAdd() {
+    context.go('/shop/products/new');
   }
 
-  Future<void> _handleAdd() async {
-    final draft = await ProductFormDialog.show(context);
-    await _persist(draft, successMessage: 'Product added.');
-  }
-
-  Future<void> _handleEdit(ProductModel product) async {
-    final draft =
-        await ProductFormDialog.show(context, existingProduct: product);
-    await _persist(draft, existing: product, successMessage: 'Product updated.');
+  void _handleEdit(ProductModel product) {
+    context.go('/shop/products/${product.id}/edit', extra: product);
   }
 
   Future<void> _handleToggle(ProductModel product) async {
@@ -152,51 +133,60 @@ class _ShopProductsViewState extends ConsumerState<ShopProductsView> {
           notifier.setAvailability(null);
         },
       ),
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        elevation: 0,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: AppColors.border),
-        ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              widget.shop.shopName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppFonts.heading,
+      appBar: widget.embedded
+          ? null
+          : AppBar(
+              backgroundColor: AppColors.surface,
+              elevation: 0,
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(1),
+                child: Container(height: 1, color: AppColors.border),
+              ),
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    widget.shop.shopName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppFonts.heading,
+                  ),
+                  Text(
+                    widget.shop.deliveryZone,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppFonts.hint,
+                  ),
+                ],
+              ),
+              actions: [
+                if (!isMobile)
+                  IconButton(
+                    tooltip: 'Refresh Products',
+                    onPressed: () =>
+                        ref.read(shopProductsProvider.notifier).refresh(),
+                    icon: const Icon(
+                      Icons.refresh_rounded,
+                      color: AppColors.icon,
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.only(right: AppSpacing.sm),
+                  child: AppProfileMenuButton(
+                    name: user?.name ?? widget.shop.ownerName,
+                    email: user?.email ?? widget.shop.email,
+                    roleLabel: 'Shop Owner',
+                    subtitle: widget.shop.deliveryZone,
+                    shopName: widget.shop.shopName,
+                    phone: widget.shop.mobileNumber,
+                    address: widget.shop.address,
+                    compact: isMobile,
+                    onLogout: () => ref.read(authProvider.notifier).logout(),
+                  ),
+                ),
+              ],
             ),
-            Text(
-              widget.shop.deliveryZone,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppFonts.hint,
-            ),
-          ],
-        ),
-        actions: [
-          if (!isMobile)
-            IconButton(
-              tooltip: 'Refresh Products',
-              onPressed: () => ref.read(shopProductsProvider.notifier).refresh(),
-              icon: const Icon(Icons.refresh_rounded, color: AppColors.icon),
-            ),
-          Padding(
-            padding: const EdgeInsets.only(right: AppSpacing.sm),
-            child: AppProfileMenuButton(
-              name: user?.name ?? widget.shop.ownerName,
-              email: user?.email ?? widget.shop.email,
-              roleLabel: 'Shop Owner',
-              subtitle: widget.shop.deliveryZone,
-              compact: isMobile,
-              onLogout: () => ref.read(authProvider.notifier).logout(),
-            ),
-          ),
-        ],
-      ),
       body: Column(
         children: [
           if (network.isOffline || network.isSlow)
@@ -214,26 +204,25 @@ class _ShopProductsViewState extends ConsumerState<ShopProductsView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: AppSearchField(
-                              hint: 'Search products...',
-                              maxWidth: isMobile ? null : 420,
-                              onChanged: (q) => ref
-                                  .read(shopProductsProvider.notifier)
-                                  .setSearch(q),
+                      if (isMobile)
+                        Row(
+                          children: [
+                            Expanded(
+                              child: AppSearchField(
+                                hint: 'Search products...',
+                                onChanged: (q) => ref
+                                    .read(shopProductsProvider.notifier)
+                                    .setSearch(q),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
-                          _FilterSidebarButton(
-                            activeCount: activeFilterCount,
-                            showLabel: !isMobile,
-                            onPressed: () =>
-                                _scaffoldKey.currentState?.openEndDrawer(),
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
-                          if (isMobile)
+                            const SizedBox(width: AppSpacing.xs),
+                            _FilterSidebarButton(
+                              activeCount: activeFilterCount,
+                              showLabel: false,
+                              onPressed: () =>
+                                  _scaffoldKey.currentState?.openEndDrawer(),
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
                             AppIconButton(
                               icon: Icons.add_rounded,
                               tooltip: 'Add Product',
@@ -241,16 +230,38 @@ class _ShopProductsViewState extends ConsumerState<ShopProductsView> {
                               backgroundColor: AppColors.primary,
                               size: 48,
                               onPressed: _handleAdd,
-                            )
-                          else
+                            ),
+                          ],
+                        )
+                      else
+                        Row(
+                          children: [
+                            SizedBox(
+                              width: 340,
+                              child: AppSearchField(
+                                hint: 'Search products...',
+                                maxWidth: 340,
+                                onChanged: (q) => ref
+                                    .read(shopProductsProvider.notifier)
+                                    .setSearch(q),
+                              ),
+                            ),
+                            const Spacer(),
+                            _FilterSidebarButton(
+                              activeCount: activeFilterCount,
+                              showLabel: true,
+                              onPressed: () =>
+                                  _scaffoldKey.currentState?.openEndDrawer(),
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
                             AppButton(
                               label: 'Add Product',
                               icon: Icons.add_rounded,
                               height: 48,
                               onPressed: _handleAdd,
                             ),
-                        ],
-                      ),
+                          ],
+                        ),
                       if (activeFilterCount > 0) ...[
                         const SizedBox(height: AppSpacing.xs),
                         Wrap(
@@ -486,6 +497,25 @@ class _ProductCard extends StatelessWidget {
                     style: AppFonts.note.copyWith(
                       decoration: TextDecoration.lineThrough,
                       color: AppColors.textMuted,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.accentSurface,
+                      borderRadius: AppRadius.pillAll,
+                    ),
+                    child: Text(
+                      '${(((product.sellingPrice - product.offerPrice!) / product.sellingPrice) * 100).round()}% OFF',
+                      style: AppFonts.hint.copyWith(
+                        fontSize: 10,
+                        color: AppColors.warning,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],

@@ -1,7 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/config/app_config.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../services/api/api_client.dart';
 import '../../shared/models/domain_models.dart';
@@ -37,10 +36,7 @@ class AuthRepository {
     required String password,
   }) async {
     try {
-      final raw = email.trim().toLowerCase();
-      final resolvedEmail = raw == AppConfig.adminUsername
-          ? AppConfig.adminLoginEmail
-          : raw;
+      final resolvedEmail = email.trim().toLowerCase();
       await _firebaseAuth.signInWithEmailAndPassword(
         email: resolvedEmail,
         password: password,

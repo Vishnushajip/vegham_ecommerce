@@ -2,13 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/admin/dashboard/admin_dashboard_view.dart';
 import '../../features/admin/shell/admin_shell.dart';
+import '../../features/admin/shops/views/admin_shop_products_view.dart';
+import '../../features/admin/shops/views/admin_shops_view.dart';
 import '../../features/auth/viewmodels/auth_viewmodel.dart';
 import '../../features/auth/views/login_view.dart';
 import '../../features/auth/views/register_owner_view.dart';
+import '../../features/shared/models/domain_models.dart';
+import '../../features/shared/views/roles_access_view.dart';
+import '../../features/shared/views/settings_view.dart';
+import '../../features/shop/dashboard/shop_owner_profile_view.dart';
+import '../../features/shop/products/views/product_form_page.dart';
+import '../../features/shop/products/views/shop_products_view.dart';
 import '../../features/shop/shop_owner_shell.dart';
 import '../../services/session/session_service.dart';
+import '../theme/app_colors.dart';
 import '../widgets/loaders/app_splash.dart';
+import '../widgets/states/app_states.dart';
 
 class _RouterRefreshNotifier extends ChangeNotifier {
   _RouterRefreshNotifier(Ref ref) {
@@ -25,6 +36,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     navigatorKey: rootNavigatorKey,
     initialLocation: '/splash',
     refreshListenable: refreshNotifier,
+    errorBuilder: (context, state) => Scaffold(
+      backgroundColor: AppColors.background,
+      body: AppEmpty(
+        title: 'Page not found',
+        message: 'The page "${state.uri.path}" does not exist or was moved.',
+        icon: Icons.explore_off_outlined,
+        actionLabel: 'Back to Home',
+        onAction: () => context.go('/'),
+      ),
+    ),
     redirect: (context, state) {
       final auth = ref.read(authProvider);
       final location = state.matchedLocation;
@@ -87,40 +108,85 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/register',
         builder: (_, _) => const AppFadeReveal(child: RegisterOwnerView()),
       ),
-      GoRoute(
-        path: '/admin',
-        builder: (_, _) => const AppFadeReveal(
-          child: _RoleGuard(requireAdmin: true, child: AdminShell()),
+      ShellRoute(
+        builder: (context, state, child) => AdminShell(
+          location: state.matchedLocation,
+          child: child,
         ),
+        routes: [
+          GoRoute(
+            path: '/admin',
+            builder: (context, _) => AdminDashboardView(
+              onViewShops: () => context.go('/admin/shops'),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/shops',
+            builder: (_, _) => const AdminShopsView(),
+          ),
+          GoRoute(
+            path: '/admin/shops/:shopId/products',
+            builder: (_, state) => AdminShopProductsView(
+              shopId: state.pathParameters['shopId'] ?? '',
+              shop: state.extra is ShopModel ? state.extra! as ShopModel : null,
+              embedded: true,
+            ),
+          ),
+          GoRoute(
+            path: '/admin/roles',
+            builder: (_, _) => const RolesAccessView(),
+          ),
+          GoRoute(
+            path: '/admin/settings',
+            builder: (_, _) => const SettingsView(isAdmin: true),
+          ),
+        ],
       ),
-      GoRoute(
-        path: '/shop',
-        builder: (_, _) => const AppFadeReveal(
-          child: _RoleGuard(requireAdmin: false, child: ShopOwnerShell()),
+      ShellRoute(
+        builder: (context, state, child) => ShopOwnerShell(
+          location: state.matchedLocation,
+          child: child,
         ),
+        routes: [
+          GoRoute(
+            path: '/shop',
+            builder: (context, _) => Consumer(
+              builder: (_, ref, _) {
+                final shop = ref.watch(authProvider).shop;
+                if (shop == null) return const SizedBox.shrink();
+                return ShopProductsView(shop: shop, embedded: true);
+              },
+            ),
+          ),
+          GoRoute(
+            path: '/shop/products/new',
+            builder: (_, _) => const ProductFormPage(),
+          ),
+          GoRoute(
+            path: '/shop/products/:productId/edit',
+            builder: (_, state) => ProductFormPage(
+              productId: state.pathParameters['productId'],
+              existingProduct: state.extra is ProductModel
+                  ? state.extra! as ProductModel
+                  : null,
+            ),
+          ),
+          GoRoute(
+            path: '/shop/profile',
+            builder: (_, _) => Consumer(
+              builder: (_, ref, _) {
+                final shop = ref.watch(authProvider).shop;
+                if (shop == null) return const SizedBox.shrink();
+                return ShopOwnerProfileView(shop: shop);
+              },
+            ),
+          ),
+          GoRoute(
+            path: '/shop/settings',
+            builder: (_, _) => const SettingsView(isAdmin: false),
+          ),
+        ],
       ),
     ],
   );
 });
-
-class _RoleGuard extends ConsumerWidget {
-  const _RoleGuard({required this.requireAdmin, required this.child});
-
-  final bool requireAdmin;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final auth = ref.watch(authProvider);
-    if (!auth.isAuthenticated) {
-      return LoginView(isAdminPortal: requireAdmin);
-    }
-    if (requireAdmin && !auth.user!.isAdmin) {
-      return const ShopOwnerShell();
-    }
-    if (!requireAdmin && auth.user!.isAdmin) {
-      return const AdminShell();
-    }
-    return child;
-  }
-}

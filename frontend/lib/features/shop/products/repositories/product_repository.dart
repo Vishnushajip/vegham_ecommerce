@@ -50,6 +50,11 @@ class ProductRepository {
     );
   }
 
+  Future<ProductModel> fetchProductById(String productId) async {
+    final res = await _apiClient.get('/products/$productId');
+    return ProductModel.fromJson(res['data'] as Map<String, dynamic>);
+  }
+
   Future<ProductModel> createProduct(Map<String, dynamic> payload) async {
     final res = await _apiClient.post('/products', data: payload);
     return ProductModel.fromJson(res['data'] as Map<String, dynamic>);

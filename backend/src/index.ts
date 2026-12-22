@@ -1,16 +1,18 @@
-import 'reflect-metadata';
 import { onRequest } from 'firebase-functions/v2/https';
 import { defineSecret } from 'firebase-functions/params';
 import type { Express } from 'express';
-import { createConfiguredExpressApp } from './bootstrap';
 
 const encryptionPrivateKey = defineSecret('API_ENCRYPTION_PRIVATE_KEY');
 
 let cachedAppPromise: Promise<Express> | null = null;
 
-function getApp(): Promise<Express> {
+async function getApp(): Promise<Express> {
   if (!cachedAppPromise) {
-    cachedAppPromise = createConfiguredExpressApp();
+    cachedAppPromise = (async () => {
+      await import('reflect-metadata');
+      const { createConfiguredExpressApp } = await import('./bootstrap');
+      return createConfiguredExpressApp();
+    })();
   }
   return cachedAppPromise;
 }

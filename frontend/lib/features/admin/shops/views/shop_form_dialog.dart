@@ -92,8 +92,8 @@ class _ShopFormDialogState extends ConsumerState<ShopFormDialog> {
       'categoryId': _categoryId,
       'address': _address.text.trim(),
       'deliveryZone': _deliveryZone,
-      'latitude': double.tryParse(_lat.text.trim()) ?? 11.2588,
-      'longitude': double.tryParse(_lng.text.trim()) ?? 75.7804,
+      'latitude': double.parse(_lat.text.trim()),
+      'longitude': double.parse(_lng.text.trim()),
     });
   }
 
@@ -208,6 +208,7 @@ class _ShopFormDialogState extends ConsumerState<ShopFormDialog> {
                 child: AppTextField(
                   controller: _lat,
                   label: 'Latitude',
+                  validator: AppValidators.latitude,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                     signed: true,
@@ -219,6 +220,7 @@ class _ShopFormDialogState extends ConsumerState<ShopFormDialog> {
                 child: AppTextField(
                   controller: _lng,
                   label: 'Longitude',
+                  validator: AppValidators.longitude,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                     signed: true,
