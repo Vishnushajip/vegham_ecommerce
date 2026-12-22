@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/constants/app_constants.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../services/api/api_client.dart';
 import '../../shared/models/domain_models.dart';
@@ -32,11 +33,15 @@ class AuthRepository {
   }
 
   Future<AuthSessionProfile> signIn({
-    required String email,
+    required String identifier,
     required String password,
+    bool adminPortal = false,
   }) async {
     try {
-      final resolvedEmail = email.trim().toLowerCase();
+      final resolvedEmail = resolveLoginEmail(
+        identifier,
+        adminPortal: adminPortal,
+      );
       await _firebaseAuth.signInWithEmailAndPassword(
         email: resolvedEmail,
         password: password,
@@ -48,6 +53,18 @@ class AuthRepository {
         errorCode: e.code,
       );
     }
+  }
+
+  static String resolveLoginEmail(
+    String identifier, {
+    bool adminPortal = false,
+  }) {
+    final value = identifier.trim().toLowerCase();
+    if (value.contains('@')) return value;
+    final domain = adminPortal
+        ? AppConstants.adminLoginDomain
+        : AppConstants.staffLoginDomain;
+    return '$value@$domain';
   }
 
   Future<AuthSessionProfile> registerOwner({
@@ -95,9 +112,9 @@ class AuthRepository {
 
   String _mapFirebaseAuthError(String code) {
     return switch (code) {
-      'user-not-found' => 'No account found with this email address.',
+      'user-not-found' => 'No account found with this username or email.',
       'wrong-password' => 'Incorrect password. Please try again.',
-      'invalid-credential' => 'Invalid email or password.',
+      'invalid-credential' => 'Invalid username/email or password.',
       'email-already-in-use' => 'An account already exists with this email.',
       'weak-password' => 'Password is too weak. Use at least 6 characters.',
       'invalid-email' => 'Please enter a valid email address.',

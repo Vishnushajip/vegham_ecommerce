@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/responsive/app_breakpoints.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_fonts.dart';
@@ -10,6 +11,8 @@ import '../../../core/widgets/inputs/app_text_field.dart';
 import '../../../core/widgets/layouts/app_layout_widgets.dart';
 import '../../../core/widgets/loaders/app_loading.dart';
 import '../../../core/widgets/states/app_states.dart';
+import '../orders/repositories/orders_repository.dart';
+import '../orders/widgets/order_widgets.dart';
 import 'repositories/customers_repository.dart';
 
 class ShopCustomersView extends ConsumerStatefulWidget {
@@ -46,7 +49,9 @@ class _ShopCustomersViewState extends ConsumerState<ShopCustomersView> {
       }
     });
     try {
-      final page = await ref.read(customersRepositoryProvider).fetchCustomers(
+      final page = await ref
+          .read(customersRepositoryProvider)
+          .fetchCustomers(
             search: _query,
             isOnline: _onlineFilter,
             cursor: reset ? null : _nextCursor,
@@ -105,8 +110,7 @@ class _ShopCustomersViewState extends ConsumerState<ShopCustomersView> {
             children: [
               const AppPageHeader(
                 title: 'Customers',
-                subtitle:
-                    'Live customer directory, online status, loyalty points, and paginated purchase history.',
+                subtitle: 'Live customer directory, online status, loyalty points, and paginated purchase history.',
               ),
               const SizedBox(height: AppSpacing.md),
               Row(
@@ -120,7 +124,7 @@ class _ShopCustomersViewState extends ConsumerState<ShopCustomersView> {
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: _MiniStat(
-                      label: 'Online Now',
+                      label: 'Online (loaded)',
                       value: '$onlineCount',
                     ),
                   ),
@@ -195,8 +199,8 @@ class _ShopCustomersViewState extends ConsumerState<ShopCustomersView> {
                     final cols = w >= 1060
                         ? 3
                         : w >= 660
-                            ? 2
-                            : 1;
+                        ? 2
+                        : 1;
                     const spacing = AppSpacing.md;
                     final cardW = (w - spacing * (cols - 1)) / cols;
                     return Wrap(
@@ -268,6 +272,13 @@ class _ShopCustomersViewState extends ConsumerState<ShopCustomersView> {
                                       ),
                                       const SizedBox(height: AppSpacing.sm),
                                       Text(c.phone, style: AppFonts.note),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        c.isOnline
+                                            ? 'Active now'
+                                            : 'Last active ${AppFormatters.relative(c.lastActive)}',
+                                        style: AppFonts.hint,
+                                      ),
                                       const SizedBox(height: AppSpacing.sm),
                                       const Divider(height: 1),
                                       const SizedBox(height: AppSpacing.sm),
@@ -299,7 +310,9 @@ class _ShopCustomersViewState extends ConsumerState<ShopCustomersView> {
                 const SizedBox(height: AppSpacing.md),
                 Center(
                   child: AppButton(
-                    label: _isLoadingMore ? 'Loading...' : 'Load more customers',
+                    label: _isLoadingMore
+                        ? 'Loading...'
+                        : 'Load more customers',
                     variant: AppButtonVariant.outlined,
                     isLoading: _isLoadingMore,
                     onPressed: () => _fetch(reset: false),
@@ -325,7 +338,7 @@ class _CustomerOrdersSheet extends ConsumerStatefulWidget {
 }
 
 class _CustomerOrdersSheetState extends ConsumerState<_CustomerOrdersSheet> {
-  final List<CustomerOrderModel> _orders = [];
+  final List<OrderModel> _orders = [];
   String? _nextCursor;
   bool _hasMore = false;
   bool _loading = true;
@@ -349,12 +362,13 @@ class _CustomerOrdersSheetState extends ConsumerState<_CustomerOrdersSheet> {
       }
     });
     try {
-      final page =
-          await ref.read(customersRepositoryProvider).fetchCustomerOrders(
-                widget.customer.id,
-                cursor: reset ? null : _nextCursor,
-                limit: 5,
-              );
+      final page = await ref
+          .read(ordersRepositoryProvider)
+          .fetchOrders(
+            customerId: widget.customer.id,
+            cursor: reset ? null : _nextCursor,
+            limit: 8,
+          );
       if (!mounted) return;
       setState(() {
         if (reset) {
@@ -401,7 +415,9 @@ class _CustomerOrdersSheetState extends ConsumerState<_CustomerOrdersSheet> {
                     backgroundColor: AppColors.primarySurface,
                     child: Text(
                       c.name.isNotEmpty ? c.name[0].toUpperCase() : 'C',
-                      style: AppFonts.heading.copyWith(color: AppColors.primary),
+                      style: AppFonts.heading.copyWith(
+                        color: AppColors.primary,
+                      ),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
@@ -410,7 +426,20 @@ class _CustomerOrdersSheetState extends ConsumerState<_CustomerOrdersSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(c.name, style: AppFonts.sectionTitle),
-                        Text('@${c.username} • ${c.phone}', style: AppFonts.hint),
+                        Text(
+                          '@${c.username} • ${c.phone}',
+                          style: AppFonts.hint,
+                        ),
+                        if (c.email.isNotEmpty)
+                          Text(c.email, style: AppFonts.hint),
+                        Text(
+                          c.isOnline
+                              ? 'Active now • Customer since ${AppFormatters.date(c.joined)}'
+                              : 'Last active ${AppFormatters.relative(c.lastActive)} • Customer since ${AppFormatters.date(c.joined)}',
+                          style: AppFonts.hint.copyWith(
+                            color: AppColors.textMuted,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -454,92 +483,49 @@ class _CustomerOrdersSheetState extends ConsumerState<_CustomerOrdersSheet> {
                 child: _loading
                     ? const AppLoading(label: 'Loading orders...')
                     : _error != null
-                        ? AppError(
-                            message: _error!,
-                            onRetry: () => _load(reset: true),
-                          )
-                        : _orders.isEmpty
-                            ? const AppEmpty(
-                                title: 'No orders yet',
-                                message: 'This customer has no purchase history.',
-                                icon: Icons.receipt_long_outlined,
-                              )
-                            : ListView(
-                                shrinkWrap: true,
-                                children: [
-                                  ..._orders.map(
-                                    (o) => Container(
-                                      margin: const EdgeInsets.only(
-                                        bottom: AppSpacing.xs,
-                                      ),
-                                      padding:
-                                          const EdgeInsets.all(AppSpacing.sm),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.background,
-                                        borderRadius: AppRadius.mdAll,
-                                        border:
-                                            Border.all(color: AppColors.border),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  '${o.orderNumber} • ${o.createdAt.length >= 10 ? o.createdAt.substring(0, 10) : o.createdAt}',
-                                                  style: AppFonts.label,
-                                                ),
-                                                Text(
-                                                  o.itemsSummary,
-                                                  style: AppFonts.hint,
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.end,
-                                            children: [
-                                              Text(
-                                                AppFormatters.price(
-                                                  o.totalAmount,
-                                                ),
-                                                style: AppFonts.label.copyWith(
-                                                  color: AppColors.primaryDark,
-                                                ),
-                                              ),
-                                              Text(
-                                                '+${o.pointsEarned} pts',
-                                                style: AppFonts.hint.copyWith(
-                                                  color: AppColors.success,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  if (_hasMore)
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: AppSpacing.xs,
-                                      ),
-                                      child: Center(
-                                        child: AppButton(
-                                          label: _loadingMore
-                                              ? 'Loading...'
-                                              : 'Load more orders',
-                                          variant: AppButtonVariant.outlined,
-                                          isLoading: _loadingMore,
-                                          onPressed: () => _load(reset: false),
-                                        ),
-                                      ),
-                                    ),
-                                ],
+                    ? AppError(
+                        message: _error!,
+                        onRetry: () => _load(reset: true),
+                      )
+                    : _orders.isEmpty
+                    ? const AppEmpty(
+                        title: 'No orders yet',
+                        message: 'This customer has no purchase history.',
+                        icon: Icons.receipt_long_outlined,
+                      )
+                    : ListView(
+                        shrinkWrap: true,
+                        children: [
+                          ..._orders.map(
+                            (o) => Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: AppSpacing.xs,
                               ),
+                              child: OrderTile(
+                                order: o,
+                                showCustomer: false,
+                                onTap: () => showOrderDetail(context, o),
+                              ),
+                            ),
+                          ),
+                          if (_hasMore)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: AppSpacing.xs,
+                              ),
+                              child: Center(
+                                child: AppButton(
+                                  label: _loadingMore
+                                      ? 'Loading...'
+                                      : 'Load more orders',
+                                  variant: AppButtonVariant.outlined,
+                                  isLoading: _loadingMore,
+                                  onPressed: () => _load(reset: false),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
               ),
             ],
           ),

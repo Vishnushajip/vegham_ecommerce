@@ -35,13 +35,25 @@ class AppValidators {
     return null;
   }
 
-  static String? usernameOrEmail(String? value) {
-    final req = required(value, label: 'Email');
+  static final RegExp _usernameRegex = RegExp(r'^[a-z0-9][a-z0-9._-]{2,29}$');
+
+  static String? staffUsername(String? value) {
+    final req = required(value, label: 'Username');
     if (req != null) return req;
-    if (!_emailRegex.hasMatch(value!.trim().toLowerCase())) {
-      return 'Enter a valid email address';
+    if (!_usernameRegex.hasMatch(value!.trim().toLowerCase())) {
+      return 'Use 3-30 lowercase letters, numbers, dot, dash or underscore';
     }
     return null;
+  }
+
+  static String? usernameOrEmail(String? value) {
+    final req = required(value, label: 'Email or username');
+    if (req != null) return req;
+    final text = value!.trim().toLowerCase();
+    if (text.contains('@')) {
+      return _emailRegex.hasMatch(text) ? null : 'Enter a valid email address';
+    }
+    return _usernameRegex.hasMatch(text) ? null : 'Enter a valid username';
   }
 
   static String? phone(String? value) {

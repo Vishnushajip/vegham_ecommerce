@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_fonts.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -59,10 +60,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   title: 'Account & Security',
                   icon: Icons.shield_outlined,
                   children: [
-                    _StatusRow(
-                      label: 'Signed in as',
-                      value: user?.email ?? '',
-                    ),
+                    _StatusRow(label: 'Signed in as', value: user?.email ?? ''),
                     _StatusRow(
                       label: 'Role',
                       badge: AppStatusBadge(
@@ -100,7 +98,10 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
                       activeTrackColor: AppColors.primary,
-                      title: Text('In-app Notifications', style: AppFonts.label),
+                      title: Text(
+                        'In-app Notifications',
+                        style: AppFonts.label,
+                      ),
                       subtitle: Text(
                         'Show toast feedback for saves, approvals, and stock changes.',
                         style: AppFonts.hint,
@@ -128,8 +129,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                         style: AppFonts.hint,
                       ),
                       value: _autoRefreshEnabled,
-                      onChanged: (v) =>
-                          setState(() => _autoRefreshEnabled = v),
+                      onChanged: (v) => setState(() => _autoRefreshEnabled = v),
                     ),
                     const Divider(height: 1),
                     SwitchListTile.adaptive(
@@ -251,11 +251,7 @@ class _SectionCard extends StatelessWidget {
 }
 
 class _StatusRow extends StatelessWidget {
-  const _StatusRow({
-    required this.label,
-    this.value,
-    this.badge,
-  });
+  const _StatusRow({required this.label, this.value, this.badge});
 
   final String label;
   final String? value;

@@ -6,9 +6,10 @@ export enum UserRole {
 
 export const SHOP_PAGE_PERMISSIONS = [
   'dashboard',
+  'orders',
   'products',
   'customers',
-  'staff',
+  'analytics',
   'profile',
   'settings',
 ] as const;
@@ -59,6 +60,10 @@ export const COLLECTIONS = {
   AUDIT_LOGS: 'audit_logs',
 } as const;
 
+export const STAFF_LOGIN_DOMAIN = 'staff.vegham.app';
+export const STAFF_USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{2,29}$/;
+export const SHOP_UTC_OFFSET_MINUTES = 330;
+export const ANALYTICS_RANGE_DAYS = [7, 30, 90] as const;
 export const DASHBOARD_SUMMARY_DOC = 'summary';
 export const DEFAULT_PAGE_LIMIT = 20;
 export const MAX_PAGE_LIMIT = 50;

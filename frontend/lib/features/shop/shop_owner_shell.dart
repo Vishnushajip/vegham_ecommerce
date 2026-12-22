@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../core/responsive/app_breakpoints.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_fonts.dart';
@@ -18,63 +19,95 @@ import 'registration/shop_registration_view.dart';
 class _ShopNavItem {
   const _ShopNavItem({
     required this.pageKey,
-    required this.route,
     required this.label,
-    required this.iconUrl,
     required this.fallbackIcon,
+    this.iconUrl,
   });
 
   final String pageKey;
-  final String route;
   final String label;
-  final String iconUrl;
   final IconData fallbackIcon;
+  final String? iconUrl;
+
+  String get route => ShopPage.routeFor(pageKey);
+}
+
+class _NavIcon extends StatelessWidget {
+  const _NavIcon({required this.item, required this.size, this.color});
+
+  final _ShopNavItem item;
+  final double size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = item.iconUrl;
+    if (url == null) {
+      return Icon(
+        item.fallbackIcon,
+        size: size,
+        color: color ?? AppColors.icon,
+      );
+    }
+    return AppFlatIcon(
+      url: url,
+      fallbackIcon: item.fallbackIcon,
+      size: size,
+      color: color,
+    );
+  }
 }
 
 const List<_ShopNavItem> _allShopNavItems = [
   _ShopNavItem(
-    pageKey: 'dashboard',
-    route: '/shop',
+    pageKey: ShopPage.dashboard,
     label: 'Dashboard',
     iconUrl: AppFlatIcons.dashboard,
     fallbackIcon: Icons.dashboard_rounded,
   ),
   _ShopNavItem(
-    pageKey: 'products',
-    route: '/shop/products',
+    pageKey: ShopPage.orders,
+    label: 'Purchases',
+    fallbackIcon: Icons.receipt_long_rounded,
+  ),
+  _ShopNavItem(
+    pageKey: ShopPage.products,
     label: 'Products',
     iconUrl: AppFlatIcons.products,
     fallbackIcon: Icons.inventory_2_rounded,
   ),
   _ShopNavItem(
-    pageKey: 'customers',
-    route: '/shop/customers',
+    pageKey: ShopPage.customers,
     label: 'Customers',
     iconUrl: AppFlatIcons.user,
     fallbackIcon: Icons.people_rounded,
   ),
   _ShopNavItem(
-    pageKey: 'staff',
-    route: '/shop/staff',
-    label: 'Staff',
+    pageKey: ShopPage.analytics,
+    label: 'Analytics',
+    fallbackIcon: Icons.insights_rounded,
+  ),
+  _ShopNavItem(
+    pageKey: ShopPage.staff,
+    label: 'Staff & Roles',
     iconUrl: AppFlatIcons.roles,
     fallbackIcon: Icons.badge_rounded,
   ),
   _ShopNavItem(
-    pageKey: 'profile',
-    route: '/shop/profile',
+    pageKey: ShopPage.profile,
     label: 'Profile',
     iconUrl: AppFlatIcons.shop,
     fallbackIcon: Icons.person_rounded,
   ),
   _ShopNavItem(
-    pageKey: 'settings',
-    route: '/shop/settings',
+    pageKey: ShopPage.settings,
     label: 'Settings',
     iconUrl: AppFlatIcons.settings,
     fallbackIcon: Icons.settings_rounded,
   ),
 ];
+
+const int _mobileDirectDestinations = 4;
 
 class ShopOwnerShell extends ConsumerWidget {
   const ShopOwnerShell({
@@ -87,13 +120,49 @@ class ShopOwnerShell extends ConsumerWidget {
   final String location;
 
   int _selectedIndexFor(List<_ShopNavItem> items) {
-    if (items.isEmpty) return 0;
-    for (var i = 0; i < items.length; i++) {
-      final item = items[i];
-      if (item.route == '/shop' && location == '/shop') return i;
-      if (item.route != '/shop' && location.startsWith(item.route)) return i;
-    }
-    return 0;
+    final page = ShopPage.pageForLocation(location);
+    final index = items.indexWhere((item) => item.pageKey == page);
+    return index < 0 ? 0 : index;
+  }
+
+  Future<void> _openMoreMenu(
+    BuildContext context,
+    List<_ShopNavItem> overflow,
+    int selectedPageIndex,
+    List<_ShopNavItem> all,
+  ) {
+    return showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('More pages', style: AppFonts.sectionTitle),
+              const SizedBox(height: AppSpacing.xs),
+              for (final item in overflow)
+                ListTile(
+                  leading: _NavIcon(item: item, size: 22),
+                  title: Text(item.label, style: AppFonts.text),
+                  selected: all.indexOf(item) == selectedPageIndex,
+                  selectedTileColor: AppColors.selected,
+                  shape: RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    context.go(item.route);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -111,8 +180,9 @@ class ShopOwnerShell extends ConsumerWidget {
     final visibleItems = _allShopNavItems
         .where((item) => user == null || user.canAccessPage(item.pageKey))
         .toList();
-    final navItems =
-        visibleItems.isEmpty ? [_allShopNavItems.first] : visibleItems;
+    final navItems = visibleItems.isEmpty
+        ? [_allShopNavItems.first]
+        : visibleItems;
     final selected = _selectedIndexFor(navItems);
     final network = ref.watch(connectivityProvider);
     final isDesktop = AppBreakpoints.isDesktop(context);
@@ -123,8 +193,8 @@ class ShopOwnerShell extends ConsumerWidget {
     final sectionTitle = location.startsWith('/shop/products/new')
         ? 'Add Product'
         : location.contains('/edit')
-            ? 'Edit Product'
-            : navItems[selected].label;
+        ? 'Edit Product'
+        : navItems[selected].label;
 
     final pageBody = Column(
       children: [
@@ -158,8 +228,7 @@ class ShopOwnerShell extends ConsumerWidget {
                     userName: userName,
                     userEmail: userEmail,
                     roleLabel: roleLabel,
-                    showRefresh: location == '/shop' ||
-                        location == '/shop/products',
+                    showRefresh: location == '/shop/products',
                     onRefresh: () =>
                         ref.read(shopProductsProvider.notifier).refresh(),
                     onLogout: () => ref.read(authProvider.notifier).logout(),
@@ -191,16 +260,8 @@ class ShopOwnerShell extends ConsumerWidget {
               destinations: navItems
                   .map(
                     (item) => NavigationRailDestination(
-                      icon: AppFlatIcon(
-                        url: item.iconUrl,
-                        fallbackIcon: item.fallbackIcon,
-                        size: 22,
-                      ),
-                      selectedIcon: AppFlatIcon(
-                        url: item.iconUrl,
-                        fallbackIcon: item.fallbackIcon,
-                        size: 24,
-                      ),
+                      icon: _NavIcon(item: item, size: 22),
+                      selectedIcon: _NavIcon(item: item, size: 24),
                       label: Text(item.label),
                     ),
                   )
@@ -217,8 +278,7 @@ class ShopOwnerShell extends ConsumerWidget {
                     userEmail: userEmail,
                     roleLabel: roleLabel,
                     compactProfile: true,
-                    showRefresh: location == '/shop' ||
-                        location == '/shop/products',
+                    showRefresh: location == '/shop/products',
                     onRefresh: () =>
                         ref.read(shopProductsProvider.notifier).refresh(),
                     onLogout: () => ref.read(authProvider.notifier).logout(),
@@ -232,8 +292,16 @@ class ShopOwnerShell extends ConsumerWidget {
       );
     }
 
-    final mobileItems = navItems.take(5).toList();
-    final mobileSelected = selected >= mobileItems.length ? 0 : selected;
+    final hasOverflow = navItems.length > _mobileDirectDestinations + 1;
+    final mobileItems = hasOverflow
+        ? navItems.take(_mobileDirectDestinations).toList()
+        : navItems;
+    final overflowItems = hasOverflow
+        ? navItems.skip(_mobileDirectDestinations).toList()
+        : <_ShopNavItem>[];
+    final mobileSelected = selected < mobileItems.length
+        ? selected
+        : mobileItems.length;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -280,7 +348,7 @@ class ShopOwnerShell extends ConsumerWidget {
         ],
       ),
       body: pageBody,
-      bottomNavigationBar: mobileItems.length < 2
+      bottomNavigationBar: navItems.length < 2
           ? null
           : Container(
               decoration: const BoxDecoration(
@@ -290,25 +358,26 @@ class ShopOwnerShell extends ConsumerWidget {
                 backgroundColor: AppColors.surface,
                 indicatorColor: AppColors.selected,
                 selectedIndex: mobileSelected,
-                onDestinationSelected: (i) =>
-                    context.go(mobileItems[i].route),
-                destinations: mobileItems
-                    .map(
-                      (item) => NavigationDestination(
-                        icon: AppFlatIcon(
-                          url: item.iconUrl,
-                          fallbackIcon: item.fallbackIcon,
-                          size: 20,
-                        ),
-                        selectedIcon: AppFlatIcon(
-                          url: item.iconUrl,
-                          fallbackIcon: item.fallbackIcon,
-                          size: 22,
-                        ),
-                        label: item.label,
-                      ),
-                    )
-                    .toList(),
+                onDestinationSelected: (i) {
+                  if (i < mobileItems.length) {
+                    context.go(mobileItems[i].route);
+                  } else {
+                    _openMoreMenu(context, overflowItems, selected, navItems);
+                  }
+                },
+                destinations: [
+                  for (final item in mobileItems)
+                    NavigationDestination(
+                      icon: _NavIcon(item: item, size: 20),
+                      selectedIcon: _NavIcon(item: item, size: 22),
+                      label: item.label,
+                    ),
+                  if (hasOverflow)
+                    const NavigationDestination(
+                      icon: Icon(Icons.apps_rounded, size: 22),
+                      label: 'More',
+                    ),
+                ],
               ),
             ),
     );
@@ -463,8 +532,7 @@ class _ShopDesktopSidebar extends StatelessWidget {
               for (var i = 0; i < items.length; i++) ...[
                 if (i > 0) const SizedBox(height: 6),
                 _ShopSidebarItem(
-                  iconUrl: items[i].iconUrl,
-                  fallbackIcon: items[i].fallbackIcon,
+                  item: items[i],
                   label: items[i].label,
                   isSelected: selectedIndex == i,
                   onTap: () => onSelect(i),
@@ -524,15 +592,13 @@ class _ShopDesktopSidebar extends StatelessWidget {
 
 class _ShopSidebarItem extends StatefulWidget {
   const _ShopSidebarItem({
-    required this.iconUrl,
-    required this.fallbackIcon,
+    required this.item,
     required this.label,
     required this.isSelected,
     required this.onTap,
   });
 
-  final String iconUrl;
-  final IconData fallbackIcon;
+  final _ShopNavItem item;
   final String label;
   final bool isSelected;
   final VoidCallback onTap;
@@ -549,8 +615,8 @@ class _ShopSidebarItemState extends State<_ShopSidebarItem> {
     final bg = widget.isSelected
         ? AppColors.selected
         : _hovered
-            ? AppColors.hover
-            : Colors.transparent;
+        ? AppColors.hover
+        : Colors.transparent;
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
@@ -586,9 +652,8 @@ class _ShopSidebarItemState extends State<_ShopSidebarItem> {
                       borderRadius: AppRadius.pillAll,
                     ),
                   ),
-                  AppFlatIcon(
-                    url: widget.iconUrl,
-                    fallbackIcon: widget.fallbackIcon,
+                  _NavIcon(
+                    item: widget.item,
                     size: 20,
                     color: widget.isSelected
                         ? AppColors.primary

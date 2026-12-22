@@ -1,7 +1,9 @@
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_fonts.dart';
@@ -21,11 +23,7 @@ import '../repositories/product_repository.dart';
 import '../viewmodels/products_viewmodel.dart';
 
 class ProductFormPage extends ConsumerStatefulWidget {
-  const ProductFormPage({
-    super.key,
-    this.existingProduct,
-    this.productId,
-  });
+  const ProductFormPage({super.key, this.existingProduct, this.productId});
 
   final ProductModel? existingProduct;
   final String? productId;
@@ -92,8 +90,9 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       _loadError = null;
     });
     try {
-      final loaded =
-          await ref.read(productRepositoryProvider).fetchProductById(id);
+      final loaded = await ref
+          .read(productRepositoryProvider)
+          .fetchProductById(id);
       if (!mounted) return;
       setState(() {
         _product = loaded;
@@ -211,7 +210,9 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
             Row(
               children: [
                 TextButton.icon(
-                  onPressed: _isSaving ? null : () => context.go('/shop/products'),
+                  onPressed: _isSaving
+                      ? null
+                      : () => context.go('/shop/products'),
                   icon: const Icon(Icons.arrow_back_rounded, size: 18),
                   label: const Text('Products'),
                 ),
@@ -229,7 +230,8 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
             const SizedBox(height: AppSpacing.xs),
             AppPageHeader(
               title: isEdit ? 'Edit Product' : 'Add New Product',
-              subtitle: 'Provide accurate pricing, stock, unit, and description.',
+              subtitle:
+                  'Provide accurate pricing, stock, unit, and description.',
             ),
             const SizedBox(height: AppSpacing.md),
             Container(
@@ -267,7 +269,8 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                               ),
                               const SizedBox(height: AppSpacing.xs),
                               AppButton(
-                                label: _pickedBytes == null &&
+                                label:
+                                    _pickedBytes == null &&
                                         _product?.imagePath == null
                                     ? 'Upload Image'
                                     : 'Replace Image',
@@ -301,10 +304,8 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                           searchable: true,
                           items: categories
                               .map(
-                                (c) => AppDropdownItem(
-                                  value: c.id,
-                                  label: c.name,
-                                ),
+                                (c) =>
+                                    AppDropdownItem(value: c.id, label: c.name),
                               )
                               .toList(),
                           onChanged: (v) => setState(() {
@@ -427,7 +428,10 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
                       activeTrackColor: AppColors.primary,
-                      title: Text('Available for delivery', style: AppFonts.label),
+                      title: Text(
+                        'Available for delivery',
+                        style: AppFonts.label,
+                      ),
                       subtitle: Text(
                         'Zero-quantity products are automatically marked out of stock.',
                         style: AppFonts.hint,
@@ -446,8 +450,9 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                         AppButton(
                           label: 'Cancel',
                           variant: AppButtonVariant.outlined,
-                          onPressed:
-                              _isSaving ? null : () => context.go('/shop/products'),
+                          onPressed: _isSaving
+                              ? null
+                              : () => context.go('/shop/products'),
                         ),
                         AppButton(
                           label: isEdit ? 'Save Changes' : 'Add Product',

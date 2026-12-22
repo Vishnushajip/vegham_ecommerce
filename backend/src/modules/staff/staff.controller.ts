@@ -15,7 +15,7 @@ import { CreateStaffDto, UpdateStaffDto } from './dto/staff.dto';
 import { StaffService } from './staff.service';
 
 @Controller('staff')
-@Roles(UserRole.ADMIN, UserRole.SHOP_OWNER, UserRole.SHOP_STAFF)
+@Roles(UserRole.ADMIN, UserRole.SHOP_OWNER)
 export class StaffController {
   constructor(private readonly staffService: StaffService) {}
 
@@ -39,6 +39,14 @@ export class StaffController {
     @Body() dto: UpdateStaffDto,
   ) {
     return this.staffService.update(uid, user, dto);
+  }
+
+  @Post(':uid/reset-password')
+  async resetPassword(
+    @Param('uid') uid: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.staffService.resetPassword(uid, user);
   }
 
   @Delete(':uid')

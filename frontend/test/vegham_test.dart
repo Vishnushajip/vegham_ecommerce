@@ -186,7 +186,7 @@ void main() {
       await tester.tap(find.text('Sign In'));
       await tester.pump();
 
-      expect(find.text('Email is required'), findsOneWidget);
+      expect(find.text('Email or username is required'), findsOneWidget);
       expect(find.text('Password is required'), findsOneWidget);
     });
 

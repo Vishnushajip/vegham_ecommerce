@@ -13,6 +13,7 @@ import { ProductsModule } from './modules/products/products.module';
 import { UploadsModule } from './modules/uploads/uploads.module';
 import { StaffModule } from './modules/staff/staff.module';
 import { CustomersModule } from './modules/customers/customers.module';
+import { OrdersModule } from './modules/orders/orders.module';
 import { FirebaseAuthGuard } from './common/guards/firebase-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
@@ -36,6 +37,7 @@ import { RequestLoggingInterceptor } from './common/interceptors/request-logging
     UploadsModule,
     StaffModule,
     CustomersModule,
+    OrdersModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: FirebaseAuthGuard },

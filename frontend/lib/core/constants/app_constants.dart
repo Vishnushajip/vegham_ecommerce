@@ -1,6 +1,9 @@
 class AppConstants {
   AppConstants._();
 
+  static const String staffLoginDomain = 'staff.vegham.app';
+  static const String adminLoginDomain = 'vegham.demo';
+
   static const List<String> deliveryZones = [
     'Zone 1',
     'Zone 2',

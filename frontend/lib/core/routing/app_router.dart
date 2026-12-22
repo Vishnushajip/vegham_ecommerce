@@ -12,7 +12,9 @@ import '../../features/auth/views/register_owner_view.dart';
 import '../../features/shared/models/domain_models.dart';
 import '../../features/shared/views/roles_access_view.dart';
 import '../../features/shared/views/settings_view.dart';
+import '../../features/shop/analytics/shop_analytics_view.dart';
 import '../../features/shop/customers/shop_customers_view.dart';
+import '../../features/shop/orders/shop_orders_view.dart';
 import '../../features/shop/dashboard/shop_dashboard_view.dart';
 import '../../features/shop/dashboard/shop_owner_profile_view.dart';
 import '../../features/shop/products/views/product_form_page.dart';
@@ -94,28 +96,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (location.startsWith('/shop') && user.isAdmin) {
         return '/admin';
       }
-      if (user.isStaff && location.startsWith('/shop')) {
-        if (location == '/shop' && !user.canAccessPage('dashboard')) {
-          return targetHome;
-        }
-        if (location.startsWith('/shop/products') &&
-            !user.canAccessPage('products')) {
-          return targetHome;
-        }
-        if (location.startsWith('/shop/customers') &&
-            !user.canAccessPage('customers')) {
-          return targetHome;
-        }
-        if (location.startsWith('/shop/staff') &&
-            !user.canAccessPage('staff')) {
-          return targetHome;
-        }
-        if (location.startsWith('/shop/profile') &&
-            !user.canAccessPage('profile')) {
-          return targetHome;
-        }
-        if (location.startsWith('/shop/settings') &&
-            !user.canAccessPage('settings')) {
+      if (location.startsWith('/shop')) {
+        final page = ShopPage.pageForLocation(location);
+        if (page != null && !user.canAccessPage(page)) {
           return targetHome;
         }
       }
@@ -138,10 +121,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const AppFadeReveal(child: RegisterOwnerView()),
       ),
       ShellRoute(
-        builder: (context, state, child) => AdminShell(
-          location: state.matchedLocation,
-          child: child,
-        ),
+        builder: (context, state, child) =>
+            AdminShell(location: state.matchedLocation, child: child),
         routes: [
           GoRoute(
             path: '/admin',
@@ -172,10 +153,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ],
       ),
       ShellRoute(
-        builder: (context, state, child) => ShopOwnerShell(
-          location: state.matchedLocation,
-          child: child,
-        ),
+        builder: (context, state, child) =>
+            ShopOwnerShell(location: state.matchedLocation, child: child),
         routes: [
           GoRoute(
             path: '/shop',
@@ -196,6 +175,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 return ShopProductsView(shop: shop, embedded: true);
               },
             ),
+          ),
+          GoRoute(
+            path: '/shop/orders',
+            builder: (_, _) => const ShopOrdersView(),
+          ),
+          GoRoute(
+            path: '/shop/analytics',
+            builder: (_, _) => const ShopAnalyticsView(),
           ),
           GoRoute(
             path: '/shop/customers',

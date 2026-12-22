@@ -76,6 +76,20 @@ cd backend
 SEED_ADMIN_PASSWORD="<strong-password>" SEED_OWNER_PASSWORD="<strong-password>" npm run seed
 ```
 
+### Seed Demo Sales Data (customers, purchases, staff roles)
+Adds ~24 customers, ~60 days of purchases built from each approved shop's real products, and three
+staff logins per shop. It is additive for existing data: it only replaces documents it created earlier
+(marked `isDemo`), never products, shops or real users. Requires Firebase Admin credentials
+(`GOOGLE_APPLICATION_CREDENTIALS` or `gcloud auth application-default login`).
+```bash
+cd backend
+SEED_STAFF_PASSWORD="<strong-password>" npm run seed:demo -- --allow-production
+# one shop only:
+SEED_STAFF_PASSWORD="<strong-password>" npm run seed:demo -- --allow-production --shop shop-malabar-fresh-mart
+```
+Deploy `firestore:indexes` first (`firebase deploy --only firestore:indexes --project vegham-904ee`) so the new
+purchase and customer queries are indexed.
+
 ### Frontend
 ```bash
 cd frontend
@@ -126,4 +140,20 @@ firebase deploy --only hosting --project vegham-904ee
 - **Email:** `irfan.malabar@gmail.com`
 - **Password:** `Malabar@123`
 - **URL:** `https://vegham-904ee.web.app/login`
+
+### Staff / role-based users (IAM style)
+The shop owner creates staff under **Staff & Roles**, picks a username, and chooses exactly which pages
+that person can open: Dashboard, Purchases, Products, Customers, Analytics, Profile, Settings.
+Staff sign in at `/login` with their **username** (no email needed) and only see their assigned pages.
+The owner can edit pages, change the username or password, generate a new password, suspend or delete.
+Staff can never open Staff & Roles.
+
+After `npm run seed:demo`, each shop gets these logins (password = the `SEED_STAFF_PASSWORD` you used;
+`<shop>` is the first word of the shop id, e.g. `malabar` for `shop-malabar-fresh-mart`):
+
+| Role | Username | Pages |
+| --- | --- | --- |
+| Branch Manager | `manager.<shop>` | Dashboard, Purchases, Products, Customers, Analytics |
+| Cashier | `cashier.<shop>` | Purchases, Analytics |
+| Store Keeper | `stock.<shop>` | Dashboard, Products |
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_fonts.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -23,7 +24,8 @@ class ShopOwnerProfileView extends ConsumerWidget {
     final user = ref.watch(authProvider).user;
     final productsCount = ref.watch(shopProductsProvider).items.length;
     final categories = ref.watch(categoriesProvider).valueOrNull ?? [];
-    final categoryName = categories
+    final categoryName =
+        categories
             .where((c) => c.id == shop.categoryId)
             .map((c) => c.name)
             .firstOrNull ??
@@ -43,9 +45,7 @@ class ShopOwnerProfileView extends ConsumerWidget {
           end: Alignment.bottomRight,
         ),
         borderRadius: AppRadius.xlAll,
-        border: Border.all(
-          color: AppColors.primary.withValues(alpha: 0.18),
-        ),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.18)),
         boxShadow: AppColors.softShadow,
       ),
       child: Wrap(

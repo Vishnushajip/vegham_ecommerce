@@ -14,7 +14,8 @@
     "lint": "tsc --noEmit",
     "test": "jest --runInBand",
     "test:watch": "jest --watch",
-    "seed": "ts-node src/scripts/seed.ts"
+    "seed": "ts-node src/scripts/seed.ts",
+    "seed:demo": "ts-node src/scripts/seed-demo-data.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",

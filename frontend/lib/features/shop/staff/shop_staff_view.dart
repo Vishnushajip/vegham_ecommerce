@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_fonts.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -22,19 +23,37 @@ class _PagePermOption {
 
 const List<_PagePermOption> _allShopPermissions = [
   _PagePermOption('dashboard', 'Dashboard'),
+  _PagePermOption('orders', 'Purchases'),
   _PagePermOption('products', 'Products'),
   _PagePermOption('customers', 'Customers'),
-  _PagePermOption('staff', 'Staff & Roles'),
+  _PagePermOption('analytics', 'Analytics'),
   _PagePermOption('profile', 'Profile'),
   _PagePermOption('settings', 'Settings'),
 ];
 
-const List<String> _staffRoles = [
-  'Shop Manager',
-  'Branch Manager',
-  'Cashier',
-  'Accountant',
-];
+const Map<String, List<String>> _rolePresets = {
+  'Shop Manager': [
+    'dashboard',
+    'orders',
+    'products',
+    'customers',
+    'analytics',
+    'profile',
+  ],
+  'Branch Manager': [
+    'dashboard',
+    'orders',
+    'products',
+    'customers',
+    'analytics',
+  ],
+  'Cashier': ['orders', 'analytics'],
+  'Accountant': ['dashboard', 'orders', 'analytics'],
+  'Store Keeper': ['dashboard', 'products'],
+  'Customer Support': ['customers', 'orders'],
+};
+
+final List<String> _staffRoles = _rolePresets.keys.toList();
 
 class ShopStaffView extends ConsumerStatefulWidget {
   const ShopStaffView({super.key});
@@ -77,23 +96,24 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
 
   Future<void> _showCredentialsDialog({
     required String name,
-    required String email,
+    required String username,
     required String password,
     required String role,
+    String title = 'Staff Login Created',
   }) async {
     await AppDialog.show<void>(
       context: context,
-      title: 'Staff Login Created',
+      title: title,
       maxWidth: 460,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Share these credentials securely with $name ($role). They can only access their assigned pages.',
+            'Share these credentials securely with $name ($role). They sign in with the username and can only open their assigned pages. This password is shown only once.',
             style: AppFonts.note,
           ),
           const SizedBox(height: AppSpacing.md),
-          _CredentialBox(label: 'Email / Username', value: email),
+          _CredentialBox(label: 'Username', value: username),
           const SizedBox(height: AppSpacing.xs),
           _CredentialBox(label: 'Password', value: password),
           const SizedBox(height: AppSpacing.lg),
@@ -111,13 +131,14 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
 
   Future<void> _openStaffDialog({StaffMemberModel? existing}) async {
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
-    final emailCtrl = TextEditingController(text: existing?.email ?? '');
+    final usernameCtrl = TextEditingController(text: existing?.username ?? '');
     final phoneCtrl = TextEditingController(text: existing?.mobileNumber ?? '');
     final passwordCtrl = TextEditingController();
     final formKey = GlobalKey<FormState>();
     String role = existing?.staffRole ?? _staffRoles.first;
+    final roleOptions = {..._staffRoles, role}.toList();
     final selected = Set<String>.from(
-      existing?.allowedPages ?? const ['dashboard', 'products', 'profile'],
+      existing?.allowedPages ?? _rolePresets[role] ?? const ['dashboard'],
     );
     bool saving = false;
 
@@ -140,16 +161,15 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
               ),
               const SizedBox(height: AppSpacing.sm),
               AppTextField(
-                controller: emailCtrl,
+                controller: usernameCtrl,
                 label: existing == null
-                    ? 'Email (leave blank to auto-generate)'
-                    : 'Email *',
-                hint: 'employee@example.com',
+                    ? 'Username (blank = auto-generate)'
+                    : 'Username *',
+                hint: 'e.g. cashier.reshma',
                 validator: (v) {
-                  if (existing == null && (v == null || v.trim().isEmpty)) {
-                    return null;
-                  }
-                  return AppValidators.email(v);
+                  final value = v?.trim() ?? '';
+                  if (existing == null && value.isEmpty) return null;
+                  return AppValidators.staffUsername(value);
                 },
               ),
               const SizedBox(height: AppSpacing.sm),
@@ -179,11 +199,20 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
               AppDropdown<String>(
                 label: 'Role',
                 value: role,
-                items: _staffRoles
+                items: roleOptions
                     .map((r) => AppDropdownItem(value: r, label: r))
                     .toList(),
                 onChanged: (v) {
-                  if (v != null) setDialogState(() => role = v);
+                  if (v == null) return;
+                  setDialogState(() {
+                    role = v;
+                    final preset = _rolePresets[v];
+                    if (existing == null && preset != null) {
+                      selected
+                        ..clear()
+                        ..addAll(preset);
+                    }
+                  });
                 },
               ),
               const SizedBox(height: AppSpacing.md),
@@ -234,8 +263,8 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
                       setDialogState(() => saving = true);
                       final payload = <String, dynamic>{
                         'name': nameCtrl.text.trim(),
-                        if (emailCtrl.text.trim().isNotEmpty)
-                          'email': emailCtrl.text.trim().toLowerCase(),
+                        if (usernameCtrl.text.trim().isNotEmpty)
+                          'username': usernameCtrl.text.trim().toLowerCase(),
                         'mobileNumber': phoneCtrl.text.trim(),
                         'staffRole': role,
                         'allowedPages': selected.toList(),
@@ -254,7 +283,7 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
     );
 
     nameCtrl.dispose();
-    emailCtrl.dispose();
+    usernameCtrl.dispose();
     phoneCtrl.dispose();
     passwordCtrl.dispose();
 
@@ -271,13 +300,12 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
             'Staff login created successfully.',
             isSuccess: true,
           );
-          if (created.generatedPassword != null ||
-              result['password'] != null) {
+          if (created.generatedPassword != null || result['password'] != null) {
             await _showCredentialsDialog(
               name: created.staff.name,
-              email: created.staff.email,
-              password: (created.generatedPassword ??
-                  result['password']) as String,
+              username: created.staff.username,
+              password:
+                  (created.generatedPassword ?? result['password']) as String,
               role: created.staff.staffRole,
             );
           }
@@ -285,8 +313,9 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
       } else {
         final updated = await repo.updateStaff(existing.uid, result);
         setState(() {
-          _staff =
-              _staff.map((s) => s.uid == updated.uid ? updated : s).toList();
+          _staff = _staff
+              .map((s) => s.uid == updated.uid ? updated : s)
+              .toList();
         });
         if (mounted) {
           AppSnackbar.show(
@@ -306,9 +335,10 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
   Future<void> _toggleActive(StaffMemberModel member) async {
     final nextStatus = member.isActive ? 'SUSPENDED' : 'ACTIVE';
     try {
-      final updated = await ref
-          .read(staffRepositoryProvider)
-          .updateStaff(member.uid, {'accountStatus': nextStatus});
+      final updated = await ref.read(staffRepositoryProvider).updateStaff(
+        member.uid,
+        {'accountStatus': nextStatus},
+      );
       if (!mounted) return;
       setState(() {
         _staff = _staff.map((s) => s.uid == updated.uid ? updated : s).toList();
@@ -323,12 +353,38 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
     }
   }
 
+  Future<void> _resetPassword(StaffMemberModel member) async {
+    final confirmed = await AppConfirmationDialog.show(
+      context: context,
+      title: 'Reset Password',
+      message:
+          'Generate a new password for ${member.name}? They will be signed out immediately.',
+      confirmLabel: 'Reset',
+    );
+    if (!confirmed || !mounted) return;
+    try {
+      final password = await ref
+          .read(staffRepositoryProvider)
+          .resetPassword(member.uid);
+      if (!mounted) return;
+      await _showCredentialsDialog(
+        name: member.name,
+        username: member.username,
+        password: password,
+        role: member.staffRole,
+        title: 'Password Reset',
+      );
+    } catch (e) {
+      if (mounted) AppSnackbar.show(context, e.toString(), isError: true);
+    }
+  }
+
   Future<void> _deleteStaff(StaffMemberModel member) async {
     final confirmed = await AppConfirmationDialog.show(
       context: context,
       title: 'Delete Staff Account',
       message:
-          'Permanently delete "${member.name}" (${member.email})? They will immediately lose login access.',
+          'Permanently delete "${member.name}" (${member.username})? They will immediately lose login access.',
       confirmLabel: 'Delete',
       isDestructive: true,
     );
@@ -351,9 +407,7 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
   @override
   Widget build(BuildContext context) {
     final activeCount = _staff.where((e) => e.isActive).length;
-    final permLabels = {
-      for (final p in _allShopPermissions) p.key: p.label,
-    };
+    final permLabels = {for (final p in _allShopPermissions) p.key: p.label};
 
     return AppRefreshIndicator(
       onRefresh: _loadStaff,
@@ -365,8 +419,7 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
             children: [
               AppPageHeader(
                 title: 'Staff & IAM Role Access',
-                subtitle:
-                    'Create real staff logins, assign exact allowed pages, change passwords, or revoke access.',
+                subtitle: 'Create staff logins like IAM users: each person signs in with a username and sees only the pages you assign.',
                 trailing: AppButton(
                   label: 'Add Employee',
                   icon: Icons.person_add_alt_1_rounded,
@@ -406,8 +459,7 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
               else if (_staff.isEmpty)
                 AppEmpty(
                   title: 'No staff accounts yet',
-                  message:
-                      'Create a Cashier, Shop Manager, or Accountant with custom page permissions.',
+                  message: 'Create a Cashier, Branch Manager, or Accountant and choose exactly which pages they can open.',
                   icon: Icons.badge_outlined,
                   actionLabel: 'Add Employee',
                   onAction: () => _openStaffDialog(),
@@ -419,8 +471,8 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
                     final cols = w >= 1060
                         ? 3
                         : w >= 660
-                            ? 2
-                            : 1;
+                        ? 2
+                        : 1;
                     const spacing = AppSpacing.md;
                     final cardW = (w - spacing * (cols - 1)) / cols;
                     return Wrap(
@@ -469,7 +521,7 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
                                                 style: AppFonts.heading,
                                               ),
                                               Text(
-                                                member.email,
+                                                '@${member.username}',
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: AppFonts.hint,
@@ -509,9 +561,9 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
                                             (p) => Container(
                                               padding:
                                                   const EdgeInsets.symmetric(
-                                                horizontal: 8,
-                                                vertical: 3,
-                                              ),
+                                                    horizontal: 8,
+                                                    vertical: 3,
+                                                  ),
                                               decoration: BoxDecoration(
                                                 color: AppColors.surfaceMuted,
                                                 borderRadius: AppRadius.pillAll,
@@ -535,7 +587,7 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
                                       children: [
                                         Expanded(
                                           child: AppButton(
-                                            label: 'Edit / Password',
+                                            label: 'Edit Access',
                                             variant: AppButtonVariant.outlined,
                                             height: 34,
                                             onPressed: () => _openStaffDialog(
@@ -545,11 +597,19 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
                                         ),
                                         const SizedBox(width: AppSpacing.xs),
                                         AppIconButton(
+                                          icon: Icons.key_rounded,
+                                          tooltip: 'Reset password',
+                                          size: 34,
+                                          onPressed: () =>
+                                              _resetPassword(member),
+                                        ),
+                                        const SizedBox(width: AppSpacing.xs),
+                                        AppIconButton(
                                           icon: member.isActive
                                               ? Icons
-                                                  .pause_circle_outline_rounded
+                                                    .pause_circle_outline_rounded
                                               : Icons
-                                                  .play_circle_outline_rounded,
+                                                    .play_circle_outline_rounded,
                                           color: member.isActive
                                               ? AppColors.warning
                                               : AppColors.success,

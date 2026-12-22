@@ -12,6 +12,7 @@ export interface AuthUser {
   role: UserRole;
   shopId: string | null;
   accountStatus: AccountStatus;
+  username?: string | null;
   staffRole?: string | null;
   allowedPages?: ShopPagePermission[];
 }

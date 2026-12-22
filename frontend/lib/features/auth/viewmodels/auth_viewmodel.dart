@@ -112,7 +112,11 @@ class AuthNotifier extends Notifier<AuthState> {
     try {
       final profile = await ref
           .read(authRepositoryProvider)
-          .signIn(email: email, password: password);
+          .signIn(
+            identifier: email,
+            password: password,
+            adminPortal: requireAdmin,
+          );
       if (requireAdmin && !profile.user.isAdmin) {
         await ref.read(sessionServiceProvider).logout();
         state = const AuthState(

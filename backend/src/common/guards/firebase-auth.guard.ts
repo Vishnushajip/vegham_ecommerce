@@ -102,6 +102,7 @@ export class FirebaseAuthGuard implements CanActivate {
       role,
       shopId: (data.shopId as string | null) ?? null,
       accountStatus,
+      username: (data.username as string | null) ?? null,
       staffRole: (data.staffRole as string | null) ?? null,
       allowedPages,
     };

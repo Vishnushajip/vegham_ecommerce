@@ -1,5 +1,65 @@
 import 'package:equatable/equatable.dart';
+
 import '../../../core/constants/app_constants.dart';
+
+class ShopPage {
+  ShopPage._();
+
+  static const dashboard = 'dashboard';
+  static const orders = 'orders';
+  static const products = 'products';
+  static const customers = 'customers';
+  static const analytics = 'analytics';
+  static const staff = 'staff';
+  static const profile = 'profile';
+  static const settings = 'settings';
+
+  static const assignableKeys = [
+    dashboard,
+    orders,
+    products,
+    customers,
+    analytics,
+    profile,
+    settings,
+  ];
+
+  static const navigationOrder = [
+    dashboard,
+    orders,
+    products,
+    customers,
+    analytics,
+    staff,
+    profile,
+    settings,
+  ];
+
+  static const _routes = {
+    dashboard: '/shop',
+    orders: '/shop/orders',
+    products: '/shop/products',
+    customers: '/shop/customers',
+    analytics: '/shop/analytics',
+    staff: '/shop/staff',
+    profile: '/shop/profile',
+    settings: '/shop/settings',
+  };
+
+  static String routeFor(String page) => _routes[page] ?? '/shop/profile';
+
+  static String? pageForLocation(String location) {
+    for (final page in navigationOrder.reversed) {
+      final route = _routes[page]!;
+      if (route == '/shop') {
+        if (location == '/shop') return page;
+      } else if (location == route || location.startsWith('$route/')) {
+        return page;
+      }
+    }
+    return null;
+  }
+}
 
 class AppUser extends Equatable {
   const AppUser({
@@ -8,16 +68,10 @@ class AppUser extends Equatable {
     required this.name,
     required this.mobileNumber,
     required this.role,
+    this.username,
     this.shopId,
     this.staffRole,
-    this.allowedPages = const [
-      'dashboard',
-      'products',
-      'customers',
-      'staff',
-      'profile',
-      'settings',
-    ],
+    this.allowedPages = ShopPage.assignableKeys,
   });
 
   final String uid;
@@ -25,6 +79,7 @@ class AppUser extends Equatable {
   final String name;
   final String mobileNumber;
   final UserRole role;
+  final String? username;
   final String? shopId;
   final String? staffRole;
   final List<String> allowedPages;
@@ -35,22 +90,20 @@ class AppUser extends Equatable {
 
   bool canAccessPage(String page) {
     if (isAdmin || isShopOwner) return true;
+    if (page == ShopPage.staff) return false;
     return allowedPages.contains(page);
   }
 
-  String get roleDisplayLabel =>
-      isAdmin ? 'Administrator' : (isStaff ? (staffRole ?? 'Staff') : 'Shop Owner');
+  String get roleDisplayLabel => isAdmin
+      ? 'Administrator'
+      : (isStaff ? (staffRole ?? 'Staff') : 'Shop Owner');
 
   String get firstAllowedRoute {
     if (isAdmin) return '/admin';
-    if (isShopOwner) return '/shop';
-    if (allowedPages.contains('dashboard')) return '/shop';
-    if (allowedPages.contains('products')) return '/shop/products';
-    if (allowedPages.contains('customers')) return '/shop/customers';
-    if (allowedPages.contains('staff')) return '/shop/staff';
-    if (allowedPages.contains('profile')) return '/shop/profile';
-    if (allowedPages.contains('settings')) return '/shop/settings';
-    return '/shop/profile';
+    for (final page in ShopPage.navigationOrder) {
+      if (canAccessPage(page)) return ShopPage.routeFor(page);
+    }
+    return ShopPage.routeFor(ShopPage.profile);
   }
 
   factory AppUser.fromJson(Map<String, dynamic> json) {
@@ -58,20 +111,14 @@ class AppUser extends Equatable {
     final rawPages = json['allowedPages'];
     final pages = rawPages is List
         ? rawPages.map((e) => e.toString()).toList()
-        : const [
-            'dashboard',
-            'products',
-            'customers',
-            'staff',
-            'profile',
-            'settings',
-          ];
+        : ShopPage.assignableKeys;
     return AppUser(
       uid: (json['uid'] ?? json['id'] ?? '') as String,
       email: (json['email'] ?? '') as String,
       name: (json['name'] ?? '') as String,
       mobileNumber: (json['mobileNumber'] ?? '') as String,
       role: role,
+      username: json['username'] as String?,
       shopId: json['shopId'] as String?,
       staffRole: json['staffRole'] as String?,
       allowedPages: pages,
@@ -80,15 +127,16 @@ class AppUser extends Equatable {
 
   @override
   List<Object?> get props => [
-        uid,
-        email,
-        name,
-        mobileNumber,
-        role,
-        shopId,
-        staffRole,
-        allowedPages,
-      ];
+    uid,
+    email,
+    name,
+    mobileNumber,
+    role,
+    username,
+    shopId,
+    staffRole,
+    allowedPages,
+  ];
 }
 
 class CategoryModel extends Equatable {
@@ -182,24 +230,24 @@ class ShopModel extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        ownerId,
-        ownerName,
-        shopName,
-        mobileNumber,
-        email,
-        categoryId,
-        address,
-        deliveryZone,
-        photographPath,
-        latitude,
-        longitude,
-        approvalStatus,
-        isActive,
-        rejectionReason,
-        createdAt,
-        updatedAt,
-      ];
+    id,
+    ownerId,
+    ownerName,
+    shopName,
+    mobileNumber,
+    email,
+    categoryId,
+    address,
+    deliveryZone,
+    photographPath,
+    latitude,
+    longitude,
+    approvalStatus,
+    isActive,
+    rejectionReason,
+    createdAt,
+    updatedAt,
+  ];
 }
 
 class ProductModel extends Equatable {
@@ -256,20 +304,20 @@ class ProductModel extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        shopId,
-        name,
-        categoryId,
-        imagePath,
-        sellingPrice,
-        offerPrice,
-        unit,
-        availableQuantity,
-        description,
-        isAvailable,
-        createdAt,
-        updatedAt,
-      ];
+    id,
+    shopId,
+    name,
+    categoryId,
+    imagePath,
+    sellingPrice,
+    offerPrice,
+    unit,
+    availableQuantity,
+    description,
+    isAvailable,
+    createdAt,
+    updatedAt,
+  ];
 }
 
 class DashboardStatsModel extends Equatable {
@@ -302,11 +350,11 @@ class DashboardStatsModel extends Equatable {
 
   @override
   List<Object?> get props => [
-        totalShops,
-        activeShops,
-        pendingShops,
-        rejectedShops,
-        totalProducts,
-        updatedAt,
-      ];
+    totalShops,
+    activeShops,
+    pendingShops,
+    rejectedShops,
+    totalProducts,
+    updatedAt,
+  ];
 }

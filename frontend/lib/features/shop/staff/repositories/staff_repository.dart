@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../services/api/api_client.dart';
 
 class StaffMemberModel {
   const StaffMemberModel({
     required this.uid,
+    required this.username,
     required this.email,
     required this.name,
     required this.mobileNumber,
@@ -16,6 +18,7 @@ class StaffMemberModel {
   });
 
   final String uid;
+  final String username;
   final String email;
   final String name;
   final String mobileNumber;
@@ -31,6 +34,7 @@ class StaffMemberModel {
   factory StaffMemberModel.fromJson(Map<String, dynamic> json) {
     return StaffMemberModel(
       uid: (json['uid'] ?? '') as String,
+      username: (json['username'] ?? '') as String,
       email: (json['email'] ?? '') as String,
       name: (json['name'] ?? '') as String,
       mobileNumber: (json['mobileNumber'] ?? '') as String,
@@ -81,6 +85,12 @@ class StaffRepository {
   ) async {
     final res = await _apiClient.patch('/staff/$uid', data: payload);
     return StaffMemberModel.fromJson(res['data'] as Map<String, dynamic>);
+  }
+
+  Future<String> resetPassword(String uid) async {
+    final res = await _apiClient.post('/staff/$uid/reset-password');
+    final data = res['data'] as Map<String, dynamic>;
+    return data['generatedPassword'] as String;
   }
 
   Future<void> deleteStaff(String uid) async {

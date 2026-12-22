@@ -5,15 +5,18 @@ import {
   AccountStatus,
   COLLECTIONS,
   ShopPagePermission,
+  STAFF_LOGIN_DOMAIN,
   UserRole,
 } from '../../common/constants/domain.constants';
 import { AppException } from '../../common/utils/helpers';
+import { resolveOwnerShopScope } from '../../common/utils/shop-access';
 import { AuthUser } from '../../common/types/api.types';
 import { AuditService } from '../audit/audit.service';
 import { CreateStaffDto, UpdateStaffDto } from './dto/staff.dto';
 
 export interface StaffResponse {
   uid: string;
+  username: string;
   email: string;
   name: string;
   mobileNumber: string;
@@ -37,56 +40,29 @@ export class StaffService {
     return this.firebase.firestore.collection(COLLECTIONS.USERS);
   }
 
-  private resolveShopId(user: AuthUser, requestedShopId?: string): string {
-    if (user.role === UserRole.ADMIN) {
-      if (!requestedShopId) {
-        throw new AppException(
-          'SHOP_ID_REQUIRED',
-          'Shop ID is required.',
-          HttpStatus.BAD_REQUEST,
-        );
-      }
-      return requestedShopId;
-    }
-    if (
-      user.role === UserRole.SHOP_STAFF &&
-      !user.allowedPages?.includes('staff')
-    ) {
-      throw new AppException(
-        'FORBIDDEN',
-        'Your assigned role does not permit managing staff.',
-        HttpStatus.FORBIDDEN,
-      );
-    }
-    if (!user.shopId) {
-      throw new AppException(
-        'SHOP_NOT_REGISTERED',
-        'Please register your shop first.',
-        HttpStatus.FORBIDDEN,
-      );
-    }
-    return user.shopId;
-  }
-
   private generatePassword(): string {
     const raw = randomBytes(9).toString('base64url').replace(/[^A-Za-z0-9]/g, 'x');
     return `Vg@${raw.slice(0, 8)}9`;
   }
 
-  private generateEmail(name: string, shopId: string): string {
+  private loginEmail(username: string): string {
+    return `${username}@${STAFF_LOGIN_DOMAIN}`;
+  }
+
+  private generateUsername(name: string): string {
     const slug = name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '.')
       .replace(/^\.+|\.+$/g, '')
-      .slice(0, 20) || 'staff';
-    const shortId = randomBytes(2).toString('hex');
-    const shopSlug = shopId.replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 6);
-    return `${slug}.${shortId}@${shopSlug}.vegham.staff`;
+      .slice(0, 22);
+    const suffix = randomBytes(2).toString('hex').slice(0, 3);
+    return `${slug.length >= 2 ? slug : 'staff'}.${suffix}`;
   }
 
   private toResponse(uid: string, data: Record<string, unknown>): StaffResponse {
     return {
       uid,
+      username: (data.username as string) ?? '',
       email: (data.email as string) ?? '',
       name: (data.name as string) ?? '',
       mobileNumber: (data.mobileNumber as string) ?? '',
@@ -104,7 +80,7 @@ export class StaffService {
   }
 
   async list(user: AuthUser, shopId?: string): Promise<StaffResponse[]> {
-    const targetShopId = this.resolveShopId(user, shopId);
+    const targetShopId = resolveOwnerShopScope(user, shopId);
     const snap = await this.users
       .where('shopId', '==', targetShopId)
       .where('role', '==', UserRole.SHOP_STAFF)
@@ -120,9 +96,9 @@ export class StaffService {
     user: AuthUser,
     dto: CreateStaffDto,
   ): Promise<{ staff: StaffResponse; generatedPassword: string | null }> {
-    const shopId = this.resolveShopId(user, dto.shopId);
-    const email = (dto.email?.trim() || this.generateEmail(dto.name, shopId))
-      .toLowerCase();
+    const shopId = resolveOwnerShopScope(user, dto.shopId);
+    const username = (dto.username?.trim() || this.generateUsername(dto.name)).toLowerCase();
+    const email = this.loginEmail(username);
     const password = dto.password?.trim() || this.generatePassword();
     const wasGenerated = !dto.password?.trim();
 
@@ -138,8 +114,8 @@ export class StaffService {
       const code = (err as { code?: string }).code;
       if (code === 'auth/email-already-exists') {
         throw new AppException(
-          'EMAIL_EXISTS',
-          'An account with this email already exists.',
+          'USERNAME_TAKEN',
+          'This username is already taken. Choose another one.',
           HttpStatus.CONFLICT,
         );
       }
@@ -150,16 +126,10 @@ export class StaffService {
       );
     }
 
-    await this.firebase.auth.setCustomUserClaims(createdAuthUser.uid, {
-      role: UserRole.SHOP_STAFF,
-      shopId,
-      staffRole: dto.staffRole.trim(),
-      allowedPages: dto.allowedPages,
-    });
-
     const now = new Date().toISOString();
     const profile = {
       id: createdAuthUser.uid,
+      username,
       email,
       name: dto.name.trim(),
       mobileNumber: dto.mobileNumber?.trim() ?? '',
@@ -173,14 +143,28 @@ export class StaffService {
       updatedAt: now,
     };
 
-    await this.users.doc(createdAuthUser.uid).set(profile);
+    try {
+      await this.firebase.auth.setCustomUserClaims(createdAuthUser.uid, {
+        role: UserRole.SHOP_STAFF,
+        shopId,
+      });
+      await this.users.doc(createdAuthUser.uid).set(profile);
+    } catch {
+      await this.firebase.auth.deleteUser(createdAuthUser.uid).catch(() => undefined);
+      throw new AppException(
+        'STAFF_CREATE_FAILED',
+        'Could not create staff profile.',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+
     await this.audit.record({
       actorId: user.uid,
       actorRole: user.role,
       action: 'STAFF_CREATED',
       targetType: 'USER',
       targetId: createdAuthUser.uid,
-      metadata: { shopId, staffRole: dto.staffRole },
+      metadata: { shopId, staffRole: dto.staffRole, username },
     });
 
     return {
@@ -189,13 +173,16 @@ export class StaffService {
     };
   }
 
-  async update(
+  private async loadOwnedStaff(
     uid: string,
     user: AuthUser,
-    dto: UpdateStaffDto,
-  ): Promise<StaffResponse> {
-    const docRef = this.users.doc(uid);
-    const doc = await docRef.get();
+  ): Promise<{
+    ref: FirebaseFirestore.DocumentReference;
+    current: Record<string, unknown>;
+    shopId: string;
+  }> {
+    const ref = this.users.doc(uid);
+    const doc = await ref.get();
     if (!doc.exists) {
       throw new AppException(
         'STAFF_NOT_FOUND',
@@ -204,17 +191,23 @@ export class StaffService {
       );
     }
     const current = doc.data() as Record<string, unknown>;
-    const targetShopId = this.resolveShopId(user, current.shopId as string);
-    if (
-      current.role !== UserRole.SHOP_STAFF ||
-      current.shopId !== targetShopId
-    ) {
+    if (current.role !== UserRole.SHOP_STAFF) {
       throw new AppException(
         'FORBIDDEN',
         'You cannot modify this account.',
         HttpStatus.FORBIDDEN,
       );
     }
+    const shopId = resolveOwnerShopScope(user, current.shopId as string);
+    return { ref, current, shopId };
+  }
+
+  async update(
+    uid: string,
+    user: AuthUser,
+    dto: UpdateStaffDto,
+  ): Promise<StaffResponse> {
+    const { ref, current, shopId } = await this.loadOwnedStaff(uid, user);
 
     const authUpdates: {
       email?: string;
@@ -222,29 +215,39 @@ export class StaffService {
       displayName?: string;
       disabled?: boolean;
     } = {};
-    if (dto.email !== undefined) authUpdates.email = dto.email.trim().toLowerCase();
+    const username = dto.username?.trim().toLowerCase();
+    if (username !== undefined && username !== current.username) {
+      authUpdates.email = this.loginEmail(username);
+    }
     if (dto.password !== undefined) authUpdates.password = dto.password.trim();
     if (dto.name !== undefined) authUpdates.displayName = dto.name.trim();
     if (dto.accountStatus !== undefined) {
       authUpdates.disabled = dto.accountStatus !== AccountStatus.ACTIVE;
     }
     if (Object.keys(authUpdates).length > 0) {
-      await this.firebase.auth.updateUser(uid, authUpdates);
+      try {
+        await this.firebase.auth.updateUser(uid, authUpdates);
+      } catch (err) {
+        if ((err as { code?: string }).code === 'auth/email-already-exists') {
+          throw new AppException(
+            'USERNAME_TAKEN',
+            'This username is already taken. Choose another one.',
+            HttpStatus.CONFLICT,
+          );
+        }
+        throw new AppException(
+          'STAFF_UPDATE_FAILED',
+          'Could not update staff login account.',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
     }
 
-    const nextStaffRole = dto.staffRole?.trim() ?? (current.staffRole as string);
-    const nextPages =
-      dto.allowedPages ?? (current.allowedPages as ShopPagePermission[]);
-    if (dto.staffRole !== undefined || dto.allowedPages !== undefined) {
-      await this.firebase.auth.setCustomUserClaims(uid, {
-        role: UserRole.SHOP_STAFF,
-        shopId: targetShopId,
-        staffRole: nextStaffRole,
-        allowedPages: nextPages,
-      });
-    }
-
-    if (dto.password !== undefined || dto.accountStatus === AccountStatus.SUSPENDED) {
+    if (
+      dto.password !== undefined ||
+      authUpdates.email !== undefined ||
+      dto.accountStatus === AccountStatus.SUSPENDED
+    ) {
       await this.firebase.auth.revokeRefreshTokens(uid);
     }
 
@@ -252,65 +255,65 @@ export class StaffService {
       updatedAt: new Date().toISOString(),
     };
     if (dto.name !== undefined) updates.name = dto.name.trim();
-    if (dto.email !== undefined) updates.email = dto.email.trim().toLowerCase();
+    if (authUpdates.email !== undefined && username !== undefined) {
+      updates.username = username;
+      updates.email = authUpdates.email;
+    }
     if (dto.mobileNumber !== undefined) {
       updates.mobileNumber = dto.mobileNumber.trim();
     }
-    if (dto.staffRole !== undefined) updates.staffRole = nextStaffRole;
-    if (dto.allowedPages !== undefined) updates.allowedPages = nextPages;
+    if (dto.staffRole !== undefined) updates.staffRole = dto.staffRole.trim();
+    if (dto.allowedPages !== undefined) updates.allowedPages = dto.allowedPages;
     if (dto.accountStatus !== undefined) updates.accountStatus = dto.accountStatus;
 
-    await docRef.update(updates);
+    await ref.update(updates);
     await this.audit.record({
       actorId: user.uid,
       actorRole: user.role,
       action: 'STAFF_UPDATED',
       targetType: 'USER',
       targetId: uid,
-      metadata: { shopId: targetShopId },
+      metadata: {
+        shopId,
+        changed: Object.keys(updates).filter((key) => key !== 'updatedAt'),
+        passwordChanged: dto.password !== undefined,
+      },
     });
 
     return this.toResponse(uid, { ...current, ...updates });
   }
 
-  async remove(uid: string, user: AuthUser): Promise<{ deleted: boolean }> {
-    const docRef = this.users.doc(uid);
-    const doc = await docRef.get();
-    if (!doc.exists) {
-      throw new AppException(
-        'STAFF_NOT_FOUND',
-        'Staff member not found.',
-        HttpStatus.NOT_FOUND,
-      );
-    }
-    const current = doc.data() as Record<string, unknown>;
-    const targetShopId = this.resolveShopId(user, current.shopId as string);
-    if (
-      current.role !== UserRole.SHOP_STAFF ||
-      current.shopId !== targetShopId
-    ) {
-      throw new AppException(
-        'FORBIDDEN',
-        'You cannot delete this account.',
-        HttpStatus.FORBIDDEN,
-      );
-    }
+  async resetPassword(
+    uid: string,
+    user: AuthUser,
+  ): Promise<{ generatedPassword: string }> {
+    const { shopId } = await this.loadOwnedStaff(uid, user);
+    const generatedPassword = this.generatePassword();
+    await this.firebase.auth.updateUser(uid, { password: generatedPassword });
+    await this.firebase.auth.revokeRefreshTokens(uid);
+    await this.audit.record({
+      actorId: user.uid,
+      actorRole: user.role,
+      action: 'STAFF_PASSWORD_RESET',
+      targetType: 'USER',
+      targetId: uid,
+      metadata: { shopId },
+    });
+    return { generatedPassword };
+  }
 
-    try {
-      await this.firebase.auth.deleteUser(uid);
-    } catch {
-      // Account may already be removed from Firebase Auth
-    }
-    await docRef.delete();
+  async remove(uid: string, user: AuthUser): Promise<{ deleted: boolean }> {
+    const { ref, shopId } = await this.loadOwnedStaff(uid, user);
+    await this.firebase.auth.deleteUser(uid).catch(() => undefined);
+    await ref.delete();
     await this.audit.record({
       actorId: user.uid,
       actorRole: user.role,
       action: 'STAFF_DELETED',
       targetType: 'USER',
       targetId: uid,
-      metadata: { shopId: targetShopId },
+      metadata: { shopId },
     });
-
     return { deleted: true };
   }
 }
