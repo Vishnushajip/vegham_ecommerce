@@ -7,6 +7,7 @@ import 'package:vegham_ecommerce/core/widgets/buttons/app_button.dart';
 import 'package:vegham_ecommerce/core/widgets/loaders/app_loading.dart';
 import 'package:vegham_ecommerce/core/widgets/states/app_states.dart';
 import 'package:vegham_ecommerce/features/auth/viewmodels/auth_viewmodel.dart';
+import 'package:vegham_ecommerce/core/widgets/loaders/app_logo_reveal.dart';
 import 'package:vegham_ecommerce/features/auth/views/login_view.dart';
 import 'package:vegham_ecommerce/features/auth/views/register_owner_view.dart';
 import 'package:vegham_ecommerce/features/shared/models/domain_models.dart';
@@ -17,6 +18,8 @@ class _FakeAuthNotifier extends AuthNotifier {
 }
 
 void main() {
+  logoRevealTests();
+
   group('AppValidators', () {
     test('validates emails properly', () {
       expect(AppValidators.email(''), isNotNull);
@@ -112,10 +115,7 @@ void main() {
           theme: AppTheme.light,
           home: Scaffold(
             body: Center(
-              child: AppButton(
-                label: 'Submit',
-                onPressed: () => tapped = true,
-              ),
+              child: AppButton(label: 'Submit', onPressed: () => tapped = true),
             ),
           ),
         ),
@@ -127,21 +127,17 @@ void main() {
 
   group('Responsive Auth Views QA', () {
     for (final width in [320.0, 390.0, 768.0, 1024.0, 1280.0, 1920.0]) {
-      testWidgets('LoginView renders cleanly at ${width.toInt()}px',
-          (tester) async {
+      testWidgets('LoginView renders cleanly at ${width.toInt()}px', (
+        tester,
+      ) async {
         tester.view.physicalSize = Size(width, 900);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
 
         await tester.pumpWidget(
           ProviderScope(
-            overrides: [
-              authProvider.overrideWith(_FakeAuthNotifier.new),
-            ],
-            child: MaterialApp(
-              theme: AppTheme.light,
-              home: const LoginView(),
-            ),
+            overrides: [authProvider.overrideWith(_FakeAuthNotifier.new)],
+            child: MaterialApp(theme: AppTheme.light, home: const LoginView()),
           ),
         );
         await tester.pump();
@@ -151,17 +147,16 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('RegisterOwnerView renders cleanly at ${width.toInt()}px',
-          (tester) async {
+      testWidgets('RegisterOwnerView renders cleanly at ${width.toInt()}px', (
+        tester,
+      ) async {
         tester.view.physicalSize = Size(width, 900);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
 
         await tester.pumpWidget(
           ProviderScope(
-            overrides: [
-              authProvider.overrideWith(_FakeAuthNotifier.new),
-            ],
+            overrides: [authProvider.overrideWith(_FakeAuthNotifier.new)],
             child: MaterialApp(
               theme: AppTheme.light,
               home: const RegisterOwnerView(),
@@ -177,17 +172,17 @@ void main() {
     }
 
     testWidgets('LoginView validates empty submission', (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [
-            authProvider.overrideWith(_FakeAuthNotifier.new),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.light,
-            home: const LoginView(),
-          ),
+          overrides: [authProvider.overrideWith(_FakeAuthNotifier.new)],
+          child: MaterialApp(theme: AppTheme.light, home: const LoginView()),
         ),
       );
+      await tester.pump(const Duration(seconds: 2));
       await tester.tap(find.text('Sign In'));
       await tester.pump();
 
@@ -202,9 +197,7 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [
-            authProvider.overrideWith(_FakeAuthNotifier.new),
-          ],
+          overrides: [authProvider.overrideWith(_FakeAuthNotifier.new)],
           child: MaterialApp(
             theme: AppTheme.light,
             home: const RegisterOwnerView(),
@@ -219,5 +212,54 @@ void main() {
       expect(find.text('Mobile number is required'), findsOneWidget);
       expect(find.text('Password is required'), findsOneWidget);
     });
+  });
+}
+
+class _RevealHarness extends StatefulWidget {
+  const _RevealHarness();
+
+  @override
+  State<_RevealHarness> createState() => _RevealHarnessState();
+}
+
+class _RevealHarnessState extends State<_RevealHarness> {
+  bool ready = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      home: Column(
+        children: [
+          TextButton(
+            onPressed: () => setState(() => ready = true),
+            child: const Text('mark ready'),
+          ),
+          Expanded(
+            child: AppLogoReveal(
+              isReady: ready,
+              child: const Text('app content'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+void logoRevealTests() {
+  testWidgets('AppLogoReveal holds the app until ready, then opens', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const _RevealHarness());
+    await tester.pump(const Duration(milliseconds: 2000));
+    expect(find.text('app content'), findsNothing);
+
+    await tester.tap(find.text('mark ready'), warnIfMissed: false);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('app content'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 1000));
+    expect(find.text('app content'), findsOneWidget);
   });
 }

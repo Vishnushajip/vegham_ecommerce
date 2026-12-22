@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../core/responsive/app_breakpoints.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_fonts.dart';
@@ -36,7 +37,9 @@ class _RegisterOwnerViewState extends ConsumerState<RegisterOwnerView> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    await ref.read(authProvider.notifier).registerOwner(
+    await ref
+        .read(authProvider.notifier)
+        .registerOwner(
           name: _nameController.text,
           email: _emailController.text,
           mobileNumber: _mobileController.text,
@@ -71,13 +74,13 @@ class _RegisterOwnerViewState extends ConsumerState<RegisterOwnerView> {
                         const SizedBox(height: AppSpacing.md),
                         Text(
                           'Shop Owner Sign Up',
-                          style: AppFonts.pageTitle,
+                          style: AppFonts.title,
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: AppSpacing.xxs),
                         Text(
                           'Create your account to register your shop on Vegham.',
-                          style: AppFonts.bodySmall,
+                          style: AppFonts.note,
                           textAlign: TextAlign.center,
                         ),
                         if (authState.errorMessage != null) ...[
@@ -90,7 +93,7 @@ class _RegisterOwnerViewState extends ConsumerState<RegisterOwnerView> {
                             ),
                             child: Text(
                               authState.errorMessage!,
-                              style: AppFonts.bodySmall.copyWith(
+                              style: AppFonts.note.copyWith(
                                 color: AppColors.error,
                               ),
                             ),
@@ -146,10 +149,7 @@ class _RegisterOwnerViewState extends ConsumerState<RegisterOwnerView> {
                           alignment: WrapAlignment.center,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Text(
-                              'Already registered? ',
-                              style: AppFonts.bodySmall,
-                            ),
+                            Text('Already registered? ', style: AppFonts.note),
                             TextButton(
                               onPressed: authState.isSubmitting
                                   ? null

@@ -1,5 +1,7 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
 import '../../theme/app_colors.dart';
 import '../../theme/app_fonts.dart';
 import '../../theme/app_tokens.dart';
@@ -51,7 +53,8 @@ class _AppLoadingState extends State<AppLoading>
   Widget build(BuildContext context) {
     final reducedMotion =
         MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    final height = widget.size ??
+    final height =
+        widget.size ??
         switch (widget.mode) {
           AppLoadingMode.button => 18.0,
           AppLoadingMode.inline => 20.0,
@@ -60,8 +63,8 @@ class _AppLoadingState extends State<AppLoading>
           AppLoadingMode.fullScreen => 120.0,
         };
     final onDark = widget.mode == AppLoadingMode.button;
-    final primary = widget.color ??
-        (onDark ? AppColors.textOnPrimary : AppColors.primary);
+    final primary =
+        widget.color ?? (onDark ? AppColors.textOnPrimary : AppColors.primary);
     final accent = onDark ? AppColors.textOnPrimary : AppColors.accent;
 
     Widget graphic(double progress) => _isCompact
@@ -98,7 +101,7 @@ class _AppLoadingState extends State<AppLoading>
           const SizedBox(height: AppSpacing.xs),
           Text(
             label,
-            style: AppFonts.bodySmall.copyWith(fontWeight: FontWeight.w600),
+            style: AppFonts.note.copyWith(fontWeight: FontWeight.w600),
             textAlign: TextAlign.center,
           ),
         ],

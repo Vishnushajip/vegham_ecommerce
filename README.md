@@ -99,3 +99,17 @@ flutter build apk --release
 ```bash
 firebase deploy --only firestore:rules,firestore:indexes,storage,functions,hosting --project vegham-904ee
 ```
+
+
+
+
+Admin
+
+Username / Email: admin (or admin@vegham.demo)
+Password: admin@123
+
+Shop Owner (Malabar Fresh Mart — Calicut, Kerala)
+
+Email: irfan.malabar@gmail.com
+Password: Malabar@123
+

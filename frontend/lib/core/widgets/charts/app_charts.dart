@@ -1,5 +1,7 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
 import '../../theme/app_colors.dart';
 import '../../theme/app_fonts.dart';
 import '../../theme/app_tokens.dart';
@@ -43,7 +45,7 @@ class AppChartCard extends StatelessWidget {
         children: [
           Text(title, style: AppFonts.sectionTitle),
           const SizedBox(height: 2),
-          Text(subtitle, style: AppFonts.bodySmall),
+          Text(subtitle, style: AppFonts.note),
           const SizedBox(height: AppSpacing.lg),
           child,
         ],
@@ -128,7 +130,10 @@ class _BarChartPainter extends CustomPainter {
     const bottomPad = 30.0;
     const topPad = 26.0;
     final plotHeight = size.height - bottomPad - topPad;
-    final maxValue = math.max(4, data.fold<int>(0, (m, d) => math.max(m, d.value)));
+    final maxValue = math.max(
+      4,
+      data.fold<int>(0, (m, d) => math.max(m, d.value)),
+    );
     final niceMax = _niceCeil(maxValue);
     final ticks = niceMax <= 4 ? niceMax : 4;
 
@@ -142,7 +147,7 @@ class _BarChartPainter extends CustomPainter {
         canvas,
         '${(niceMax * i / ticks).round()}',
         Offset(leftPad - 8, y),
-        AppFonts.caption,
+        AppFonts.hint,
         align: _Align.right,
       );
     }
@@ -156,7 +161,12 @@ class _BarChartPainter extends CustomPainter {
       final h = fullHeight * progress;
       final isHot = hovered == i;
       final rect = RRect.fromRectAndCorners(
-        Rect.fromLTWH(cx - barWidth / 2, topPad + plotHeight - h, barWidth, math.max(h, d.value == 0 ? 0 : 4)),
+        Rect.fromLTWH(
+          cx - barWidth / 2,
+          topPad + plotHeight - h,
+          barWidth,
+          math.max(h, d.value == 0 ? 0 : 4),
+        ),
         topLeft: const Radius.circular(10),
         topRight: const Radius.circular(10),
         bottomLeft: const Radius.circular(3),
@@ -190,7 +200,7 @@ class _BarChartPainter extends CustomPainter {
         canvas,
         d.label,
         Offset(cx, size.height - 12),
-        AppFonts.caption.copyWith(
+        AppFonts.hint.copyWith(
           color: isHot ? AppColors.textPrimary : AppColors.textMuted,
           fontWeight: isHot ? FontWeight.w700 : FontWeight.w500,
         ),
@@ -264,8 +274,9 @@ class AppDonutChart extends StatelessWidget {
           height: size,
           child: TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: 1),
-            duration:
-                reduced ? Duration.zero : const Duration(milliseconds: 850),
+            duration: reduced
+                ? Duration.zero
+                : const Duration(milliseconds: 850),
             curve: Curves.easeOutCubic,
             builder: (context, progress, _) => Stack(
               alignment: Alignment.center,
@@ -278,7 +289,7 @@ class AppDonutChart extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(centerValue, style: AppFonts.metricValue),
-                    Text(centerLabel, style: AppFonts.caption),
+                    Text(centerLabel, style: AppFonts.hint),
                   ],
                 ),
               ],
@@ -305,15 +316,17 @@ class AppDonutChart extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: AppSpacing.xs),
-                      Expanded(child: Text(d.label, style: AppFonts.bodySmall)),
+                      Expanded(child: Text(d.label, style: AppFonts.note)),
                       Text('${d.value}', style: AppFonts.label),
                       const SizedBox(width: 6),
                       SizedBox(
                         width: 38,
                         child: Text(
-                          total == 0 ? '0%' : '${(d.value * 100 / total).round()}%',
+                          total == 0
+                              ? '0%'
+                              : '${(d.value * 100 / total).round()}%',
                           textAlign: TextAlign.right,
-                          style: AppFonts.caption,
+                          style: AppFonts.hint,
                         ),
                       ),
                     ],

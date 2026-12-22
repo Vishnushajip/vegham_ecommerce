@@ -103,7 +103,7 @@ class _AdminShopProductsViewState extends ConsumerState<AdminShopProductsView> {
             Text('${widget.shop.shopName} — Products', style: AppFonts.heading),
             Text(
               '${widget.shop.deliveryZone} • ${widget.shop.address}',
-              style: AppFonts.caption,
+              style: AppFonts.hint,
             ),
           ],
         ),
@@ -208,13 +208,13 @@ class _AdminProductCard extends StatelessWidget {
                             const SizedBox(width: 6),
                             Text(
                               '₹${product.sellingPrice}',
-                              style: AppFonts.bodySmall.copyWith(
+                              style: AppFonts.note.copyWith(
                                 decoration: TextDecoration.lineThrough,
                                 color: AppColors.textMuted,
                               ),
                             ),
                           ],
-                          Text(' / ${product.unit}', style: AppFonts.caption),
+                          Text(' / ${product.unit}', style: AppFonts.hint),
                         ],
                       ),
                       const SizedBox(height: 6),
@@ -231,7 +231,7 @@ class _AdminProductCard extends StatelessWidget {
                           const Spacer(),
                           Text(
                             'Qty: ${product.availableQuantity}',
-                            style: AppFonts.caption,
+                            style: AppFonts.hint,
                           ),
                         ],
                       ),
@@ -245,7 +245,7 @@ class _AdminProductCard extends StatelessWidget {
               product.description,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: AppFonts.bodySmall,
+              style: AppFonts.note,
             ),
           ],
         ),

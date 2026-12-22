@@ -180,7 +180,7 @@ class _ShopRegistrationViewState extends ConsumerState<ShopRegistrationView> {
                     const SizedBox(height: 4),
                     Text(
                       'Your shop will remain pending until reviewed and approved by an administrator.',
-                      style: AppFonts.bodySmall,
+                      style: AppFonts.note,
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     Text('Shop Photograph', style: AppFonts.label),
@@ -310,7 +310,7 @@ class _ShopRegistrationViewState extends ConsumerState<ShopRegistrationView> {
                         if (_latitude != null && _longitude != null)
                           Text(
                             '${_latitude!.toStringAsFixed(5)}, ${_longitude!.toStringAsFixed(5)}',
-                            style: AppFonts.bodySmall.copyWith(
+                            style: AppFonts.note.copyWith(
                               color: AppColors.success,
                               fontWeight: FontWeight.w600,
                             ),
@@ -321,7 +321,7 @@ class _ShopRegistrationViewState extends ConsumerState<ShopRegistrationView> {
                       const SizedBox(height: 6),
                       Text(
                         _gpsError!,
-                        style: AppFonts.caption.copyWith(color: AppColors.error),
+                        style: AppFonts.hint.copyWith(color: AppColors.error),
                       ),
                     ],
                     const SizedBox(height: AppSpacing.xl),

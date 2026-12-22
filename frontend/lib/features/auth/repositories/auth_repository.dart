@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/config/app_config.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../services/api/api_client.dart';
@@ -37,8 +38,9 @@ class AuthRepository {
   }) async {
     try {
       final raw = email.trim().toLowerCase();
-      final resolvedEmail =
-          raw == AppConfig.adminUsername ? AppConfig.adminLoginEmail : raw;
+      final resolvedEmail = raw == AppConfig.adminUsername
+          ? AppConfig.adminLoginEmail
+          : raw;
       await _firebaseAuth.signInWithEmailAndPassword(
         email: resolvedEmail,
         password: password,
@@ -105,7 +107,8 @@ class AuthRepository {
       'invalid-email' => 'Please enter a valid email address.',
       'user-disabled' => 'This account has been disabled.',
       'too-many-requests' => 'Too many attempts. Please wait and try again.',
-      'network-request-failed' => 'Network error. Check your internet connection.',
+      'network-request-failed' =>
+        'Network error. Check your internet connection.',
       _ => 'Authentication failed. Please try again.',
     };
   }

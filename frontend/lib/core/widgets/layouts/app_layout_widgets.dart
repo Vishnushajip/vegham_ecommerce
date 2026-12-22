@@ -1,5 +1,7 @@
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+
 import '../../config/app_config.dart';
 import '../../responsive/app_breakpoints.dart';
 import '../../theme/app_colors.dart';
@@ -26,7 +28,8 @@ class AppContentContainer extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth),
         child: Padding(
-          padding: padding ??
+          padding:
+              padding ??
               EdgeInsets.symmetric(
                 horizontal: horizontal,
                 vertical: AppSpacing.md,
@@ -56,7 +59,7 @@ class AppPageHeader extends StatelessWidget {
     final headingBlock = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: AppFonts.pageTitle),
+        Text(title, style: AppFonts.title),
         if (subtitle != null) ...[
           const SizedBox(height: 4),
           Text(subtitle!, style: AppFonts.subtitle),
@@ -218,7 +221,7 @@ class AppBrandMark extends StatelessWidget {
             ),
             Text(
               'Delivery',
-              style: AppFonts.caption.copyWith(
+              style: AppFonts.hint.copyWith(
                 color: AppColors.primary,
                 fontWeight: FontWeight.w600,
                 height: 1.1,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../responsive/app_breakpoints.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_fonts.dart';
@@ -65,7 +66,8 @@ class AppButton extends StatelessWidget {
     final child = isLoading
         ? AppLoading(
             mode: AppLoadingMode.button,
-            color: variant == AppButtonVariant.outlined ||
+            color:
+                variant == AppButtonVariant.outlined ||
                     variant == AppButtonVariant.ghost
                 ? fg
                 : AppColors.textOnPrimary,
@@ -75,7 +77,11 @@ class AppButton extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (icon != null) ...[
-                Icon(icon, size: 18, color: isDisabled ? AppColors.textMuted : fg),
+                Icon(
+                  icon,
+                  size: 18,
+                  color: isDisabled ? AppColors.textMuted : fg,
+                ),
                 const SizedBox(width: AppSpacing.xs),
               ],
               Flexible(

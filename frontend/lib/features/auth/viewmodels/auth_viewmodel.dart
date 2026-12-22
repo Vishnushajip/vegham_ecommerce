@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/errors/app_exception.dart';
 import '../../../services/session/session_service.dart';
 import '../../shared/models/domain_models.dart';
@@ -48,13 +49,13 @@ class AuthState extends Equatable {
 
   @override
   List<Object?> get props => [
-        isInitializing,
-        isSubmitting,
-        user,
-        shop,
-        errorMessage,
-        noticeMessage,
-      ];
+    isInitializing,
+    isSubmitting,
+    user,
+    shop,
+    errorMessage,
+    noticeMessage,
+  ];
 }
 
 class AuthNotifier extends Notifier<AuthState> {
@@ -65,46 +66,61 @@ class AuthNotifier extends Notifier<AuthState> {
   }
 
   Future<void> _restoreSession() async {
+    final minSplashDelay = Future<void>.delayed(
+      const Duration(milliseconds: 900),
+    );
     final session = ref.read(sessionServiceProvider);
     final notice = await session.consumePendingNotice();
     final repo = ref.read(authRepositoryProvider);
 
     if (repo.currentFirebaseUser == null) {
-      state = AuthState(
-        isInitializing: false,
-        noticeMessage: notice,
-      );
+      await minSplashDelay;
+      state = AuthState(isInitializing: false, noticeMessage: notice);
       return;
     }
 
     try {
       final profile = await repo.fetchProfile();
+      await minSplashDelay;
       state = AuthState(
         isInitializing: false,
         user: profile.user,
         shop: profile.shop,
       );
     } on AppException catch (e) {
+      await minSplashDelay;
       state = AuthState(
         isInitializing: false,
         noticeMessage: notice ?? (e.isUnauthorized ? e.message : null),
       );
     } catch (_) {
+      await minSplashDelay;
       state = AuthState(isInitializing: false, noticeMessage: notice);
     }
   }
 
-  Future<bool> login(String email, String password) async {
+  Future<bool> login(
+    String email,
+    String password, {
+    bool requireAdmin = false,
+  }) async {
     state = state.copyWith(
       isSubmitting: true,
       clearError: true,
       clearNotice: true,
     );
     try {
-      final profile = await ref.read(authRepositoryProvider).signIn(
-            email: email,
-            password: password,
-          );
+      final profile = await ref
+          .read(authRepositoryProvider)
+          .signIn(email: email, password: password);
+      if (requireAdmin && !profile.user.isAdmin) {
+        await ref.read(sessionServiceProvider).logout();
+        state = const AuthState(
+          isInitializing: false,
+          errorMessage: 'Administrator credentials are required for /admin.',
+        );
+        return false;
+      }
       state = AuthState(
         isInitializing: false,
         user: profile.user,
@@ -129,7 +145,9 @@ class AuthNotifier extends Notifier<AuthState> {
       clearNotice: true,
     );
     try {
-      final profile = await ref.read(authRepositoryProvider).registerOwner(
+      final profile = await ref
+          .read(authRepositoryProvider)
+          .registerOwner(
             name: name,
             email: email,
             mobileNumber: mobileNumber,

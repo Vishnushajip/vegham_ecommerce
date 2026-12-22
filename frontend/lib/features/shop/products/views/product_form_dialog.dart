@@ -251,7 +251,7 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
             title: Text('Available for delivery', style: AppFonts.label),
             subtitle: Text(
               'Zero-quantity products are automatically marked out of stock.',
-              style: AppFonts.caption,
+              style: AppFonts.hint,
             ),
             value: _isAvailable,
             onChanged: (v) => setState(() => _isAvailable = v),

@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../features/admin/shell/admin_shell.dart';
 import '../../features/auth/viewmodels/auth_viewmodel.dart';
 import '../../features/auth/views/login_view.dart';
 import '../../features/auth/views/register_owner_view.dart';
-import '../../features/auth/views/splash_view.dart';
 import '../../features/shop/shop_owner_shell.dart';
 import '../../services/session/session_service.dart';
+import '../widgets/loaders/app_splash.dart';
 
 class _RouterRefreshNotifier extends ChangeNotifier {
   _RouterRefreshNotifier(Ref ref) {
-    ref.listen<AuthState>(authProvider, (_, __) => notifyListeners());
+    ref.listen<AuthState>(authProvider, (_, _) => notifyListeners());
   }
 }
 
@@ -21,7 +22,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
   return GoRouter(
     navigatorKey: rootNavigatorKey,
-    initialLocation: '/login',
+    initialLocation: '/splash',
     refreshListenable: refreshNotifier,
     redirect: (context, state) {
       final auth = ref.read(authProvider);
@@ -32,14 +33,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       }
 
       if (!auth.isAuthenticated) {
-        if (location == '/login' || location == '/register') {
+        if (location == '/login' ||
+            location == '/admin/login' ||
+            location == '/register') {
           return null;
+        }
+        if (location.startsWith('/admin')) {
+          return '/admin/login';
         }
         return '/login';
       }
 
       final targetHome = auth.user!.isAdmin ? '/admin' : '/shop';
       if (location == '/login' ||
+          location == '/admin/login' ||
           location == '/register' ||
           location == '/splash' ||
           location == '/') {
@@ -55,26 +62,55 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-      GoRoute(
-        path: '/splash',
-        builder: (_, _) => const SplashView(),
-      ),
+      GoRoute(path: '/splash', builder: (_, _) => const AppSplashView()),
       GoRoute(
         path: '/login',
-        builder: (_, __) => const LoginView(),
+        builder: (_, _) =>
+            const AppFadeReveal(child: LoginView(isAdminPortal: false)),
+      ),
+      GoRoute(
+        path: '/admin/login',
+        builder: (_, _) =>
+            const AppFadeReveal(child: LoginView(isAdminPortal: true)),
       ),
       GoRoute(
         path: '/register',
-        builder: (_, __) => const RegisterOwnerView(),
+        builder: (_, _) => const AppFadeReveal(child: RegisterOwnerView()),
       ),
       GoRoute(
         path: '/admin',
-        builder: (_, __) => const AdminShell(),
+        builder: (_, _) => const AppFadeReveal(
+          child: _RoleGuard(requireAdmin: true, child: AdminShell()),
+        ),
       ),
       GoRoute(
         path: '/shop',
-        builder: (_, __) => const ShopOwnerShell(),
+        builder: (_, _) => const AppFadeReveal(
+          child: _RoleGuard(requireAdmin: false, child: ShopOwnerShell()),
+        ),
       ),
     ],
   );
 });
+
+class _RoleGuard extends ConsumerWidget {
+  const _RoleGuard({required this.requireAdmin, required this.child});
+
+  final bool requireAdmin;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final auth = ref.watch(authProvider);
+    if (!auth.isAuthenticated) {
+      return LoginView(isAdminPortal: requireAdmin);
+    }
+    if (requireAdmin && !auth.user!.isAdmin) {
+      return const ShopOwnerShell();
+    }
+    if (!requireAdmin && auth.user!.isAdmin) {
+      return const AdminShell();
+    }
+    return child;
+  }
+}

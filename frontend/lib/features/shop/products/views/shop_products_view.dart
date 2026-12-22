@@ -132,7 +132,7 @@ class _ShopProductsViewState extends ConsumerState<ShopProductsView> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(widget.shop.shopName, style: AppFonts.heading),
-            Text(widget.shop.deliveryZone, style: AppFonts.caption),
+            Text(widget.shop.deliveryZone, style: AppFonts.hint),
           ],
         ),
         actions: [
@@ -192,7 +192,7 @@ class _ShopProductsViewState extends ConsumerState<ShopProductsView> {
                                     '${widget.shop.deliveryZone} • ${widget.shop.address}',
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
-                                    style: AppFonts.caption,
+                                    style: AppFonts.hint,
                                   ),
                                 ],
                               ),
@@ -380,7 +380,7 @@ class _ProductCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: AppFonts.heading,
                       ),
-                      Text(categoryName, style: AppFonts.caption),
+                      Text(categoryName, style: AppFonts.hint),
                       const SizedBox(height: 6),
                       AppStatusBadge(
                         label: product.isOutOfStock
@@ -408,17 +408,17 @@ class _ProductCard extends StatelessWidget {
                   const SizedBox(width: 6),
                   Text(
                     '₹${product.sellingPrice}',
-                    style: AppFonts.bodySmall.copyWith(
+                    style: AppFonts.note.copyWith(
                       decoration: TextDecoration.lineThrough,
                       color: AppColors.textMuted,
                     ),
                   ),
                 ],
-                Text(' / ${product.unit}', style: AppFonts.caption),
+                Text(' / ${product.unit}', style: AppFonts.hint),
                 const Spacer(),
                 Text(
                   'Qty: ${product.availableQuantity}',
-                  style: AppFonts.caption,
+                  style: AppFonts.hint,
                 ),
               ],
             ),
@@ -427,7 +427,7 @@ class _ProductCard extends StatelessWidget {
               product.description,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: AppFonts.bodySmall,
+              style: AppFonts.note,
             ),
             const SizedBox(height: AppSpacing.sm),
             Wrap(

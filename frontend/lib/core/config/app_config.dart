@@ -8,14 +8,11 @@ class AppConfig {
 
   static const String _emulatorHost = String.fromEnvironment('EMULATOR_HOST');
 
-  static bool get useEmulators =>
-      _emulatorHost.isNotEmpty ||
-      (kIsWeb && (Uri.base.host == 'localhost' || Uri.base.host == '127.0.0.1'));
-  static String get authEmulatorHost =>
-      _emulatorHost.isNotEmpty ? _emulatorHost : Uri.base.host;
+  static bool get useEmulators => _emulatorHost.isNotEmpty;
+  static String get authEmulatorHost => _emulatorHost;
   static const int authEmulatorPort = 9099;
   static const String adminUsername = 'admin';
-  static const String adminLoginEmail = 'admin@vegham.app';
+  static const String adminLoginEmail = 'admin@vegham.demo';
 
   static const String _envApiBaseUrl = String.fromEnvironment('API_BASE_URL');
 
@@ -24,6 +21,10 @@ class AppConfig {
       return _envApiBaseUrl;
     }
     if (kIsWeb) {
+      final host = Uri.base.host;
+      if (host == 'localhost' || host == '127.0.0.1') {
+        return 'https://vegham-904ee.web.app/api/v1';
+      }
       return '/api/v1';
     }
     if (_emulatorHost.isNotEmpty) {

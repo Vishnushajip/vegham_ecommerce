@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'app_colors.dart';
 import 'app_fonts.dart';
 import 'app_tokens.dart';
@@ -56,9 +57,9 @@ class AppTheme {
           horizontal: AppSpacing.md,
           vertical: 14,
         ),
-        hintStyle: AppFonts.bodyMedium.copyWith(color: AppColors.textMuted),
-        labelStyle: AppFonts.bodyMedium.copyWith(color: AppColors.textSecondary),
-        errorStyle: AppFonts.caption.copyWith(color: AppColors.error),
+        hintStyle: AppFonts.text.copyWith(color: AppColors.textMuted),
+        labelStyle: AppFonts.text.copyWith(color: AppColors.textSecondary),
+        errorStyle: AppFonts.hint.copyWith(color: AppColors.error),
         border: OutlineInputBorder(
           borderRadius: AppRadius.mdAll,
           borderSide: const BorderSide(color: AppColors.border),
@@ -69,7 +70,10 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: AppRadius.mdAll,
-          borderSide: const BorderSide(color: AppColors.borderFocus, width: 1.5),
+          borderSide: const BorderSide(
+            color: AppColors.borderFocus,
+            width: 1.5,
+          ),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: AppRadius.mdAll,
@@ -89,14 +93,14 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: AppRadius.xlAll),
         titleTextStyle: AppFonts.sectionTitle,
-        contentTextStyle: AppFonts.bodyMedium,
+        contentTextStyle: AppFonts.text,
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
           color: AppColors.secondary,
           borderRadius: AppRadius.smAll,
         ),
-        textStyle: AppFonts.caption.copyWith(color: AppColors.textOnPrimary),
+        textStyle: AppFonts.hint.copyWith(color: AppColors.textOnPrimary),
       ),
       scrollbarTheme: ScrollbarThemeData(
         thumbColor: WidgetStateProperty.all(AppColors.disabled),

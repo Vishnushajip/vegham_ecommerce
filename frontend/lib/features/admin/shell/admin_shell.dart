@@ -183,7 +183,7 @@ class _DesktopSidebar extends StatelessWidget {
                 child: AppBrandMark(size: 38),
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text('ADMIN PANEL', style: AppFonts.caption),
+              Text('ADMIN PANEL', style: AppFonts.hint),
               const SizedBox(height: AppSpacing.xs),
               _SidebarItem(
                 icon: Icons.dashboard_outlined,
@@ -234,7 +234,7 @@ class _DesktopSidebar extends StatelessWidget {
                             userEmail,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppFonts.caption,
+                            style: AppFonts.hint,
                           ),
                         ],
                       ),
@@ -299,7 +299,7 @@ class _SidebarItem extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppFonts.bodyMedium.copyWith(
+                  style: AppFonts.text.copyWith(
                     color: isSelected
                         ? AppColors.primary
                         : AppColors.textSecondary,

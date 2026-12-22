@@ -163,7 +163,7 @@ class AdminDashboardView extends ConsumerWidget {
                                   const SizedBox(height: 4),
                                   Text(
                                     'Approve or reject pending registrations, toggle store availability across Zones 1–6, and inspect live product catalogs.',
-                                    style: AppFonts.bodySmall,
+                                    style: AppFonts.note,
                                   ),
                                 ],
                               ),
@@ -237,7 +237,7 @@ class _MetricCard extends StatelessWidget {
                 ),
                 child: Text(
                   badge,
-                  style: AppFonts.caption.copyWith(
+                  style: AppFonts.hint.copyWith(
                     color: accentColor,
                     fontWeight: FontWeight.w600,
                   ),
@@ -252,7 +252,7 @@ class _MetricCard extends StatelessWidget {
             label,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: AppFonts.bodySmall,
+            style: AppFonts.note,
           ),
         ],
       ),

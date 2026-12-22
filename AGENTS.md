@@ -21,7 +21,7 @@ These are permanent engineering rules for the Vegham Delivery monorepo (`fronten
 
 ## 3. Design System & Mandatory Reusable Widgets
 - **Single Color Source**: `AppColors` (`frontend/lib/core/theme/app_colors.dart`). Never hardcode `Color(...)` or hex colors inside feature screens.
-- **Single Font Source**: `AppFonts` (`frontend/lib/core/theme/app_fonts.dart`) using Google Fonts (`Inter`). Never declare `fontFamily` directly inside feature screens.
+- **Single Font Source**: `AppFonts` (`frontend/lib/core/theme/app_fonts.dart`) using Google Fonts (`Outfit`, via `GoogleFonts.outfit`). Never declare `fontFamily` directly inside feature screens.
 - **Single Theme & Tokens**: `AppTheme`, `AppSpacing`, `AppRadius`.
 - **Single Reusable Widgets** under `frontend/lib/core/widgets/`:
   - `AppButton`, `AppIconButton`

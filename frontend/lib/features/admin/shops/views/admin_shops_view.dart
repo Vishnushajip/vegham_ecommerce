@@ -15,7 +15,6 @@ import '../../../../core/widgets/loaders/app_loading.dart';
 import '../../../../core/widgets/states/app_states.dart';
 import '../../../shared/models/domain_models.dart';
 import '../../../shared/repositories/category_repository.dart';
-import '../../dashboard/admin_dashboard_viewmodel.dart';
 import '../viewmodels/admin_shops_viewmodel.dart';
 import 'admin_shop_products_view.dart';
 import 'shop_form_dialog.dart';
@@ -364,7 +363,7 @@ class _AdminShopsViewState extends ConsumerState<AdminShopsView> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(shop.shopName, style: AppFonts.label),
-                          Text(shop.email, style: AppFonts.caption),
+                          Text(shop.email, style: AppFonts.hint),
                         ],
                       ),
                     ],
@@ -375,18 +374,18 @@ class _AdminShopsViewState extends ConsumerState<AdminShopsView> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(shop.ownerName, style: AppFonts.bodySmall),
-                      Text(shop.mobileNumber, style: AppFonts.caption),
+                      Text(shop.ownerName, style: AppFonts.note),
+                      Text(shop.mobileNumber, style: AppFonts.hint),
                     ],
                   ),
                 ),
                 DataCell(
                   Text(
                     categoryNames[shop.categoryId] ?? shop.categoryId,
-                    style: AppFonts.bodySmall,
+                    style: AppFonts.note,
                   ),
                 ),
-                DataCell(Text(shop.deliveryZone, style: AppFonts.bodySmall)),
+                DataCell(Text(shop.deliveryZone, style: AppFonts.note)),
                 DataCell(
                   Wrap(
                     spacing: 6,
@@ -519,7 +518,7 @@ class _ShopMobileCard extends StatelessWidget {
                       Text(shop.shopName, style: AppFonts.heading),
                       Text(
                         '${shop.ownerName} • ${shop.deliveryZone}',
-                        style: AppFonts.bodySmall,
+                        style: AppFonts.note,
                       ),
                     ],
                   ),
@@ -533,15 +532,15 @@ class _ShopMobileCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.sm),
             Text(
               '$categoryName • ${shop.mobileNumber}',
-              style: AppFonts.caption,
+              style: AppFonts.hint,
             ),
-            Text(shop.address, style: AppFonts.caption),
+            Text(shop.address, style: AppFonts.hint),
             if (shop.rejectionReason != null &&
                 shop.rejectionReason!.isNotEmpty) ...[
               const SizedBox(height: AppSpacing.xs),
               Text(
                 'Reason: ${shop.rejectionReason}',
-                style: AppFonts.caption.copyWith(color: AppColors.error),
+                style: AppFonts.hint.copyWith(color: AppColors.error),
               ),
             ],
             const SizedBox(height: AppSpacing.sm),

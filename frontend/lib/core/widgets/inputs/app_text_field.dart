@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../../responsive/app_breakpoints.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_fonts.dart';
@@ -76,7 +78,7 @@ class AppTextField extends StatelessWidget {
           onChanged: onChanged,
           onFieldSubmitted: onFieldSubmitted,
           autofillHints: autofillHints,
-          style: AppFonts.bodyMedium,
+          style: AppFonts.text,
           decoration: InputDecoration(
             hintText: hint,
             counterText: '',
@@ -222,10 +224,7 @@ class _AppSearchFieldState extends State<AppSearchField> {
                   color: AppColors.icon,
                 ),
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: 32,
-                  minHeight: 32,
-                ),
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               ),
       ),
     );
@@ -233,6 +232,8 @@ class _AppSearchFieldState extends State<AppSearchField> {
 }
 
 extension AppTextFieldSpacer on Widget {
-  Widget withBottomGap([double gap = AppSpacing.md]) =>
-      Padding(padding: EdgeInsets.only(bottom: gap), child: this);
+  Widget withBottomGap([double gap = AppSpacing.md]) => Padding(
+    padding: EdgeInsets.only(bottom: gap),
+    child: this,
+  );
 }

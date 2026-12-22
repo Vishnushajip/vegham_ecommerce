@@ -12,7 +12,6 @@ import '../../../../core/widgets/dropdowns/app_dropdown.dart';
 import '../../../../core/widgets/inputs/app_text_field.dart';
 import '../../../shared/models/domain_models.dart';
 import '../../../shared/repositories/category_repository.dart';
-import '../repositories/shop_repository.dart';
 
 class ShopFormDialog extends ConsumerStatefulWidget {
   const ShopFormDialog({super.key, this.existingShop});
@@ -274,7 +273,7 @@ class _RejectReasonDialogState extends State<RejectReasonDialog> {
       children: [
         Text(
           'Optionally provide a reason for rejecting "${widget.shopName}".',
-          style: AppFonts.bodySmall.copyWith(color: AppColors.textSecondary),
+          style: AppFonts.note.copyWith(color: AppColors.textSecondary),
         ),
         const SizedBox(height: AppSpacing.md),
         AppTextField(

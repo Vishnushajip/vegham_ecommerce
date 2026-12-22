@@ -11,7 +11,8 @@ class AppException implements Exception {
 
   bool get isUnauthorized => statusCode == 401;
   bool get isForbidden => statusCode == 403;
-  bool get isNetworkError => errorCode == 'NO_INTERNET' || errorCode == 'TIMEOUT';
+  bool get isNetworkError =>
+      errorCode == 'NO_INTERNET' || errorCode == 'TIMEOUT';
 
   @override
   String toString() => message;

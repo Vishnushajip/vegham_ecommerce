@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../responsive/app_breakpoints.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_fonts.dart';
@@ -61,7 +62,9 @@ class AppDropdown<T> extends StatelessWidget {
         isScrollControlled: true,
         backgroundColor: AppColors.surface,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.xl),
+          ),
         ),
         builder: (ctx) => _DropdownSheetContent<T>(
           title: label ?? hint,
@@ -142,7 +145,7 @@ class AppDropdown<T> extends StatelessWidget {
                       selected?.label ?? hint,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppFonts.bodyMedium.copyWith(
+                      style: AppFonts.text.copyWith(
                         color: selected != null
                             ? AppColors.textPrimary
                             : AppColors.textMuted,
@@ -164,7 +167,7 @@ class AppDropdown<T> extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             errorText!,
-            style: AppFonts.caption.copyWith(color: AppColors.error),
+            style: AppFonts.hint.copyWith(color: AppColors.error),
           ),
         ],
       ],
@@ -212,10 +215,11 @@ class _DropdownSheetContentState<T> extends State<_DropdownSheetContent<T>> {
     final filtered = _query.isEmpty
         ? widget.items
         : widget.items
-            .where(
-              (item) => item.label.toLowerCase().contains(_query.toLowerCase()),
-            )
-            .toList();
+              .where(
+                (item) =>
+                    item.label.toLowerCase().contains(_query.toLowerCase()),
+              )
+              .toList();
 
     return SafeArea(
       child: Padding(
@@ -246,7 +250,7 @@ class _DropdownSheetContentState<T> extends State<_DropdownSheetContent<T>> {
               TextField(
                 autofocus: false,
                 onChanged: (v) => setState(() => _query = v.trim()),
-                style: AppFonts.bodyMedium,
+                style: AppFonts.text,
                 decoration: const InputDecoration(
                   hintText: 'Search options...',
                   prefixIcon: Icon(Icons.search_rounded, size: 18),
@@ -261,7 +265,7 @@ class _DropdownSheetContentState<T> extends State<_DropdownSheetContent<T>> {
                       child: Center(
                         child: Text(
                           'No matching options',
-                          style: AppFonts.bodySmall,
+                          style: AppFonts.note,
                         ),
                       ),
                     )
@@ -292,7 +296,7 @@ class _DropdownSheetContentState<T> extends State<_DropdownSheetContent<T>> {
                                     children: [
                                       Text(
                                         item.label,
-                                        style: AppFonts.bodyMedium.copyWith(
+                                        style: AppFonts.text.copyWith(
                                           fontWeight: isSelected
                                               ? FontWeight.w600
                                               : FontWeight.w400,
@@ -304,7 +308,7 @@ class _DropdownSheetContentState<T> extends State<_DropdownSheetContent<T>> {
                                       if (item.subtitle != null)
                                         Text(
                                           item.subtitle!,
-                                          style: AppFonts.caption,
+                                          style: AppFonts.hint,
                                         ),
                                     ],
                                   ),

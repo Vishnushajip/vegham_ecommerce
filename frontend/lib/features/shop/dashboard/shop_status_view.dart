@@ -89,13 +89,13 @@ class ShopStatusView extends ConsumerWidget {
                     const SizedBox(height: AppSpacing.md),
                     Text(
                       title,
-                      style: AppFonts.pageTitle,
+                      style: AppFonts.title,
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
                       subtitle,
-                      style: AppFonts.bodyMedium.copyWith(
+                      style: AppFonts.text.copyWith(
                         color: AppColors.textSecondary,
                       ),
                       textAlign: TextAlign.center,

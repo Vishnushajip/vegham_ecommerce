@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../../responsive/app_breakpoints.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_fonts.dart';
@@ -34,7 +36,9 @@ class AppDialog {
                 children: [
                   Row(
                     children: [
-                      Expanded(child: Text(title, style: AppFonts.sectionTitle)),
+                      Expanded(
+                        child: Text(title, style: AppFonts.sectionTitle),
+                      ),
                       IconButton(
                         onPressed: () => Navigator.of(ctx).pop(),
                         icon: const Icon(Icons.close_rounded, size: 20),
@@ -81,7 +85,7 @@ class AppConfirmationDialog {
               children: [
                 Text(title, style: AppFonts.sectionTitle),
                 const SizedBox(height: AppSpacing.xs),
-                Text(message, style: AppFonts.bodyMedium),
+                Text(message, style: AppFonts.text),
                 const SizedBox(height: AppSpacing.lg),
                 Wrap(
                   alignment: WrapAlignment.end,
@@ -203,18 +207,18 @@ class _CustomMessengerToastState extends State<_CustomMessengerToast>
             'Action Failed',
           )
         : widget.isSuccess
-            ? (
-                AppColors.success,
-                AppColors.successSurface,
-                Icons.check_circle_outline_rounded,
-                'Success',
-              )
-            : (
-                AppColors.primary,
-                AppColors.primarySurface,
-                Icons.info_outline_rounded,
-                'Notice',
-              );
+        ? (
+            AppColors.success,
+            AppColors.successSurface,
+            Icons.check_circle_outline_rounded,
+            'Success',
+          )
+        : (
+            AppColors.primary,
+            AppColors.primarySurface,
+            Icons.info_outline_rounded,
+            'Notice',
+          );
 
     final card = Material(
       color: Colors.transparent,
@@ -256,16 +260,13 @@ class _CustomMessengerToastState extends State<_CustomMessengerToast>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      style: AppFonts.label.copyWith(color: accent),
-                    ),
+                    Text(title, style: AppFonts.label.copyWith(color: accent)),
                     const SizedBox(height: 2),
                     Text(
                       widget.message,
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
-                      style: AppFonts.bodySmall.copyWith(
+                      style: AppFonts.note.copyWith(
                         color: AppColors.textPrimary,
                       ),
                     ),

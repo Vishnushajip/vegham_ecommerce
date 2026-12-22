@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../theme/app_colors.dart';
 import '../../theme/app_fonts.dart';
 import '../../theme/app_tokens.dart';
@@ -50,11 +51,7 @@ class _BaseStateView extends StatelessWidget {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: AppSpacing.xs),
-              Text(
-                message,
-                style: AppFonts.bodySmall,
-                textAlign: TextAlign.center,
-              ),
+              Text(message, style: AppFonts.note, textAlign: TextAlign.center),
               if (actionLabel != null && onAction != null) ...[
                 const SizedBox(height: AppSpacing.lg),
                 AppButton(label: actionLabel!, onPressed: onAction),
@@ -208,7 +205,7 @@ class AppSlowInternetBanner extends StatelessWidget {
               isOffline
                   ? 'You are offline. Showing cached data where available.'
                   : message,
-              style: AppFonts.caption.copyWith(color: fg),
+              style: AppFonts.hint.copyWith(color: fg),
             ),
           ),
           if (onRetry != null)
@@ -216,7 +213,7 @@ class AppSlowInternetBanner extends StatelessWidget {
               onPressed: onRetry,
               child: Text(
                 'Retry',
-                style: AppFonts.caption.copyWith(
+                style: AppFonts.hint.copyWith(
                   color: fg,
                   fontWeight: FontWeight.w700,
                 ),
@@ -229,11 +226,7 @@ class AppSlowInternetBanner extends StatelessWidget {
 }
 
 class AppPaginationLoader extends StatelessWidget {
-  const AppPaginationLoader({
-    super.key,
-    this.hasError = false,
-    this.onRetry,
-  });
+  const AppPaginationLoader({super.key, this.hasError = false, this.onRetry});
 
   final bool hasError;
   final VoidCallback? onRetry;
@@ -262,11 +255,7 @@ class AppPaginationLoader extends StatelessWidget {
 enum AppBadgeTone { success, warning, error, info, neutral }
 
 class AppStatusBadge extends StatelessWidget {
-  const AppStatusBadge({
-    super.key,
-    required this.label,
-    required this.tone,
-  });
+  const AppStatusBadge({super.key, required this.label, required this.tone});
 
   final String label;
   final AppBadgeTone tone;
@@ -282,18 +271,12 @@ class AppStatusBadge extends StatelessWidget {
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: AppRadius.pillAll,
-      ),
+      decoration: BoxDecoration(color: bg, borderRadius: AppRadius.pillAll),
       child: Text(
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: AppFonts.caption.copyWith(
-          color: fg,
-          fontWeight: FontWeight.w600,
-        ),
+        style: AppFonts.hint.copyWith(color: fg, fontWeight: FontWeight.w600),
       ),
     );
   }

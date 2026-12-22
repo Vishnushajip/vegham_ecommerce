@@ -12,7 +12,9 @@ void main() {
   ];
 
   for (final width in [320.0, 800.0, 1920.0]) {
-    testWidgets('charts render without overflow at ${width.toInt()}px', (tester) async {
+    testWidgets('charts render without overflow at ${width.toInt()}px', (
+      tester,
+    ) async {
       tester.view.physicalSize = Size(width, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -23,7 +25,11 @@ void main() {
               child: Column(
                 children: [
                   AppBarChart(data: data),
-                  AppDonutChart(data: data, centerValue: '12', centerLabel: 'shops'),
+                  AppDonutChart(
+                    data: data,
+                    centerValue: '12',
+                    centerLabel: 'shops',
+                  ),
                 ],
               ),
             ),
@@ -37,32 +43,35 @@ void main() {
   }
 
   for (final width in [360.0, 900.0, 1440.0]) {
-    testWidgets('dashboard charts lay out inside a scroll view at ${width.toInt()}px', (tester) async {
-      tester.view.physicalSize = Size(width, 1000);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: DashboardCharts(
-                stats: DashboardStatsModel(
-                  totalShops: 5,
-                  activeShops: 3,
-                  pendingShops: 1,
-                  rejectedShops: 1,
-                  totalProducts: 24,
-                  updatedAt: '',
+    testWidgets(
+      'dashboard charts lay out inside a scroll view at ${width.toInt()}px',
+      (tester) async {
+        tester.view.physicalSize = Size(width, 1000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: DashboardCharts(
+                  stats: DashboardStatsModel(
+                    totalShops: 5,
+                    activeShops: 3,
+                    pendingShops: 1,
+                    rejectedShops: 1,
+                    totalProducts: 24,
+                    updatedAt: '',
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pump(const Duration(seconds: 1));
-      expect(tester.takeException(), isNull);
-      expect(find.text('Shops by status'), findsOneWidget);
-      expect(find.text('Approval breakdown'), findsOneWidget);
-    });
+        );
+        await tester.pump(const Duration(seconds: 1));
+        expect(tester.takeException(), isNull);
+        expect(find.text('Shops by status'), findsOneWidget);
+        expect(find.text('Approval breakdown'), findsOneWidget);
+      },
+    );
   }
 }

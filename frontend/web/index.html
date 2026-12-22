@@ -31,70 +31,25 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 16px;
-      background: radial-gradient(circle at 50% 35%, #E5F5EE 0%, #F4F7F3 65%);
+      background: radial-gradient(circle at 50% 50%, #E5F5EE 0%, #F4F7F3 65%);
       z-index: 9999;
-      transition: opacity 200ms ease-out;
     }
-    #vegham-loader img.mark { object-fit: cover; }
-    #vegham-loader .mark {
-      width: 56px;
-      height: 56px;
-      border-radius: 16px;
-      background: linear-gradient(135deg, #0E8A5F, #F5A524);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #FFFFFF;
-      font-weight: 800;
-      font-size: 26px;
-      box-shadow: 0 12px 28px rgba(14, 138, 95, 0.32);
-      animation: veghamPulse 1.4s ease-in-out infinite;
-    }
-    #vegham-loader .title {
-      font-weight: 700;
-      font-size: 18px;
-      color: #10201A;
-      letter-spacing: -0.3px;
-    }
-    #vegham-loader .bars {
-      display: flex;
-      gap: 5px;
-      align-items: center;
-      height: 20px;
-    }
-    #vegham-loader .bars span {
-      width: 5px;
-      height: 16px;
-      border-radius: 999px;
-      background: #0E8A5F;
-      animation: veghamWave 1s ease-in-out infinite;
-    }
-    #vegham-loader .bars span:nth-child(2) { background: #F5A524; animation-delay: 0.15s; }
-    #vegham-loader .bars span:nth-child(3) { animation-delay: 0.3s; }
-    @keyframes veghamPulse {
-      0%, 100% { transform: scale(1); }
-      50% { transform: scale(1.06); }
-    }
-    @keyframes veghamWave {
-      0%, 100% { height: 8px; opacity: 0.55; }
-      50% { height: 20px; opacity: 1; }
+    #vegham-loader img {
+      width: 78px;
+      height: 78px;
+      border-radius: 19px;
+      box-shadow: 0 12px 28px rgba(14, 138, 95, 0.22);
     }
   </style>
 </head>
 <body>
-  <div id="vegham-loader" aria-label="Loading Vegham">
-    <img src="icons/Icon-192.png" alt="Vegham" width="64" height="64" style="border-radius:16px;box-shadow:0 12px 28px rgba(14,138,95,0.32);animation:veghamPulse 1.4s ease-in-out infinite;" />
-    <div class="title">Vegham Delivery</div>
-    <div class="bars"><span></span><span></span><span></span></div>
+  <div id="vegham-loader" aria-label="Vegham">
+    <img src="icons/Icon-192.png" alt="Vegham" />
   </div>
   <script>
     window.addEventListener('flutter-first-frame', function () {
       var el = document.getElementById('vegham-loader');
-      if (el) {
-        el.style.opacity = '0';
-        setTimeout(function () { el.remove(); }, 220);
-      }
+      if (el) el.remove();
     });
   </script>
   <script src="flutter_bootstrap.js" async></script>

@@ -120,7 +120,10 @@ export async function createConfiguredExpressApp(): Promise<Express> {
         callback(null, true);
         return;
       }
-      if (config.allowedOrigins.includes(origin)) {
+      if (
+        config.allowedOrigins.includes(origin) ||
+        /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)
+      ) {
         callback(null, true);
         return;
       }
