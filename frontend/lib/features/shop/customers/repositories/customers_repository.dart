@@ -60,10 +60,12 @@ class CustomersRepository {
   Future<PaginatedPayload<CustomerModel>> fetchCustomers({
     String? search,
     bool? isOnline,
+    String? shopId,
     String? cursor,
     int limit = 20,
   }) async {
     final params = <String, dynamic>{'limit': limit};
+    if (shopId != null && shopId.isNotEmpty) params['shopId'] = shopId;
     if (search != null && search.isNotEmpty) params['search'] = search;
     if (isOnline != null) params['isOnline'] = isOnline.toString();
     if (cursor != null && cursor.isNotEmpty) params['cursor'] = cursor;

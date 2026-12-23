@@ -19,6 +19,9 @@ class NetworkState {
 
 class ConnectivityNotifier extends Notifier<NetworkState> {
   StreamSubscription<List<ConnectivityResult>>? _subscription;
+  int _consecutiveSlow = 0;
+
+  static const int _slowSamplesRequired = 2;
 
   @override
   NetworkState build() {
@@ -42,6 +45,9 @@ class ConnectivityNotifier extends Notifier<NetworkState> {
   void _applyResults(List<ConnectivityResult> results) {
     final offline =
         results.isEmpty || results.every((r) => r == ConnectivityResult.none);
+    if (offline) {
+      _consecutiveSlow = 0;
+    }
     state = state.copyWith(
       isOffline: offline,
       isSlow: offline ? false : state.isSlow,
@@ -49,8 +55,16 @@ class ConnectivityNotifier extends Notifier<NetworkState> {
   }
 
   void reportSlowNetwork(bool isSlow) {
-    if (state.isSlow != isSlow) {
-      state = state.copyWith(isSlow: isSlow);
+    if (isSlow) {
+      _consecutiveSlow++;
+      if (_consecutiveSlow >= _slowSamplesRequired && !state.isSlow) {
+        state = state.copyWith(isSlow: true);
+      }
+    } else {
+      _consecutiveSlow = 0;
+      if (state.isSlow) {
+        state = state.copyWith(isSlow: false);
+      }
     }
   }
 

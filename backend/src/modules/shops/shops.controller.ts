@@ -8,11 +8,14 @@ import {
   Query,
 } from '@nestjs/common';
 import { ShopsService } from './shops.service';
+import { ShopAdministrationService } from './shop-administration.service';
 import {
   CreateShopDto,
+  DeleteShopDto,
   RejectShopDto,
   SetShopActiveDto,
   UpdateShopDto,
+  UpdateShopOwnerDto,
 } from './dto/shop.dto';
 import {
   CurrentUser,
@@ -25,7 +28,10 @@ import { AuthUser } from '../../common/types/api.types';
 
 @Controller('shops')
 export class ShopsController {
-  constructor(private readonly shopsService: ShopsService) {}
+  constructor(
+    private readonly shopsService: ShopsService,
+    private readonly administration: ShopAdministrationService,
+  ) {}
 
   @RequireAccess({ platform: 'shops.view' })
   @Get()
@@ -118,5 +124,31 @@ export class ShopsController {
       platform: dto.isActive ? 'shops.activate' : 'shops.deactivate',
     });
     return this.shopsService.setActive(id, user, dto.isActive);
+  }
+
+  @RequireAccess({ platform: 'shops.manage' })
+  @Get(':id/owner')
+  async owner(@Param('id') id: string) {
+    return this.administration.getOwner(id);
+  }
+
+  @RequireAccess({ platform: 'shops.manage' })
+  @Patch(':id/owner')
+  async updateOwner(
+    @Param('id') id: string,
+    @Body() dto: UpdateShopOwnerDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.administration.updateOwner(id, dto, user);
+  }
+
+  @RequireAccess({ platform: 'shops.delete' })
+  @Post(':id/delete')
+  async remove(
+    @Param('id') id: string,
+    @Body() dto: DeleteShopDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.administration.deleteShop(id, dto, user);
   }
 }

@@ -1,34 +1,54 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/constants/app_constants.dart';
-import '../../../../core/responsive/app_breakpoints.dart';
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_fonts.dart';
-import '../../../../core/theme/app_tokens.dart';
-import '../../../../core/validators/app_validators.dart';
-import '../../../../core/widgets/buttons/app_button.dart';
-import '../../../../core/widgets/dialogs/app_dialogs.dart';
-import '../../../../core/widgets/dropdowns/app_dropdown.dart';
-import '../../../../core/widgets/inputs/app_text_field.dart';
-import '../../../../core/widgets/layouts/app_layout_widgets.dart';
-import '../../../shared/models/domain_models.dart';
-import '../../../shared/repositories/category_repository.dart';
+import '../../../core/constants/app_constants.dart';
+import '../../../core/errors/app_exception.dart';
+import '../../../core/responsive/app_breakpoints.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_fonts.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../core/validators/app_validators.dart';
+import '../../../core/widgets/buttons/app_button.dart';
+import '../../../core/widgets/dialogs/app_dialogs.dart';
+import '../../../core/widgets/dropdowns/app_dropdown.dart';
+import '../../../core/widgets/icons/app_icon.dart';
+import '../../../core/widgets/inputs/app_text_field.dart';
+import '../../../core/widgets/layouts/app_layout_widgets.dart';
+import '../../../services/location/location_service.dart';
+import '../models/domain_models.dart';
+import '../repositories/category_repository.dart';
 
 class ShopFormDialog extends ConsumerStatefulWidget {
-  const ShopFormDialog({super.key, this.existingShop});
+  const ShopFormDialog({
+    super.key,
+    this.existingShop,
+    this.allowCategoryChange = true,
+  });
 
   final ShopModel? existingShop;
+  final bool allowCategoryChange;
 
   static Future<Map<String, dynamic>?> show(
     BuildContext context, {
     ShopModel? existingShop,
+    bool allowCategoryChange = true,
+    String? title,
+    String? subtitle,
   }) {
     return AppDialog.show<Map<String, dynamic>>(
       context: context,
-      title: existingShop == null ? 'Add shop' : 'Edit shop',
+      title: title ?? (existingShop == null ? 'Add shop' : 'Edit shop'),
+      subtitle:
+          subtitle ??
+          (existingShop == null
+              ? 'Create a shop on behalf of its owner.'
+              : 'Update the shop profile customers and admins see.'),
+      icon: existingShop == null ? AppIcons.shop : AppIcons.edit,
       maxWidth: AppBreakpoints.formMaxWidth,
-      child: ShopFormDialog(existingShop: existingShop),
+      child: ShopFormDialog(
+        existingShop: existingShop,
+        allowCategoryChange: allowCategoryChange,
+      ),
     );
   }
 
@@ -49,6 +69,8 @@ class _ShopFormDialogState extends ConsumerState<ShopFormDialog> {
   String? _categoryId;
   String? _deliveryZone;
   String? _categoryError;
+  String? _locationError;
+  bool _locating = false;
 
   @override
   void initState() {
@@ -81,13 +103,32 @@ class _ShopFormDialogState extends ConsumerState<ShopFormDialog> {
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    final validForm = _formKey.currentState!.validate();
-    if (_categoryId == null) {
-      setState(() => _categoryError = 'Select a category');
-    } else {
-      setState(() => _categoryError = null);
+  Future<void> _useCurrentLocation() async {
+    setState(() {
+      _locating = true;
+      _locationError = null;
+    });
+    try {
+      final point = await ref
+          .read(locationServiceProvider)
+          .getCurrentLocation();
+      if (!mounted) return;
+      setState(() {
+        _lat.text = point.latitude.toStringAsFixed(6);
+        _lng.text = point.longitude.toStringAsFixed(6);
+      });
+    } catch (e) {
+      if (mounted) setState(() => _locationError = AppException.describe(e));
+    } finally {
+      if (mounted) setState(() => _locating = false);
     }
+  }
+
+  void _submit() {
+    final validForm = _formKey.currentState!.validate();
+    setState(() {
+      _categoryError = _categoryId == null ? 'Select a category' : null;
+    });
     if (!validForm || _categoryId == null) return;
 
     Navigator.of(context).pop({
@@ -95,7 +136,7 @@ class _ShopFormDialogState extends ConsumerState<ShopFormDialog> {
       'shopName': _shopName.text.trim(),
       'mobileNumber': _mobile.text.replaceAll(RegExp(r'[\s-]'), '').trim(),
       'email': _email.text.trim().toLowerCase(),
-      'categoryId': _categoryId,
+      if (widget.allowCategoryChange) 'categoryId': _categoryId,
       'address': _address.text.trim(),
       'deliveryZone': _deliveryZone,
       'latitude': double.parse(_lat.text.trim()),
@@ -115,33 +156,40 @@ class _ShopFormDialogState extends ConsumerState<ShopFormDialog> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AppTextField(
-            controller: _shopName,
-            label: 'Shop name',
-            hint: 'e.g. FreshMart Express',
-            validator: (v) => AppValidators.minLength(v, 2, label: 'Shop name'),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          AppTextField(
-            controller: _ownerName,
-            label: 'Owner name',
-            hint: 'Owner full name',
-            validator: (v) =>
-                AppValidators.minLength(v, 2, label: 'Owner name'),
+          const _FormSectionLabel(label: 'Shop & owner'),
+          AppFieldPair(
+            first: AppTextField(
+              controller: _shopName,
+              label: 'Shop name',
+              hint: 'e.g. FreshMart Express',
+              prefixIcon: AppIcons.shop,
+              validator: (v) =>
+                  AppValidators.minLength(v, 2, label: 'Shop name'),
+            ),
+            second: AppTextField(
+              controller: _ownerName,
+              label: 'Owner name',
+              hint: 'Owner full name',
+              prefixIcon: AppIcons.user,
+              validator: (v) =>
+                  AppValidators.minLength(v, 2, label: 'Owner name'),
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           AppFieldPair(
             first: AppTextField(
               controller: _mobile,
-              label: 'Mobile number',
+              label: 'Shop phone',
               hint: '+919876543210',
+              prefixIcon: AppIcons.phone,
               keyboardType: TextInputType.phone,
               validator: AppValidators.phone,
             ),
             second: AppTextField(
               controller: _email,
-              label: 'Email',
+              label: 'Shop email',
               hint: 'shop@example.com',
+              prefixIcon: AppIcons.mail,
               keyboardType: TextInputType.emailAddress,
               validator: AppValidators.email,
             ),
@@ -154,6 +202,7 @@ class _ShopFormDialogState extends ConsumerState<ShopFormDialog> {
               value: _categoryId,
               errorText: _categoryError,
               searchable: true,
+              enabled: widget.allowCategoryChange,
               maxWidth: double.infinity,
               items: [
                 for (final c in categories)
@@ -176,11 +225,13 @@ class _ShopFormDialogState extends ConsumerState<ShopFormDialog> {
               onChanged: (v) => setState(() => _deliveryZone = v),
             ),
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.md),
+          const _FormSectionLabel(label: 'Address & location'),
           AppTextField(
             controller: _address,
             label: 'Address',
             hint: 'Street, area, landmark, city',
+            prefixIcon: AppIcons.location,
             maxLines: 2,
             validator: (v) => AppValidators.minLength(v, 5, label: 'Address'),
           ),
@@ -206,6 +257,25 @@ class _ShopFormDialogState extends ConsumerState<ShopFormDialog> {
               ),
             ),
           ),
+          const SizedBox(height: AppSpacing.xs),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: AppButton(
+              label: _locating ? 'Finding location…' : 'Use current location',
+              icon: AppIcons.myLocation,
+              variant: AppButtonVariant.ghost,
+              height: 40,
+              isLoading: _locating,
+              onPressed: _locating ? null : _useCurrentLocation,
+            ),
+          ),
+          if (_locationError != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              _locationError!,
+              style: AppFonts.hint.copyWith(color: AppColors.error),
+            ),
+          ],
           const SizedBox(height: AppSpacing.lg),
           Wrap(
             alignment: WrapAlignment.end,
@@ -221,6 +291,7 @@ class _ShopFormDialogState extends ConsumerState<ShopFormDialog> {
                 label: widget.existingShop == null
                     ? 'Add shop'
                     : 'Save changes',
+                icon: AppIcons.check,
                 onPressed: _submit,
               ),
             ],
@@ -231,68 +302,16 @@ class _ShopFormDialogState extends ConsumerState<ShopFormDialog> {
   }
 }
 
-class RejectReasonDialog extends StatefulWidget {
-  const RejectReasonDialog({super.key, required this.shopName});
+class _FormSectionLabel extends StatelessWidget {
+  const _FormSectionLabel({required this.label});
 
-  final String shopName;
-
-  static Future<String?> show(BuildContext context, String shopName) {
-    return AppDialog.show<String>(
-      context: context,
-      title: 'Reject shop',
-      maxWidth: 460,
-      child: RejectReasonDialog(shopName: shopName),
-    );
-  }
-
-  @override
-  State<RejectReasonDialog> createState() => _RejectReasonDialogState();
-}
-
-class _RejectReasonDialogState extends State<RejectReasonDialog> {
-  final _reason = TextEditingController();
-
-  @override
-  void dispose() {
-    _reason.dispose();
-    super.dispose();
-  }
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          'The owner of ${widget.shopName} will see this reason.',
-          style: AppFonts.note.copyWith(color: AppColors.textSecondary),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        AppTextField(
-          controller: _reason,
-          label: 'Reason (optional)',
-          hint: 'e.g. Storefront photo is unclear',
-          maxLines: 3,
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        Wrap(
-          alignment: WrapAlignment.end,
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.xs,
-          children: [
-            AppButton(
-              label: 'Cancel',
-              variant: AppButtonVariant.outlined,
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-            AppButton(
-              label: 'Reject',
-              variant: AppButtonVariant.danger,
-              onPressed: () => Navigator.of(context).pop(_reason.text.trim()),
-            ),
-          ],
-        ),
-      ],
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+      child: Text(label.toUpperCase(), style: AppFonts.overline),
     );
   }
 }

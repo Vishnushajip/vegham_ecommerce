@@ -61,7 +61,11 @@ export const COLLECTIONS = {
   ROLES: 'roles',
   IAM_META: 'iam_meta',
   PLATFORM_SETTINGS: 'platform_settings',
+  SHOP_VIEW_SESSIONS: 'shop_view_sessions',
 } as const;
+
+export const VIEW_SESSION_TTL_MINUTES = 30;
+export const VIEW_SESSION_HEADER = 'x-view-session';
 
 export const STAFF_LOGIN_DOMAIN = 'staff.vegham.app';
 export const STAFF_USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{2,29}$/;

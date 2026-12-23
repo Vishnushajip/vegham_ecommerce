@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/app_exception.dart';
@@ -10,8 +9,10 @@ import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/validators/app_validators.dart';
 import '../../../core/widgets/buttons/app_button.dart';
+import '../../../core/widgets/data/app_credential_field.dart';
 import '../../../core/widgets/dialogs/app_dialogs.dart';
 import '../../../core/widgets/dropdowns/app_dropdown.dart';
+import '../../../core/widgets/inputs/app_check_tile.dart';
 import '../../../core/widgets/inputs/app_text_field.dart';
 import '../../../core/widgets/layouts/app_layout_widgets.dart';
 import '../../../core/widgets/loaders/app_loading.dart';
@@ -19,13 +20,15 @@ import '../../../core/widgets/motion/app_fade_in.dart';
 import '../../../core/widgets/states/app_states.dart';
 import 'repositories/staff_repository.dart';
 
+import '../../../core/widgets/icons/app_icon.dart';
+
 class _PageOption {
   const _PageOption(this.key, this.label, this.description, this.icon);
 
   final String key;
   final String label;
   final String description;
-  final IconData icon;
+  final AppIconData icon;
 }
 
 const List<_PageOption> _pageOptions = [
@@ -33,45 +36,35 @@ const List<_PageOption> _pageOptions = [
     'dashboard',
     'Dashboard',
     'Sales summary and store overview',
-    Icons.space_dashboard_outlined,
+    AppIcons.dashboard,
   ),
   _PageOption(
     'orders',
     'Purchases',
     'Customer purchases and order details',
-    Icons.receipt_long_outlined,
+    AppIcons.receipt,
   ),
   _PageOption(
     'products',
     'Products',
     'Add, edit and restock products',
-    Icons.inventory_2_outlined,
+    AppIcons.products,
   ),
   _PageOption(
     'customers',
     'Customers',
     'Customer list and purchase history',
-    Icons.people_outline_rounded,
+    AppIcons.customers,
   ),
   _PageOption(
     'analytics',
     'Analytics',
     'Sales reports and trends',
-    Icons.insights_outlined,
-  ),
-  _PageOption(
-    'profile',
-    'Profile',
-    'Store and account details',
-    Icons.person_outline_rounded,
-  ),
-  _PageOption(
-    'settings',
-    'Settings',
-    'Personal account settings',
-    Icons.settings_outlined,
+    AppIcons.analytics,
   ),
 ];
+
+const List<String> _retainedPageKeys = ['profile', 'settings'];
 
 final Map<String, String> _pageLabels = {
   for (final p in _pageOptions) p.key: p.label,
@@ -115,9 +108,15 @@ class _RoleDefinition {
   final int memberCount;
 }
 
-List<String> _orderedPages(Iterable<String> pages) => [
+List<String> _visiblePages(Iterable<String> pages) => [
   for (final option in _pageOptions)
     if (pages.contains(option.key)) option.key,
+];
+
+List<String> _orderedPages(Iterable<String> pages) => [
+  ..._visiblePages(pages),
+  for (final key in _retainedPageKeys)
+    if (pages.contains(key)) key,
 ];
 
 List<_RoleDefinition> _rolesFor(List<StaffMemberModel> staff) {
@@ -206,9 +205,9 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
             style: AppFonts.note,
           ),
           const SizedBox(height: AppSpacing.md),
-          _CredentialBox(label: 'Username', value: username),
+          AppCredentialField(label: 'Username', value: username),
           const SizedBox(height: AppSpacing.xs),
-          _CredentialBox(label: 'Password', value: password),
+          AppCredentialField(label: 'Password', value: password),
           const SizedBox(height: AppSpacing.lg),
           Align(
             alignment: Alignment.centerRight,
@@ -294,7 +293,7 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
             'They will be signed out and cannot sign in until reactivated.',
         confirmLabel: 'Suspend',
         isDestructive: true,
-        icon: Icons.pause_circle_outline_rounded,
+        icon: AppIcons.deactivate,
       );
       if (!confirmed || !mounted) return;
     }
@@ -328,7 +327,7 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
       message:
           'A new password will be created for ${member.name}. They will be signed out.',
       confirmLabel: 'Reset',
-      icon: Icons.key_rounded,
+      icon: AppIcons.key,
     );
     if (!confirmed || !mounted) return;
     try {
@@ -356,7 +355,7 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
       message: '@${member.username} will lose access immediately.',
       confirmLabel: 'Delete',
       isDestructive: true,
-      icon: Icons.delete_outline_rounded,
+      icon: AppIcons.delete,
     );
     if (!confirmed || !mounted) return;
     final previous = _staff;
@@ -390,19 +389,22 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
             children: [
               AppPageHeader(
                 title: 'Staff & roles',
+                subtitle: 'Employee sign-ins and the pages each role can open',
+                icon: AppIcons.staff,
+                tone: AppTone.violet,
                 trailing: Wrap(
                   spacing: AppSpacing.xs,
                   runSpacing: AppSpacing.xs,
                   children: [
                     AppButton(
                       label: 'New role',
-                      icon: Icons.add_moderator_outlined,
+                      icon: AppIcons.permissions,
                       variant: AppButtonVariant.outlined,
                       onPressed: () => _openStaffDialog(customRole: true),
                     ),
                     AppButton(
                       label: 'Add employee',
-                      icon: Icons.person_add_alt_1_rounded,
+                      icon: AppIcons.addUser,
                       onPressed: () => _openStaffDialog(),
                     ),
                   ],
@@ -425,7 +427,7 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
                   title: 'No employees yet',
                   message:
                       'Add an employee and choose which pages they can open.',
-                  icon: Icons.badge_outlined,
+                  icon: AppIcons.staff,
                   actionLabel: 'Add employee',
                   onAction: () => _openStaffDialog(),
                 )
@@ -502,7 +504,7 @@ class _PageChips extends StatelessWidget {
       spacing: 4,
       runSpacing: 4,
       children: [
-        for (final page in _orderedPages(pages))
+        for (final page in _visiblePages(pages))
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
@@ -601,23 +603,21 @@ class _StaffCard extends StatelessWidget {
             children: [
               AppButton(
                 label: 'Edit',
-                icon: Icons.edit_outlined,
+                icon: AppIcons.edit,
                 variant: AppButtonVariant.ghost,
                 height: 34,
                 onPressed: onEdit,
               ),
               const Spacer(),
               AppIconButton(
-                icon: Icons.key_rounded,
+                icon: AppIcons.key,
                 tooltip: 'Reset password',
                 size: 34,
                 onPressed: onResetPassword,
               ),
               const SizedBox(width: 4),
               AppIconButton(
-                icon: member.isActive
-                    ? Icons.pause_circle_outline_rounded
-                    : Icons.play_circle_outline_rounded,
+                icon: member.isActive ? AppIcons.deactivate : AppIcons.activate,
                 color: member.isActive ? AppColors.warning : AppColors.success,
                 tooltip: member.isActive ? 'Suspend' : 'Reactivate',
                 size: 34,
@@ -625,7 +625,7 @@ class _StaffCard extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               AppIconButton(
-                icon: Icons.delete_outline_rounded,
+                icon: AppIcons.delete,
                 color: AppColors.error,
                 tooltip: 'Delete',
                 size: 34,
@@ -685,7 +685,7 @@ class _RoleCard extends StatelessWidget {
             alignment: Alignment.centerRight,
             child: AppButton(
               label: 'Add employee',
-              icon: Icons.person_add_alt_1_outlined,
+              icon: AppIcons.addUser,
               variant: AppButtonVariant.ghost,
               height: 32,
               onPressed: onUse,
@@ -720,10 +720,7 @@ class _NewRoleCard extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(
-                Icons.add_moderator_outlined,
-                color: AppColors.primary,
-              ),
+              const AppIcon(AppIcons.permissions, color: AppColors.primary),
               const SizedBox(height: AppSpacing.xs),
               Text(
                 'Create custom role',
@@ -862,10 +859,11 @@ class _StaffFormState extends State<_StaffForm> {
 
   void _submit() {
     final valid = _formKey.currentState!.validate();
-    if (_pages.isEmpty) {
+    final hasPage = _visiblePages(_pages).isNotEmpty;
+    if (!hasPage) {
       setState(() => _pagesError = 'Choose at least one page');
     }
-    if (!valid || _pages.isEmpty) return;
+    if (!valid || !hasPage) return;
     final roleName = _isCustom ? _roleName.text.trim() : _roleValue;
     Navigator.of(context).pop(<String, dynamic>{
       'name': _name.text.trim(),
@@ -892,6 +890,7 @@ class _StaffFormState extends State<_StaffForm> {
   @override
   Widget build(BuildContext context) {
     final existing = widget.existing;
+    final allPagesChosen = _pageOptions.every((p) => _pages.contains(p.key));
     return Form(
       key: _formKey,
       child: LayoutBuilder(
@@ -1004,19 +1003,18 @@ class _StaffFormState extends State<_StaffForm> {
                   ),
                   TextButton(
                     onPressed: () => setState(() {
-                      final all = _pages.length == _pageOptions.length;
-                      _pages.clear();
-                      if (!all) _pages.addAll(_pageOptions.map((p) => p.key));
+                      final keys = _pageOptions.map((p) => p.key);
+                      if (allPagesChosen) {
+                        _pages.removeAll(keys);
+                      } else {
+                        _pages.addAll(keys);
+                      }
                       _pagesError = null;
                       if (!_isCustom && widget.existing == null) {
                         _roleValue = _customRoleValue;
                       }
                     }),
-                    child: Text(
-                      _pages.length == _pageOptions.length
-                          ? 'Clear all'
-                          : 'Select all',
-                    ),
+                    child: Text(allPagesChosen ? 'Clear all' : 'Select all'),
                   ),
                 ],
               ),
@@ -1030,9 +1028,11 @@ class _StaffFormState extends State<_StaffForm> {
                       width: twoCol
                           ? (constraints.maxWidth - AppSpacing.xs) / 2
                           : constraints.maxWidth,
-                      child: _PageCheckbox(
-                        option: option,
-                        selected: _pages.contains(option.key),
+                      child: AppCheckTile(
+                        title: option.label,
+                        description: option.description,
+                        icon: option.icon,
+                        value: _pages.contains(option.key),
                         onChanged: (on) => _togglePage(option.key, on),
                       ),
                     ),
@@ -1069,114 +1069,6 @@ class _StaffFormState extends State<_StaffForm> {
             ],
           );
         },
-      ),
-    );
-  }
-}
-
-class _PageCheckbox extends StatelessWidget {
-  const _PageCheckbox({
-    required this.option,
-    required this.selected,
-    required this.onChanged,
-  });
-
-  final _PageOption option;
-  final bool selected;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      checked: selected,
-      label: option.label,
-      child: Material(
-        color: selected ? AppColors.primarySurface : AppColors.surface,
-        borderRadius: AppRadius.mdAll,
-        child: InkWell(
-          borderRadius: AppRadius.mdAll,
-          onTap: () => onChanged(!selected),
-          child: AnimatedContainer(
-            duration: AppMotion.of(context, AppMotion.hover),
-            padding: const EdgeInsets.fromLTRB(4, 6, AppSpacing.sm, 6),
-            decoration: BoxDecoration(
-              borderRadius: AppRadius.mdAll,
-              border: Border.all(
-                color: selected
-                    ? AppColors.primary.withValues(alpha: 0.4)
-                    : AppColors.border,
-              ),
-            ),
-            child: Row(
-              children: [
-                Checkbox(
-                  value: selected,
-                  activeColor: AppColors.primary,
-                  onChanged: (v) => onChanged(v ?? false),
-                ),
-                Icon(option.icon, size: 18, color: AppColors.icon),
-                const SizedBox(width: AppSpacing.xs),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(option.label, style: AppFonts.label),
-                      Text(
-                        option.description,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppFonts.hint,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CredentialBox extends StatelessWidget {
-  const _CredentialBox({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.xs,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: AppRadius.mdAll,
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: AppFonts.hint),
-                SelectableText(value, style: AppFonts.label),
-              ],
-            ),
-          ),
-          IconButton(
-            tooltip: 'Copy $label',
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: value));
-              AppSnackbar.show(context, '$label copied.', isSuccess: true);
-            },
-            icon: const Icon(Icons.copy_rounded, size: 18),
-          ),
-        ],
       ),
     );
   }

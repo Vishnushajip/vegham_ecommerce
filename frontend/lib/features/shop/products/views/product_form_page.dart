@@ -23,9 +23,11 @@ import '../../../../core/widgets/states/app_states.dart';
 import '../../../../services/storage/image_upload_service.dart';
 import '../../../shared/models/domain_models.dart';
 import '../../../shared/repositories/category_repository.dart';
-import '../../widgets/shop_insight_widgets.dart';
+import '../../../../core/widgets/layouts/app_insight_widgets.dart';
 import '../repositories/product_repository.dart';
 import '../viewmodels/products_viewmodel.dart';
+
+import '../../../../core/widgets/icons/app_icon.dart';
 
 class ProductFormPage extends ConsumerStatefulWidget {
   const ProductFormPage({super.key, this.existingProduct, this.productId});
@@ -177,7 +179,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       confirmLabel: 'Discard',
       cancelLabel: 'Keep editing',
       isDestructive: true,
-      icon: Icons.edit_off_outlined,
+      icon: AppIcons.lock,
     );
   }
 
@@ -276,15 +278,16 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
         ),
         AppButton(
           label: _isEdit ? 'Save changes' : 'Add product',
-          icon: _isEdit ? Icons.check_rounded : Icons.add_rounded,
+          icon: _isEdit ? AppIcons.check : AppIcons.add,
           isLoading: _isSaving,
           onPressed: _submit,
         ),
       ],
     );
 
-    final details = ShopSectionCard(
+    final details = AppSectionCard(
       title: 'Details',
+      icon: AppIcons.products,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -341,8 +344,10 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
     );
 
     final discount = _discountLabel;
-    final pricing = ShopSectionCard(
+    final pricing = AppSectionCard(
       title: 'Price and stock',
+      icon: AppIcons.offer,
+      tone: AppTone.amber,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -371,8 +376,8 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
             const SizedBox(height: AppSpacing.xs),
             Row(
               children: [
-                const Icon(
-                  Icons.local_offer_outlined,
+                const AppIcon(
+                  AppIcons.offer,
                   size: 15,
                   color: AppColors.success,
                 ),
@@ -402,8 +407,10 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
     );
 
     final hasImage = _pickedBytes != null || _product?.imagePath != null;
-    final photo = ShopSectionCard(
+    final photo = AppSectionCard(
       title: 'Photo',
+      icon: AppIcons.image,
+      tone: AppTone.sky,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -424,14 +431,14 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                           child: AppCachedImage(
                             storagePath: _product?.imagePath,
                             memoryBytes: _pickedBytes,
-                            placeholderIcon: Icons.shopping_bag_outlined,
+                            placeholderIcon: AppIcons.purchases,
                           ),
                         )
                       : Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(
-                              Icons.add_photo_alternate_outlined,
+                            const AppIcon(
+                              AppIcons.addImage,
                               size: 34,
                               color: AppColors.primary,
                             ),
@@ -452,7 +459,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
             const SizedBox(height: AppSpacing.sm),
             AppButton(
               label: 'Replace photo',
-              icon: Icons.upload_outlined,
+              icon: AppIcons.upload,
               variant: AppButtonVariant.outlined,
               height: 38,
               onPressed: _isSaving ? null : _pickImage,
@@ -462,8 +469,10 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       ),
     );
 
-    final visibility = ShopSectionCard(
+    final visibility = AppSectionCard(
       title: 'Visibility',
+      icon: AppIcons.visible,
+      tone: AppTone.violet,
       child: _AvailabilityRow(
         value: _isAvailable,
         onChanged: (v) => setState(() => _isAvailable = v),
@@ -486,7 +495,7 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
                 Row(
                   children: [
                     AppIconButton(
-                      icon: Icons.arrow_back_rounded,
+                      icon: AppIcons.back,
                       tooltip: 'Back to products',
                       onPressed: _isSaving ? null : _leave,
                     ),

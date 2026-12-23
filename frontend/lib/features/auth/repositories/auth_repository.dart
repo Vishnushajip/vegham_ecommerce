@@ -14,6 +14,26 @@ class AuthSessionProfile {
   final ShopModel? shop;
 }
 
+class ViewSessionGrant {
+  const ViewSessionGrant({
+    required this.token,
+    required this.shopId,
+    required this.expiresAt,
+  });
+
+  final String token;
+  final String shopId;
+  final DateTime expiresAt;
+
+  factory ViewSessionGrant.fromJson(Map<String, dynamic> json) {
+    return ViewSessionGrant(
+      token: json['token'] as String,
+      shopId: json['shopId'] as String,
+      expiresAt: DateTime.parse(json['expiresAt'] as String).toLocal(),
+    );
+  }
+}
+
 class AuthRepository {
   AuthRepository(this._apiClient);
 
@@ -39,23 +59,32 @@ class AuthRepository {
     required String password,
     bool adminPortal = false,
   }) async {
-    try {
-      final resolvedEmail = resolveLoginEmail(
-        identifier,
-        adminPortal: adminPortal,
-      );
-      final auth = await FirebaseBootstrap.auth();
-      await auth.signInWithEmailAndPassword(
-        email: resolvedEmail,
-        password: password,
-      );
-      return await fetchProfile();
-    } on FirebaseAuthException catch (e) {
-      throw AppException(
-        message: _mapFirebaseAuthError(e.code),
-        errorCode: e.code,
-      );
+    final candidates = loginEmailCandidates(
+      identifier,
+      adminPortal: adminPortal,
+    );
+    final auth = await FirebaseBootstrap.auth();
+    FirebaseAuthException? lastError;
+    for (final email in candidates) {
+      try {
+        await auth.signInWithEmailAndPassword(email: email, password: password);
+        return await fetchProfile();
+      } on FirebaseAuthException catch (e) {
+        lastError = e;
+        if (!_rejectedCredentialCodes.contains(e.code)) break;
+      }
     }
+    final code = lastError?.code ?? 'invalid-credential';
+    throw AppException(message: _mapFirebaseAuthError(code), errorCode: code);
+  }
+
+  Future<ViewSessionGrant> startShopViewSession(String shopId) async {
+    final res = await _apiClient.post('/shops/$shopId/view-session');
+    return ViewSessionGrant.fromJson(res['data'] as Map<String, dynamic>);
+  }
+
+  Future<void> endShopViewSession() async {
+    await _apiClient.post('/shops/view-session/end');
   }
 
   static const String reSignInRequiredCode = 'RESIGN_IN_REQUIRED';
@@ -114,12 +143,20 @@ class AuthRepository {
     String identifier, {
     bool adminPortal = false,
   }) {
+    return loginEmailCandidates(identifier, adminPortal: adminPortal).first;
+  }
+
+  static List<String> loginEmailCandidates(
+    String identifier, {
+    bool adminPortal = false,
+  }) {
     final value = identifier.trim().toLowerCase();
-    if (value.contains('@')) return value;
-    final domain = adminPortal
-        ? AppConstants.adminLoginDomain
-        : AppConstants.staffLoginDomain;
-    return '$value@$domain';
+    if (value.contains('@')) return [value];
+    if (!adminPortal) return ['$value@${AppConstants.staffLoginDomain}'];
+    return [
+      '$value@${AppConstants.adminLoginDomain}',
+      '$value@${AppConstants.staffLoginDomain}',
+    ];
   }
 
   Future<AuthSessionProfile> registerOwner({

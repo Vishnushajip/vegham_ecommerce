@@ -3,15 +3,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/responsive/app_breakpoints.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_fonts.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/validators/app_validators.dart';
 import '../../../core/widgets/buttons/app_button.dart';
+import '../../../core/widgets/icons/app_icon.dart';
 import '../../../core/widgets/inputs/app_text_field.dart';
 import '../viewmodels/auth_viewmodel.dart';
+import '../widgets/auth_form_widgets.dart';
 import '../widgets/auth_hero_panel.dart';
+import '../widgets/auth_scaffold.dart';
 
 class RegisterOwnerView extends ConsumerStatefulWidget {
   const RegisterOwnerView({super.key});
@@ -61,55 +61,11 @@ class _RegisterOwnerViewState extends ConsumerState<RegisterOwnerView> {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final form = _buildForm(isWide: width >= 960);
-
-    if (width >= 960) {
-      return Scaffold(
-        backgroundColor: AppColors.background,
-        body: Row(
-          children: [
-            const Expanded(flex: 11, child: AuthHeroPanel()),
-            Expanded(
-              flex: 9,
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(AppSpacing.xl),
-                  child: form,
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: form,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildForm({required bool isWide}) {
     final authState = ref.watch(authProvider);
-    return Container(
-      constraints: const BoxConstraints(
-        maxWidth: AppBreakpoints.authFormMaxWidth,
-      ),
-      padding: EdgeInsets.all(isWide ? AppSpacing.xl : AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: AppRadius.xlAll,
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppColors.softShadow,
-      ),
+    const fieldGap = SizedBox(height: AppSpacing.sm + AppSpacing.xxs);
+
+    return AuthScaffold(
+      hero: AuthHeroContent.register,
       child: AutofillGroup(
         child: Form(
           key: _formKey,
@@ -117,119 +73,89 @@ class _RegisterOwnerViewState extends ConsumerState<RegisterOwnerView> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Create your account',
-                style: AppFonts.style(
-                  size: 26,
-                  weight: FontWeight.w700,
-                  height: 1.2,
-                  letterSpacing: -0.6,
+              const AuthFormHeader(
+                badgeIcon: AppIcons.addUser,
+                badgeLabel: 'New shop owner',
+                title: 'Create your account',
+                subtitle: 'Sign up, then register your shop for approval.',
+              ),
+              AuthBanners(error: authState.errorMessage),
+              const SizedBox(height: AppSpacing.lg),
+              AuthReveal(
+                index: 3,
+                child: AppTextField(
+                  controller: _nameController,
+                  label: 'Full name',
+                  hint: 'Enter your name',
+                  prefixIcon: AppIcons.user,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.name],
+                  validator: (v) =>
+                      AppValidators.minLength(v, 2, label: 'Name'),
                 ),
               ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'Sign up, then register your shop for approval.',
-                style: AppFonts.note,
+              fieldGap,
+              AuthReveal(
+                index: 4,
+                child: AppTextField(
+                  controller: _emailController,
+                  label: 'Email address',
+                  hint: 'owner@example.com',
+                  keyboardType: TextInputType.emailAddress,
+                  prefixIcon: AppIcons.mail,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.email],
+                  validator: AppValidators.email,
+                ),
               ),
-              AnimatedSize(
-                duration: const Duration(milliseconds: 200),
-                alignment: Alignment.topCenter,
-                child: authState.errorMessage == null
-                    ? const SizedBox(width: double.infinity)
-                    : Padding(
-                        padding: const EdgeInsets.only(top: AppSpacing.md),
-                        child: Container(
-                          padding: const EdgeInsets.all(AppSpacing.sm),
-                          decoration: BoxDecoration(
-                            color: AppColors.errorSurface,
-                            borderRadius: AppRadius.mdAll,
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Icon(
-                                Icons.error_outline_rounded,
-                                size: 18,
-                                color: AppColors.error,
-                              ),
-                              const SizedBox(width: AppSpacing.xs),
-                              Expanded(
-                                child: Text(
-                                  authState.errorMessage!,
-                                  style: AppFonts.note.copyWith(
-                                    color: AppColors.error,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+              fieldGap,
+              AuthReveal(
+                index: 5,
+                child: AppTextField(
+                  controller: _mobileController,
+                  label: 'Mobile number',
+                  hint: '+919876543210',
+                  keyboardType: TextInputType.phone,
+                  prefixIcon: AppIcons.phone,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.telephoneNumber],
+                  validator: AppValidators.phone,
+                ),
               ),
-              const SizedBox(height: AppSpacing.lg),
-              AppTextField(
-                controller: _nameController,
-                label: 'Full name',
-                hint: 'Enter your name',
-                prefixIcon: Icons.person_outline_rounded,
-                textInputAction: TextInputAction.next,
-                autofillHints: const [AutofillHints.name],
-                validator: (v) => AppValidators.minLength(v, 2, label: 'Name'),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              AppTextField(
-                controller: _emailController,
-                label: 'Email address',
-                hint: 'owner@example.com',
-                keyboardType: TextInputType.emailAddress,
-                prefixIcon: Icons.mail_outline_rounded,
-                textInputAction: TextInputAction.next,
-                autofillHints: const [AutofillHints.email],
-                validator: AppValidators.email,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              AppTextField(
-                controller: _mobileController,
-                label: 'Mobile number',
-                hint: '+919876543210',
-                keyboardType: TextInputType.phone,
-                prefixIcon: Icons.phone_outlined,
-                textInputAction: TextInputAction.next,
-                autofillHints: const [AutofillHints.telephoneNumber],
-                validator: AppValidators.phone,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              AppPasswordField(
-                controller: _passwordController,
-                validator: AppValidators.password,
-                textInputAction: TextInputAction.done,
-                onFieldSubmitted: (_) => _submit(),
+              fieldGap,
+              AuthReveal(
+                index: 6,
+                child: AppPasswordField(
+                  controller: _passwordController,
+                  validator: AppValidators.password,
+                  textInputAction: TextInputAction.done,
+                  autofillHints: const [AutofillHints.newPassword],
+                  onFieldSubmitted: (_) => _submit(),
+                ),
               ),
               const SizedBox(height: AppSpacing.lg),
-              AppButton(
-                label: 'Create account',
-                onPressed: _submit,
-                isLoading: authState.isSubmitting,
-                expandOnMobile: true,
-                maxWidth: double.infinity,
-                height: 50,
+              AuthReveal(
+                index: 7,
+                child: AppButton(
+                  label: 'Create account',
+                  icon: AppIcons.forward,
+                  onPressed: _submit,
+                  isLoading: authState.isSubmitting,
+                  expand: true,
+                  height: 52,
+                ),
               ),
-              const SizedBox(height: AppSpacing.sm),
-              Wrap(
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text('Already registered?', style: AppFonts.note),
-                  TextButton(
-                    onPressed: authState.isSubmitting
-                        ? null
-                        : () => context.go('/login'),
-                    child: Text(
-                      'Sign in',
-                      style: AppFonts.label.copyWith(color: AppColors.primary),
-                    ),
-                  ),
-                ],
+              const SizedBox(height: AppSpacing.lg),
+              AuthReveal(
+                index: 8,
+                child: AuthAlternative(
+                  question: 'Already registered?',
+                  actionLabel: 'Sign in',
+                  icon: AppIcons.openAccount,
+                  onPressed: authState.isSubmitting
+                      ? null
+                      : () => context.go('/login'),
+                ),
               ),
             ],
           ),

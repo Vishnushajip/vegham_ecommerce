@@ -16,6 +16,8 @@ import { CustomersModule } from './modules/customers/customers.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { IamModule } from './modules/iam/iam.module';
 import { PlatformSettingsModule } from './modules/platform-settings/platform-settings.module';
+import { AnalyticsModule } from './modules/analytics/analytics.module';
+import { ViewSessionsModule } from './modules/view-sessions/view-sessions.module';
 import { FirebaseAuthGuard } from './common/guards/firebase-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { PermissionsGuard } from './common/guards/permissions.guard';
@@ -33,6 +35,7 @@ import { RequestLoggingInterceptor } from './common/interceptors/request-logging
     HealthModule,
     AuditModule,
     IamModule,
+    ViewSessionsModule,
     PlatformSettingsModule,
     CategoriesModule,
     DashboardModule,
@@ -43,6 +46,7 @@ import { RequestLoggingInterceptor } from './common/interceptors/request-logging
     StaffModule,
     CustomersModule,
     OrdersModule,
+    AnalyticsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: FirebaseAuthGuard },

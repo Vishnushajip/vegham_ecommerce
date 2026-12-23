@@ -10,6 +10,8 @@ import '../../../core/widgets/dialogs/app_dialogs.dart';
 import '../../../core/widgets/inputs/app_text_field.dart';
 import '../viewmodels/auth_viewmodel.dart';
 
+import '../../../core/widgets/icons/app_icon.dart';
+
 class ChangePasswordDialog {
   ChangePasswordDialog._();
 
@@ -17,6 +19,8 @@ class ChangePasswordDialog {
     final changed = await AppDialog.show<bool>(
       context: context,
       title: 'Change password',
+      subtitle: 'Use 10 or more characters with upper and lower case letters, a number and a symbol.',
+      icon: AppIcons.resetPassword,
       child: const ChangePasswordForm(),
     );
     if (changed == true && context.mounted) {
@@ -30,7 +34,18 @@ class ChangePasswordDialog {
 }
 
 class ChangePasswordForm extends ConsumerStatefulWidget {
-  const ChangePasswordForm({super.key});
+  const ChangePasswordForm({
+    super.key,
+    this.onCompleted,
+    this.currentPasswordLabel = 'Current password',
+    this.submitLabel = 'Update password',
+    this.intro = 'Other devices signed in to this account will be signed out.',
+  });
+
+  final VoidCallback? onCompleted;
+  final String currentPasswordLabel;
+  final String submitLabel;
+  final String intro;
 
   @override
   ConsumerState<ChangePasswordForm> createState() => _ChangePasswordFormState();
@@ -76,15 +91,23 @@ class _ChangePasswordFormState extends ConsumerState<ChangePasswordForm> {
       _submitting = true;
       _error = null;
     });
-    final error = await ref
-        .read(authProvider.notifier)
-        .changePassword(
-          currentPassword: _current.text,
-          newPassword: _next.text,
-        );
+    final notifier = ref.read(authProvider.notifier);
+    final error = widget.onCompleted == null
+        ? await notifier.changePassword(
+            currentPassword: _current.text,
+            newPassword: _next.text,
+          )
+        : await notifier.completePasswordSetup(
+            currentPassword: _current.text,
+            newPassword: _next.text,
+          );
     if (!mounted) return;
     if (error == null) {
-      Navigator.of(context).pop(true);
+      if (widget.onCompleted != null) {
+        widget.onCompleted!();
+      } else {
+        Navigator.of(context).pop(true);
+      }
       return;
     }
     setState(() {
@@ -101,10 +124,7 @@ class _ChangePasswordFormState extends ConsumerState<ChangePasswordForm> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Other devices signed in to this account will be signed out.',
-            style: AppFonts.note,
-          ),
+          Text(widget.intro, style: AppFonts.note),
           const SizedBox(height: AppSpacing.md),
           if (_error != null) ...[
             _FormAlert(message: _error!),
@@ -112,10 +132,12 @@ class _ChangePasswordFormState extends ConsumerState<ChangePasswordForm> {
           ],
           AppPasswordField(
             controller: _current,
-            label: 'Current password',
-            hint: 'Enter your current password',
-            validator: (value) =>
-                AppValidators.required(value, label: 'Current password'),
+            label: widget.currentPasswordLabel,
+            hint: 'Enter your ${widget.currentPasswordLabel.toLowerCase()}',
+            validator: (value) => AppValidators.required(
+              value,
+              label: widget.currentPasswordLabel,
+            ),
             textInputAction: TextInputAction.next,
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -141,16 +163,17 @@ class _ChangePasswordFormState extends ConsumerState<ChangePasswordForm> {
             spacing: AppSpacing.sm,
             runSpacing: AppSpacing.xs,
             children: [
+              if (widget.onCompleted == null)
+                AppButton(
+                  label: 'Cancel',
+                  variant: AppButtonVariant.outlined,
+                  onPressed: _submitting
+                      ? null
+                      : () => Navigator.of(context).pop(false),
+                ),
               AppButton(
-                label: 'Cancel',
-                variant: AppButtonVariant.outlined,
-                onPressed: _submitting
-                    ? null
-                    : () => Navigator.of(context).pop(false),
-              ),
-              AppButton(
-                label: 'Update password',
-                icon: Icons.lock_reset_rounded,
+                label: widget.submitLabel,
+                icon: AppIcons.resetPassword,
                 isLoading: _submitting,
                 onPressed: _submit,
               ),
@@ -180,11 +203,7 @@ class _FormAlert extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(
-              Icons.error_outline_rounded,
-              size: 18,
-              color: AppColors.error,
-            ),
+            const AppIcon(AppIcons.error, size: 18, color: AppColors.error),
             const SizedBox(width: AppSpacing.xs),
             Expanded(
               child: Text(

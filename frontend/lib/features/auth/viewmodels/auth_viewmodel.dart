@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/app_exception.dart';
 import '../../../services/api/api_client.dart';
+import '../../../services/cache/app_cache_service.dart';
 import '../../../services/session/session_service.dart';
+import '../../../services/session/view_session_service.dart';
 import '../../shared/models/domain_models.dart';
 import '../repositories/auth_repository.dart';
 
@@ -61,10 +63,71 @@ class AuthState extends Equatable {
 }
 
 class AuthNotifier extends Notifier<AuthState> {
+  bool _switchingViewSession = false;
+
   @override
   AuthState build() {
+    ref.listen<ViewSessionCredentials?>(viewSessionProvider, (previous, next) {
+      if (previous != null && next == null && !_switchingViewSession) {
+        _onViewSessionEnded();
+      }
+    });
     Future.microtask(_restoreSession);
     return const AuthState();
+  }
+
+  Future<void> _onViewSessionEnded() async {
+    await refreshProfile();
+    state = state.copyWith(noticeMessage: 'The shop view session has ended.');
+  }
+
+  Future<String?> enterViewSession(String shopId) async {
+    final repo = ref.read(authRepositoryProvider);
+    final sessions = ref.read(viewSessionProvider.notifier);
+    _switchingViewSession = true;
+    try {
+      final grant = await repo.startShopViewSession(shopId);
+      sessions.start(
+        ViewSessionCredentials(
+          token: grant.token,
+          shopId: grant.shopId,
+          expiresAt: grant.expiresAt,
+        ),
+      );
+      final profile = await repo.fetchProfile();
+      if (!profile.user.isViewSession) {
+        sessions.clear();
+        await refreshProfile();
+        return 'The shop account could not be opened. Please try again.';
+      }
+      state = state.copyWith(user: profile.user, shop: profile.shop);
+      return null;
+    } on AppException catch (e) {
+      sessions.clear();
+      return e.message;
+    } catch (e) {
+      sessions.clear();
+      return AppException.describe(e);
+    } finally {
+      _switchingViewSession = false;
+    }
+  }
+
+  Future<void> exitViewSession({bool notifyServer = true}) async {
+    if (ref.read(viewSessionProvider) == null) return;
+    _switchingViewSession = true;
+    try {
+      if (notifyServer) {
+        try {
+          await ref.read(authRepositoryProvider).endShopViewSession();
+        } catch (_) {}
+      }
+      ref.read(viewSessionProvider.notifier).clear();
+      ref.read(appCacheServiceProvider).clearAll();
+      await refreshProfile();
+    } finally {
+      _switchingViewSession = false;
+    }
   }
 
   Future<void> _restoreSession() async {
@@ -182,11 +245,35 @@ class AuthNotifier extends Notifier<AuthState> {
   Future<bool> refreshProfile() async {
     try {
       final profile = await ref.read(authRepositoryProvider).fetchProfile();
-      state = state.copyWith(user: profile.user, shop: profile.shop);
+      state = AuthState(
+        isInitializing: false,
+        user: profile.user,
+        shop: profile.shop,
+        noticeMessage: state.noticeMessage,
+      );
       return true;
     } catch (_) {
       return false;
     }
+  }
+
+  Future<String?> completePasswordSetup({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final error = await changePassword(
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+    );
+    if (error != null) return error;
+    final refreshed = await refreshProfile();
+    if (!refreshed) {
+      final user = state.user;
+      if (user != null) {
+        state = state.copyWith(user: user.copyWith(mustChangePassword: false));
+      }
+    }
+    return null;
   }
 
   void setShop(ShopModel shop) {

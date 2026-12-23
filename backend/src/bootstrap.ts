@@ -149,6 +149,7 @@ export async function createConfiguredExpressApp(): Promise<Express> {
       'X-Key-Id',
       'X-Timestamp',
       'X-Auth-Token',
+      'X-View-Session',
     ],
     exposedHeaders: ['X-Encrypted', 'X-Request-Id', 'Retry-After'],
     maxAge: 600,

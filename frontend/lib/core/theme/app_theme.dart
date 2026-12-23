@@ -21,21 +21,34 @@ class AppTheme {
       onError: AppColors.textOnPrimary,
     );
 
+    final noBorder = OutlineInputBorder(
+      borderRadius: AppRadius.mdAll,
+      borderSide: const BorderSide(color: Colors.transparent),
+    );
+
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColors.background,
       textTheme: AppFonts.textTheme,
+      splashFactory: InkRipple.splashFactory,
+      hoverColor: AppColors.hover,
+      highlightColor: Colors.transparent,
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: AppColors.primary,
+        selectionColor: AppColors.primary.withValues(alpha: 0.18),
+        selectionHandleColor: AppColors.primary,
+      ),
       dividerTheme: const DividerThemeData(
         color: AppColors.divider,
         thickness: 1,
         space: 1,
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.background,
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
-        scrolledUnderElevation: 0.5,
+        scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: AppFonts.sectionTitle,
         surfaceTintColor: Colors.transparent,
@@ -45,25 +58,20 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.lgAll,
-          side: const BorderSide(color: AppColors.border),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.lgAll),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.surface,
+        fillColor: AppColors.surfaceSunken,
+        hoverColor: AppColors.hover,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
-          vertical: 14,
+          vertical: 15,
         ),
         hintStyle: AppFonts.text.copyWith(color: AppColors.textMuted),
         labelStyle: AppFonts.text.copyWith(color: AppColors.textSecondary),
         errorStyle: AppFonts.hint.copyWith(color: AppColors.error),
-        border: OutlineInputBorder(
-          borderRadius: AppRadius.mdAll,
-          borderSide: const BorderSide(color: AppColors.border),
-        ),
+        border: noBorder,
         enabledBorder: OutlineInputBorder(
           borderRadius: AppRadius.mdAll,
           borderSide: const BorderSide(color: AppColors.border),
@@ -72,7 +80,7 @@ class AppTheme {
           borderRadius: AppRadius.mdAll,
           borderSide: const BorderSide(
             color: AppColors.borderFocus,
-            width: 1.5,
+            width: 1.6,
           ),
         ),
         errorBorder: OutlineInputBorder(
@@ -81,12 +89,9 @@ class AppTheme {
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: AppRadius.mdAll,
-          borderSide: const BorderSide(color: AppColors.error, width: 1.5),
+          borderSide: const BorderSide(color: AppColors.error, width: 1.6),
         ),
-        disabledBorder: OutlineInputBorder(
-          borderRadius: AppRadius.mdAll,
-          borderSide: const BorderSide(color: AppColors.border),
-        ),
+        disabledBorder: noBorder,
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: AppColors.surface,
@@ -95,17 +100,66 @@ class AppTheme {
         titleTextStyle: AppFonts.sectionTitle,
         contentTextStyle: AppFonts.text,
       ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        showDragHandle: false,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.xxl),
+          ),
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 10,
+        shadowColor: const Color(0x330E2A1F),
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.lgAll),
+        textStyle: AppFonts.text,
+      ),
+      checkboxTheme: CheckboxThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+        side: const BorderSide(color: AppColors.borderStrong, width: 1.5),
+        fillColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.primary
+              : AppColors.surface,
+        ),
+        checkColor: WidgetStateProperty.all(AppColors.textOnPrimary),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.all(AppColors.surface),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.primary
+              : AppColors.borderStrong,
+        ),
+        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+      ),
+      radioTheme: RadioThemeData(
+        fillColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.primary
+              : AppColors.borderStrong,
+        ),
+      ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
           color: AppColors.secondary,
           borderRadius: AppRadius.smAll,
         ),
         textStyle: AppFonts.hint.copyWith(color: AppColors.textOnPrimary),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       ),
       scrollbarTheme: ScrollbarThemeData(
         thumbColor: WidgetStateProperty.all(AppColors.disabled),
         radius: const Radius.circular(AppRadius.pill),
         thickness: WidgetStateProperty.all(6),
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: AppColors.primary,
+        linearTrackColor: AppColors.primarySurface,
       ),
     );
   }

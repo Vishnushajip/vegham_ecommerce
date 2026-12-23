@@ -13,6 +13,7 @@ import 'package:vegham_ecommerce/features/shop/dashboard/shop_dashboard_view.dar
 import 'package:vegham_ecommerce/features/shop/orders/repositories/orders_repository.dart';
 import 'package:vegham_ecommerce/features/shop/orders/shop_orders_view.dart';
 import 'package:vegham_ecommerce/features/shop/products/viewmodels/products_viewmodel.dart';
+import 'package:vegham_ecommerce/features/shop/products/views/shop_products_view.dart';
 import 'package:vegham_ecommerce/features/shop/staff/repositories/staff_repository.dart';
 import 'package:vegham_ecommerce/features/shop/staff/shop_staff_view.dart';
 import 'package:vegham_ecommerce/services/api/api_client.dart';
@@ -54,6 +55,37 @@ const _storeKeeper = AppUser(
   shopId: 'shop-a',
   staffRole: 'Store Keeper',
   allowedPages: [ShopPage.dashboard, ShopPage.products],
+  permissions: [
+    'dashboard.view',
+    'products.view',
+    'products.create',
+    'products.edit',
+    'products.delete',
+    'products.activate',
+    'products.deactivate',
+  ],
+);
+
+final _viewer = AppUser(
+  uid: 'owner-a',
+  email: 'owner@example.com',
+  name: 'Mohammed Rafi',
+  mobileNumber: '',
+  role: UserRole.shopOwner,
+  shopId: 'shop-a',
+  permissions: const [
+    'dashboard.view',
+    'orders.view',
+    'products.view',
+    'customers.view',
+    'analytics.view',
+  ],
+  viewSession: ViewSessionInfo(
+    shopId: 'shop-a',
+    shopName: 'Malabar Fresh Mart',
+    adminName: 'Platform Admin',
+    expiresAt: DateTime(2030),
+  ),
 );
 
 OrderModel _order(int n, {String customer = 'Anjali Nair'}) => OrderModel(
@@ -119,12 +151,16 @@ class _FakeOrders implements OrdersRepository {
   int ordersCalls = 0;
 
   @override
-  Future<ShopAnalyticsModel> fetchAnalytics({int days = 7}) async => _analytics;
+  Future<ShopAnalyticsModel> fetchAnalytics({
+    int days = 7,
+    String? shopId,
+  }) async => _analytics;
 
   @override
   Future<PaginatedPayload<OrderModel>> fetchOrders({
     String? customerId,
     String? orderNumber,
+    String? shopId,
     String? cursor,
     int limit = 20,
   }) async {
@@ -144,6 +180,7 @@ class _FakeCustomers implements CustomersRepository {
   Future<PaginatedPayload<CustomerModel>> fetchCustomers({
     String? search,
     bool? isOnline,
+    String? shopId,
     String? cursor,
     int limit = 20,
   }) async {
@@ -254,6 +291,9 @@ class _FakeProducts extends ProductsNotifier {
 
   @override
   Future<void> refresh() async {}
+
+  @override
+  void scopeToShop(String? shopId) {}
 }
 
 Widget _host(
@@ -302,8 +342,10 @@ void main() {
         await _settle(tester);
 
         expect(tester.takeException(), isNull);
-        expect(find.textContaining('Mohammed'), findsOneWidget);
+        expect(find.text('Dashboard'), findsOneWidget);
+        expect(find.textContaining('Your shop today'), findsOneWidget);
         expect(find.text("Today's sales"), findsOneWidget);
+        expect(find.text('At a glance'), findsOneWidget);
         expect(find.text('Sales this week'), findsOneWidget);
         expect(find.text('Payment methods'), findsOneWidget);
         expect(find.text('Customers online'), findsOneWidget);
@@ -402,5 +444,53 @@ void main() {
     expect(find.text('Add product'), findsOneWidget);
     expect(customers.calls, 0);
     expect(orders.ordersCalls, 0);
+  });
+
+  for (final width in [360.0, 1440.0]) {
+    testWidgets('owners manage products at ${width.toInt()}px', (tester) async {
+      await _setWidth(tester, width);
+      await tester.pumpWidget(_host(const ShopProductsView(shop: _shop)));
+      await _settle(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Alphonso Mangoes'), findsOneWidget);
+      expect(find.text('Add product'), findsOneWidget);
+      expect(find.byTooltip('Delete'), findsOneWidget);
+      expect(find.byType(Switch), findsOneWidget);
+    });
+
+    testWidgets('a shop view session is read-only at ${width.toInt()}px', (
+      tester,
+    ) async {
+      await _setWidth(tester, width);
+      await tester.pumpWidget(
+        _host(const ShopProductsView(shop: _shop), user: _viewer),
+      );
+      await _settle(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Alphonso Mangoes'), findsOneWidget);
+      expect(find.text('Read-only view of the catalogue'), findsOneWidget);
+      expect(find.text('Add product'), findsNothing);
+      expect(find.byTooltip('Delete'), findsNothing);
+      expect(find.byTooltip('Edit'), findsNothing);
+      expect(find.byType(Switch), findsNothing);
+      expect(find.text('Available'), findsWidgets);
+    });
+  }
+
+  testWidgets('the dashboard names the shop during a view session', (
+    tester,
+  ) async {
+    await _setWidth(tester, 1440);
+    await tester.pumpWidget(
+      _host(const ShopDashboardView(shop: _shop), user: _viewer),
+    );
+    await _settle(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Malabar Fresh Mart'), findsWidgets);
+    expect(find.textContaining('Read-only view'), findsOneWidget);
+    expect(find.text('Add product'), findsNothing);
   });
 }

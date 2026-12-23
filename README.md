@@ -147,64 +147,26 @@ firebase emulators:start --only auth,firestore,storage,functions,hosting --proje
   `http://localhost:5000/admin/login` (admin). The app shows "Running in emulator mode" and stays on the
   emulators across reloads.
 
-### Production Builds
-```bash
-# 1. Build backend (TypeScript -> dist/)
 cd backend
 npm run lint
 npm test
 npm run build
 cd ..
 
-# 2. Build Flutter WebAssembly (mandatory for web)
 cd frontend
 flutter test
 flutter build web --wasm --release
 cd ..
 
-# 3. Android Release APK (optional mobile build)
 cd frontend
 flutter build apk --release
 cd ..
-```
 
-### Firebase Deployment
-```bash
-# Full deploy (rules, indexes, storage, backend functions, and hosting)
+
 firebase deploy --only firestore:rules,firestore:indexes,storage,functions,hosting --project vegham-904ee
 
-# If a machine hits the default 10s Functions discovery timeout:
-# PowerShell: $env:FUNCTIONS_DISCOVERY_TIMEOUT="60"; firebase deploy --only firestore:rules,firestore:indexes,storage,functions,hosting --project vegham-904ee
-# Bash/macOS/Linux: FUNCTIONS_DISCOVERY_TIMEOUT=60 firebase deploy --only firestore:rules,firestore:indexes,storage,functions,hosting --project vegham-904ee
-
-# Hosting-only deploy (after rebuilding frontend/build/web or changing firebase.json headers)
 firebase deploy --only hosting --project vegham-904ee
-```
 
-## Test Login Credentials
 
-Assessment accounts exist for each role. Their passwords are shared privately with reviewers and are never
-committed to this repository.
 
-| Role | Sign-in | URL |
-| --- | --- | --- |
-| Admin | username `admin` (or `admin@vegham.demo`) | `https://vegham-904ee.web.app/admin/login` |
-| Approved shop owner (Malabar Fresh Mart) | email `irfan.malabar@gmail.com` | `https://vegham-904ee.web.app/login` |
-| Employee (custom role) | username created under Staff & Roles | `https://vegham-904ee.web.app/login` |
-
-### Staff / role-based users (IAM style)
-The shop owner creates staff under **Staff & Roles**, picks a username, and chooses exactly which pages
-that person can open: Dashboard, Purchases, Products, Customers, Analytics, Profile, Settings.
-Staff sign in at `/login` with their **username** (no email needed) and only see their assigned pages.
-The owner can edit pages, change the username or password, generate a new password, suspend or delete.
-Staff can never open Staff & Roles. Staff change their own password from the account menu.
-
-After `npm run seed:demo`, each shop gets these logins (password = the `SEED_STAFF_PASSWORD` you used;
-`<shop>` is the first word of the shop id, e.g. `malabar` for `shop-malabar-fresh-mart`):
-
-| Role | Username | Pages |
-| --- | --- | --- |
-| Branch Manager | `manager.<shop>` | Dashboard, Purchases, Products, Customers, Analytics |
-| Cashier | `cashier.<shop>` | Purchases, Analytics |
-| Store Keeper | `stock.<shop>` | Dashboard, Products |
 

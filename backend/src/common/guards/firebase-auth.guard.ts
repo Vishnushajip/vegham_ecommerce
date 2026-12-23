@@ -9,16 +9,21 @@ import { Request } from 'express';
 import {
   ALLOW_PENDING_PASSWORD_KEY,
   IS_PUBLIC_KEY,
+  VIEW_SESSION_CONTROL_KEY,
 } from '../decorators/auth.decorators';
 import {
   AccountStatus,
   COLLECTIONS,
   UserRole,
+  VIEW_SESSION_HEADER,
 } from '../constants/domain.constants';
 import { FirebaseAdminService } from '../../infrastructure/firebase/firebase-admin.service';
 import { AppException } from '../utils/helpers';
 import { AuthUser } from '../types/api.types';
 import { AccessResolverService } from '../../modules/iam/access-resolver.service';
+import { ViewSessionsService } from '../../modules/view-sessions/view-sessions.service';
+
+const READ_METHODS = new Set(['GET', 'HEAD']);
 
 interface AuthenticatedRequest extends Request {
   user?: AuthUser;
@@ -30,6 +35,7 @@ export class FirebaseAuthGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly firebase: FirebaseAdminService,
     private readonly access: AccessResolverService,
+    private readonly viewSessions: ViewSessionsService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -129,6 +135,22 @@ export class FirebaseAuthGuard implements CanActivate {
         'Please set a new password before continuing.',
         HttpStatus.FORBIDDEN,
       );
+    }
+
+    const viewToken = request.header(VIEW_SESSION_HEADER);
+    const controlsViewSession = this.reflector.getAllAndOverride<boolean>(
+      VIEW_SESSION_CONTROL_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    if (viewToken && !controlsViewSession) {
+      request.user = await this.viewSessions.impersonate(request.user, viewToken);
+      if (!READ_METHODS.has(request.method.toUpperCase())) {
+        throw new AppException(
+          'VIEW_ONLY_SESSION',
+          'This is a read-only view of the shop. Changes are disabled.',
+          HttpStatus.FORBIDDEN,
+        );
+      }
     }
 
     return true;

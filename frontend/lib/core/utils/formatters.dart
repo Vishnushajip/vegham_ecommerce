@@ -6,6 +6,7 @@ class AppFormatters {
   static final DateFormat _dateTime = DateFormat('d MMM yyyy, h:mm a');
   static final DateFormat _date = DateFormat('d MMM yyyy');
   static final DateFormat _time = DateFormat('h:mm a');
+  static final DateFormat _longDate = DateFormat('EEEE, d MMMM');
   static final NumberFormat _compact = NumberFormat.compactCurrency(
     locale: 'en_IN',
     symbol: '₹',
@@ -47,6 +48,15 @@ class AppFormatters {
   static String time(DateTime? value) =>
       value == null ? '—' : _time.format(value);
 
+  static String longDate(DateTime value) => _longDate.format(value);
+
+  static String countdown(Duration value) {
+    final clamped = value.isNegative ? Duration.zero : value;
+    final minutes = clamped.inMinutes.toString().padLeft(2, '0');
+    final seconds = (clamped.inSeconds % 60).toString().padLeft(2, '0');
+    return '$minutes:$seconds';
+  }
+
   static String relative(DateTime? value, {DateTime? now}) {
     if (value == null) return '—';
     final diff = (now ?? DateTime.now()).difference(value);
@@ -55,6 +65,20 @@ class AppFormatters {
     if (diff.inHours < 24) return '${diff.inHours} hr ago';
     if (diff.inDays < 7) return '${diff.inDays} d ago';
     return date(value);
+  }
+
+  static String initials(String name, {String fallback = ''}) {
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) {
+      final source = fallback.trim();
+      return source.isEmpty ? 'U' : source[0].toUpperCase();
+    }
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 
   static String percentChange(double? value) {

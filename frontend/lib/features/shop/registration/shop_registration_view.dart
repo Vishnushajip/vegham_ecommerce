@@ -15,14 +15,17 @@ import '../../../core/widgets/dropdowns/app_dropdown.dart';
 import '../../../core/widgets/inputs/app_text_field.dart';
 import '../../../core/widgets/layouts/app_layout_widgets.dart';
 import '../../../core/widgets/layouts/app_profile_menu.dart';
+import '../../../core/widgets/layouts/app_shell_navigation.dart';
 import '../../../core/widgets/motion/app_fade_in.dart';
 import '../../../services/location/location_service.dart';
 import '../../../services/storage/image_upload_service.dart';
 import '../../admin/shops/repositories/shop_repository.dart';
 import '../../auth/viewmodels/auth_viewmodel.dart';
 import '../../shared/repositories/category_repository.dart';
-import '../widgets/shop_insight_widgets.dart';
+import '../../../core/widgets/layouts/app_insight_widgets.dart';
 import '../../../core/errors/app_exception.dart';
+
+import '../../../core/widgets/icons/app_icon.dart';
 
 class ShopRegistrationView extends ConsumerStatefulWidget {
   const ShopRegistrationView({super.key});
@@ -141,7 +144,7 @@ class _ShopRegistrationViewState extends ConsumerState<ShopRegistrationView> {
         'categoryId': _categoryId,
         'address': _address.text.trim(),
         'deliveryZone': _deliveryZone,
-        if (photoPath != null) 'photographPath': photoPath,
+        'photographPath': ?photoPath,
         'latitude': _latitude,
         'longitude': _longitude,
       });
@@ -175,21 +178,19 @@ class _ShopRegistrationViewState extends ConsumerState<ShopRegistrationView> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        titleSpacing: AppSpacing.md,
-        title: const AppBrandMark(size: 32),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: AppSpacing.sm),
-            child: AppProfileMenuButton(
-              name: user?.name ?? 'Shop owner',
-              email: user?.email ?? '',
-              roleLabel: 'Shop owner',
-              compact: true,
-              onLogout: () => ref.read(authProvider.notifier).logout(),
-            ),
+      appBar: AppMobileTopBar(
+        title: 'Register your shop',
+        subtitle: 'Vegham Partner',
+        trailing: AppProfileMenuButton(
+          profile: AppProfileInfo(
+            name: user?.name ?? 'Shop owner',
+            email: user?.email ?? '',
+            roleLabel: 'Shop Owner',
+            phone: user?.mobileNumber,
           ),
-        ],
+          compact: true,
+          onLogout: () => ref.read(authProvider.notifier).logout(),
+        ),
       ),
       body: SingleChildScrollView(
         child: AppContentContainer(
@@ -204,10 +205,12 @@ class _ShopRegistrationViewState extends ConsumerState<ShopRegistrationView> {
                     title: 'Register your shop',
                     subtitle:
                         'An admin reviews every new shop before it goes live.',
+                    icon: AppIcons.shop,
                   ),
                   SizedBox(height: gap + AppSpacing.xs),
-                  ShopSectionCard(
+                  AppSectionCard(
                     title: 'Shop',
+                    icon: AppIcons.shopLocation,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -255,8 +258,10 @@ class _ShopRegistrationViewState extends ConsumerState<ShopRegistrationView> {
                     ),
                   ),
                   SizedBox(height: gap),
-                  ShopSectionCard(
+                  AppSectionCard(
                     title: 'Contact',
+                    icon: AppIcons.phone,
+                    tone: AppTone.sky,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -290,8 +295,10 @@ class _ShopRegistrationViewState extends ConsumerState<ShopRegistrationView> {
                     ),
                   ),
                   SizedBox(height: gap),
-                  ShopSectionCard(
+                  AppSectionCard(
                     title: 'Location',
+                    icon: AppIcons.location,
+                    tone: AppTone.amber,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -357,10 +364,7 @@ class _PhotoPicker extends StatelessWidget {
               height: 72,
               color: AppColors.surfaceMuted,
               child: bytes == null
-                  ? const Icon(
-                      Icons.add_a_photo_outlined,
-                      color: AppColors.icon,
-                    )
+                  ? const AppIcon(AppIcons.camera, color: AppColors.icon)
                   : Image.memory(bytes!, fit: BoxFit.cover),
             ),
           ),
@@ -428,8 +432,8 @@ class _LocationRow extends StatelessWidget {
                   : AppColors.surfaceMuted,
               borderRadius: AppRadius.smAll,
             ),
-            child: Icon(
-              hasLocation ? Icons.check_rounded : Icons.my_location_rounded,
+            child: AppIcon(
+              hasLocation ? AppIcons.check : AppIcons.myLocation,
               size: 20,
               color: hasLocation ? AppColors.success : AppColors.icon,
             ),

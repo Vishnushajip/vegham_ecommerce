@@ -245,10 +245,16 @@ class OrdersRepository {
 
   final ApiClient _apiClient;
 
-  Future<ShopAnalyticsModel> fetchAnalytics({int days = 7}) async {
+  Future<ShopAnalyticsModel> fetchAnalytics({
+    int days = 7,
+    String? shopId,
+  }) async {
     final res = await _apiClient.get(
       '/orders/analytics',
-      queryParameters: {'days': days},
+      queryParameters: {
+        'days': days,
+        if (shopId != null && shopId.isNotEmpty) 'shopId': shopId,
+      },
     );
     return ShopAnalyticsModel.fromJson(res['data'] as Map<String, dynamic>);
   }
@@ -256,10 +262,12 @@ class OrdersRepository {
   Future<PaginatedPayload<OrderModel>> fetchOrders({
     String? customerId,
     String? orderNumber,
+    String? shopId,
     String? cursor,
     int limit = 20,
   }) async {
     final params = <String, dynamic>{'limit': limit};
+    if (shopId != null && shopId.isNotEmpty) params['shopId'] = shopId;
     if (customerId != null && customerId.isNotEmpty) {
       params['customerId'] = customerId;
     }

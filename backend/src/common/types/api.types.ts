@@ -10,6 +10,14 @@ export interface AssignedRoleSummary {
   name: string;
 }
 
+export interface ViewSessionContext {
+  shopId: string;
+  shopName: string;
+  adminUid: string;
+  adminName: string;
+  expiresAt: string;
+}
+
 export interface AuthUser {
   uid: string;
   email: string;
@@ -27,6 +35,7 @@ export interface AuthUser {
   isSuperAdmin?: boolean;
   mustChangePassword?: boolean;
   authTime?: number;
+  viewSession?: ViewSessionContext;
 }
 
 export interface ApiSuccessResponse<T> {

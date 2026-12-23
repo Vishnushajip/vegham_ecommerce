@@ -6,7 +6,10 @@ import '../../config/app_config.dart';
 import '../../responsive/app_breakpoints.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_fonts.dart';
+import '../../theme/app_motion.dart';
 import '../../theme/app_tokens.dart';
+
+import '../icons/app_icon.dart';
 
 class AppResponsiveGrid extends StatelessWidget {
   const AppResponsiveGrid({
@@ -15,12 +18,14 @@ class AppResponsiveGrid extends StatelessWidget {
     this.minItemWidth = 280,
     this.maxColumns = 4,
     this.spacing,
+    this.equalHeightRows = false,
   });
 
   final List<Widget> children;
   final double minItemWidth;
   final int maxColumns;
   final double? spacing;
+  final bool equalHeightRows;
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +40,34 @@ class AppResponsiveGrid extends StatelessWidget {
           maxColumns,
         );
         final itemWidth = (width - gap * (columns - 1)) / columns;
+        if (equalHeightRows && columns > 1) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (
+                var start = 0;
+                start < children.length;
+                start += columns
+              ) ...[
+                if (start > 0) SizedBox(height: gap),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = start; i < start + columns; i++) ...[
+                        if (i > start) SizedBox(width: gap),
+                        SizedBox(
+                          width: itemWidth,
+                          child: i < children.length ? children[i] : null,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          );
+        }
         return Wrap(
           spacing: gap,
           runSpacing: gap,
@@ -139,27 +172,44 @@ class AppPageHeader extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.trailing,
+    this.icon,
+    this.tone = AppTone.mint,
     this.inlineTrailingOnMobile = false,
   });
 
   final String title;
   final String? subtitle;
   final Widget? trailing;
+  final AppIconData? icon;
+  final AppTone tone;
   final bool inlineTrailingOnMobile;
 
   @override
   Widget build(BuildContext context) {
     final isMobile = AppBreakpoints.isMobile(context);
-    final headingBlock = Column(
+    final titleStyle = isMobile
+        ? AppFonts.title.copyWith(fontSize: 22)
+        : AppFonts.title;
+    final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Text(title, style: AppFonts.title),
+        Text(title, style: titleStyle),
         if (subtitle != null) ...[
           const SizedBox(height: 4),
           Text(subtitle!, style: AppFonts.subtitle),
         ],
       ],
     );
+    final headingBlock = icon == null
+        ? text
+        : Row(
+            children: [
+              AppIconBubble(icon: icon!, tone: tone, size: isMobile ? 44 : 50),
+              const SizedBox(width: AppSpacing.sm),
+              Flexible(child: text),
+            ],
+          );
 
     if (isMobile && trailing != null && !inlineTrailingOnMobile) {
       return Column(
@@ -193,7 +243,7 @@ class AppCachedImage extends StatelessWidget {
     this.width,
     this.height,
     this.borderRadius,
-    this.placeholderIcon = Icons.storefront_outlined,
+    this.placeholderIcon = AppIcons.shop,
   });
 
   final String? storagePath;
@@ -201,7 +251,7 @@ class AppCachedImage extends StatelessWidget {
   final double? width;
   final double? height;
   final BorderRadius? borderRadius;
-  final IconData placeholderIcon;
+  final AppIconData placeholderIcon;
 
   String? _resolveUrl() {
     if (storagePath == null || storagePath!.isEmpty) {
@@ -237,7 +287,7 @@ class AppCachedImage extends StatelessWidget {
           width: width,
           height: height,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _placeholder(),
+          errorBuilder: (_, _, _) => _placeholder(),
           loadingBuilder: (context, child, progress) {
             if (progress == null) return child;
             return _placeholder();
@@ -253,12 +303,77 @@ class AppCachedImage extends StatelessWidget {
   }
 
   Widget _placeholder() {
+    final dimension = [width, height].whereType<double>().fold<double>(
+      56,
+      (smallest, value) => value < smallest ? value : smallest,
+    );
     return Container(
       width: width,
       height: height,
-      color: AppColors.surfaceMuted,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [AppColors.surfaceMuted, AppColors.backgroundTint],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
       alignment: Alignment.center,
-      child: Icon(placeholderIcon, color: AppColors.textMuted, size: 28),
+      child: AppIcon(placeholderIcon, size: (dimension * 0.5).clamp(16, 44)),
+    );
+  }
+}
+
+class AppCard extends StatefulWidget {
+  const AppCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(AppSpacing.lg),
+    this.onTap,
+    this.color = AppColors.surface,
+    this.radius,
+    this.gradient,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final VoidCallback? onTap;
+  final Color color;
+  final BorderRadius? radius;
+  final Gradient? gradient;
+
+  @override
+  State<AppCard> createState() => _AppCardState();
+}
+
+class _AppCardState extends State<AppCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = widget.radius ?? AppRadius.lgAll;
+    final interactive = widget.onTap != null;
+    final lifted = interactive && _hovered;
+    return AnimatedContainer(
+      duration: AppMotion.of(context, AppMotion.state),
+      curve: AppMotion.enter,
+      transform: Matrix4.translationValues(0, lifted ? -3 : 0, 0),
+      decoration: BoxDecoration(
+        color: widget.gradient == null ? widget.color : null,
+        gradient: widget.gradient,
+        borderRadius: radius,
+        boxShadow: lifted ? AppColors.raisedShadow : AppColors.softShadow,
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: widget.onTap,
+          onHover: interactive
+              ? (value) => setState(() => _hovered = value)
+              : null,
+          child: Padding(padding: widget.padding, child: widget.child),
+        ),
+      ),
     );
   }
 }

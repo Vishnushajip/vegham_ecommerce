@@ -1,25 +1,25 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vegham_ecommerce/core/theme/app_theme.dart';
 import 'package:vegham_ecommerce/core/widgets/inputs/app_text_field.dart';
+import 'package:vegham_ecommerce/core/widgets/layouts/app_profile_menu.dart';
 import 'package:vegham_ecommerce/core/widgets/loaders/app_splash.dart';
+import 'package:vegham_ecommerce/features/admin/analytics/views/admin_analytics_view.dart';
 import 'package:vegham_ecommerce/features/admin/dashboard/admin_dashboard_view.dart';
 import 'package:vegham_ecommerce/features/admin/shell/admin_shell.dart';
+import 'package:vegham_ecommerce/features/admin/shops/views/admin_shop_detail_view.dart';
 import 'package:vegham_ecommerce/features/admin/shops/views/admin_shop_products_view.dart';
 import 'package:vegham_ecommerce/features/admin/shops/views/admin_shops_view.dart';
+import 'package:vegham_ecommerce/features/admin/team/views/admin_team_view.dart';
 import 'package:vegham_ecommerce/features/auth/views/login_view.dart';
 import 'package:vegham_ecommerce/features/auth/views/register_owner_view.dart';
 import 'package:vegham_ecommerce/features/shared/models/domain_models.dart';
-import 'package:vegham_ecommerce/features/shared/views/roles_access_view.dart';
-import 'package:vegham_ecommerce/features/shared/views/settings_view.dart';
 import 'package:vegham_ecommerce/features/shop/analytics/shop_analytics_view.dart';
 import 'package:vegham_ecommerce/features/shop/customers/shop_customers_view.dart';
 import 'package:vegham_ecommerce/features/shop/dashboard/shop_dashboard_view.dart';
-import 'package:vegham_ecommerce/features/shop/dashboard/shop_owner_profile_view.dart';
 import 'package:vegham_ecommerce/features/shop/dashboard/shop_status_view.dart';
 import 'package:vegham_ecommerce/features/shop/orders/shop_orders_view.dart';
 import 'package:vegham_ecommerce/features/shop/products/views/product_form_page.dart';
@@ -52,6 +52,28 @@ Widget adminPage(String location, Widget child) =>
 Widget shopPage(String location, Widget child) =>
     ShopOwnerShell(location: location, child: child);
 
+Future<void> pumpFrames(WidgetTester tester, [int count = 4]) async {
+  for (var i = 0; i < count; i++) {
+    await tester.pump(const Duration(milliseconds: 150));
+  }
+}
+
+Future<void> tapFirstText(WidgetTester tester, List<String> labels) async {
+  for (final label in labels) {
+    final finder = find.text(label);
+    if (finder.evaluate().isNotEmpty) {
+      await tester.tap(finder.first);
+      return;
+    }
+  }
+  fail('None of $labels is on screen');
+}
+
+Future<void> openProfile(WidgetTester tester) async {
+  await tester.tap(find.byType(AppProfileMenuButton).first);
+  await pumpFrames(tester);
+}
+
 final screens = <Screen>[
   Screen(
     'splash',
@@ -67,8 +89,21 @@ final screens = <Screen>[
   Screen('auth_register', () => const RegisterOwnerView()),
   Screen(
     'admin_dashboard',
-    () => adminPage('/admin', AdminDashboardView(onViewShops: () {})),
+    () => adminPage(
+      '/admin',
+      AdminDashboardView(onViewShops: () {}, onViewAnalytics: () {}),
+    ),
     user: admin,
+  ),
+  Screen(
+    'admin_analytics',
+    () => adminPage('/admin/analytics', const AdminAnalyticsView()),
+    user: admin,
+  ),
+  Screen(
+    'admin_analytics_limited',
+    () => adminPage('/admin/analytics', const AdminAnalyticsView()),
+    user: analyst,
   ),
   Screen(
     'admin_shops',
@@ -80,10 +115,8 @@ final screens = <Screen>[
     () => adminPage('/admin/shops', const AdminShopsView()),
     user: admin,
     interact: (tester) async {
-      await tester.tap(find.text('Add shop').first);
-      for (var i = 0; i < 4; i++) {
-        await tester.pump(const Duration(milliseconds: 150));
-      }
+      await tapFirstText(tester, ['Add shop', 'Add']);
+      await pumpFrames(tester);
     },
   ),
   Screen(
@@ -91,10 +124,33 @@ final screens = <Screen>[
     () => adminPage('/admin/shops', const AdminShopsView()),
     user: admin,
     interact: (tester) async {
-      await tester.tap(find.byIcon(Icons.close_rounded).at(1));
-      for (var i = 0; i < 4; i++) {
-        await tester.pump(const Duration(milliseconds: 150));
-      }
+      final reject = find.byTooltip('Reject');
+      await tester.tap(
+        reject.evaluate().isNotEmpty
+            ? reject.first
+            : find.byTooltip('Reject shop').first,
+      );
+      await pumpFrames(tester);
+    },
+  ),
+  Screen(
+    'admin_shop_detail',
+    () => adminPage(
+      '/admin/shops/shop-a',
+      AdminShopDetailView(shopId: 'shop-a', initialShop: shop),
+    ),
+    user: admin,
+  ),
+  Screen(
+    'admin_owner_login_dialog',
+    () => adminPage(
+      '/admin/shops/shop-a',
+      AdminShopDetailView(shopId: 'shop-a', initialShop: shop),
+    ),
+    user: admin,
+    interact: (tester) async {
+      await tester.tap(find.text('Owner sign-in').first);
+      await pumpFrames(tester, 6);
     },
   ),
   Screen(
@@ -106,14 +162,44 @@ final screens = <Screen>[
     user: admin,
   ),
   Screen(
-    'admin_roles',
-    () => adminPage('/admin/roles', const RolesAccessView()),
+    'admin_team',
+    () => adminPage('/admin/team', const AdminTeamView()),
     user: admin,
   ),
   Screen(
-    'admin_settings',
-    () => adminPage('/admin/settings', const SettingsView(isAdmin: true)),
+    'admin_team_roles',
+    () => adminPage('/admin/team', const AdminTeamView()),
     user: admin,
+    interact: (tester) async {
+      await tester.tap(find.text('Roles').first);
+      await pumpFrames(tester);
+    },
+  ),
+  Screen(
+    'admin_role_editor',
+    () => adminPage('/admin/team', const AdminTeamView()),
+    user: admin,
+    interact: (tester) async {
+      await tester.tap(find.text('Roles').first);
+      await pumpFrames(tester);
+      await tapFirstText(tester, ['New role', 'New']);
+      await pumpFrames(tester, 6);
+    },
+  ),
+  Screen(
+    'admin_member_form',
+    () => adminPage('/admin/team', const AdminTeamView()),
+    user: admin,
+    interact: (tester) async {
+      await tapFirstText(tester, ['Add member', 'Add']);
+      await pumpFrames(tester, 6);
+    },
+  ),
+  Screen(
+    'admin_profile_panel',
+    () => adminPage('/admin/team', const AdminTeamView()),
+    user: admin,
+    interact: openProfile,
   ),
   Screen(
     'shop_dashboard',
@@ -209,21 +295,28 @@ final screens = <Screen>[
         await tester.ensureVisible(tile);
         await tester.pump();
         await tester.tap(tile);
+        await tester.pump(const Duration(milliseconds: 400));
       }
       await tester.pump(const Duration(milliseconds: 300));
     },
   ),
   Screen(
-    'shop_profile',
-    () => shopPage('/shop/profile', ShopOwnerProfileView(shop: shop)),
+    'shop_profile_panel',
+    () => shopPage('/shop', ShopDashboardView(shop: shop)),
     user: owner,
     authShop: shop,
+    interact: openProfile,
   ),
   Screen(
-    'shop_settings',
-    () => shopPage('/shop/settings', const SettingsView(isAdmin: false)),
+    'shop_sign_out_dialog',
+    () => shopPage('/shop', ShopDashboardView(shop: shop)),
     user: owner,
     authShop: shop,
+    interact: (tester) async {
+      await openProfile(tester);
+      await tester.tap(find.text('Sign out').last);
+      await pumpFrames(tester, 6);
+    },
   ),
   Screen('shop_registration', () => const ShopRegistrationView(), user: owner),
   Screen(
@@ -237,6 +330,12 @@ final screens = <Screen>[
     () => ShopStatusView(shop: shops[3]),
     user: owner,
     authShop: shops[3],
+  ),
+  Screen(
+    'status_deactivated',
+    () => ShopStatusView(shop: shops[2]),
+    user: owner,
+    authShop: shops[2],
   ),
 ];
 

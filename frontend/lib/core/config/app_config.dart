@@ -36,7 +36,7 @@ class AppConfig {
   static const Duration connectTimeout = Duration(seconds: 15);
   static const Duration receiveTimeout = Duration(seconds: 20);
   static const Duration sendTimeout = Duration(seconds: 30);
-  static const Duration slowNetworkThreshold = Duration(seconds: 8);
+  static const Duration slowNetworkThreshold = Duration(seconds: 12);
   static const int defaultPageSize = 20;
   static const double paginationPrefetchThreshold = 0.80;
   static const int maxUploadBytes = 5 * 1024 * 1024;

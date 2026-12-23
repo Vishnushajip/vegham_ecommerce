@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vegham_ecommerce/core/theme/app_theme.dart';
+import 'package:vegham_ecommerce/core/widgets/buttons/app_button.dart';
 import 'package:vegham_ecommerce/core/widgets/inputs/app_text_field.dart';
 import 'package:vegham_ecommerce/features/shop/staff/repositories/staff_repository.dart';
 import 'package:vegham_ecommerce/features/shop/staff/shop_staff_view.dart';
@@ -79,7 +80,7 @@ void main() {
     await _settle(tester);
     expect(find.text('Login created'), findsOneWidget);
 
-    await tester.tap(find.text('Done'));
+    await tester.tap(find.widgetWithText(AppButton, 'Done'));
     await _settle(tester);
 
     expect(find.text('Login created'), findsNothing);

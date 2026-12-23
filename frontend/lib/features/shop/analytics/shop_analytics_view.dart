@@ -15,8 +15,10 @@ import '../../../core/widgets/motion/app_fade_in.dart';
 import '../../../core/widgets/states/app_states.dart';
 import '../orders/repositories/orders_repository.dart';
 import '../orders/widgets/order_widgets.dart';
-import '../widgets/shop_insight_widgets.dart';
+import '../../../core/widgets/layouts/app_insight_widgets.dart';
 import '../../../core/errors/app_exception.dart';
+
+import '../../../core/widgets/icons/app_icon.dart';
 
 const List<int> _rangeOptions = [7, 30, 90];
 
@@ -51,7 +53,7 @@ class _ShopAnalyticsViewState extends ConsumerState<ShopAnalyticsView> {
       expand: isMobile,
     );
     final refreshButton = AppIconButton(
-      icon: Icons.refresh_rounded,
+      icon: AppIcons.refresh,
       tooltip: 'Refresh',
       onPressed: _refresh,
     );
@@ -66,6 +68,9 @@ class _ShopAnalyticsViewState extends ConsumerState<ShopAnalyticsView> {
             children: [
               AppPageHeader(
                 title: 'Analytics',
+                subtitle: 'Sales, purchases and customers over time',
+                icon: AppIcons.analytics,
+                tone: AppTone.violet,
                 inlineTrailingOnMobile: true,
                 trailing: isMobile
                     ? refreshButton
@@ -140,23 +145,23 @@ class _AnalyticsBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ShopKpiGrid(
+        AppKpiGrid(
           cards: [
-            ShopKpiCard(
+            AppKpiCard(
               label: 'Revenue',
               value: data.rangeSales,
               format: (v) => AppFormatters.compactPrice(v),
-              icon: Icons.account_balance_wallet_rounded,
+              icon: AppIcons.wallet,
               color: AppColors.primary,
               background: AppColors.primarySurface,
               badge: changeBadge(change),
               badgePositive: change == null ? null : change >= 0,
             ),
-            ShopKpiCard(
+            AppKpiCard(
               label: "Today's sales",
               value: data.todaySales,
               format: (v) => AppFormatters.compactPrice(v),
-              icon: Icons.today_rounded,
+              icon: AppIcons.today,
               color: AppColors.success,
               background: AppColors.successSurface,
               badge: todayChange == null
@@ -164,47 +169,48 @@ class _AnalyticsBody extends StatelessWidget {
                   : '${AppFormatters.percentChange(todayChange)} vs yday',
               badgePositive: todayChange == null ? null : todayChange >= 0,
             ),
-            ShopKpiCard(
+            AppKpiCard(
               label: 'Purchases',
               value: data.rangeOrders.toDouble(),
               format: (v) => v.round().toString(),
-              icon: Icons.receipt_long_rounded,
+              icon: AppIcons.receipt,
               color: AppColors.info,
               background: AppColors.infoSurface,
               badge: '${data.totalOrders} all time',
             ),
-            ShopKpiCard(
+            AppKpiCard(
               label: 'Avg. order',
               value: data.averageOrderValue,
               format: (v) => AppFormatters.price(v.round()),
-              icon: Icons.shopping_basket_rounded,
+              icon: AppIcons.basket,
               color: AppColors.warning,
               background: AppColors.warningSurface,
             ),
-            ShopKpiCard(
+            AppKpiCard(
               label: 'New customers',
               value: data.newCustomers.toDouble(),
               format: (v) => v.round().toString(),
-              icon: Icons.person_add_alt_1_rounded,
+              icon: AppIcons.addUser,
               color: AppColors.accent,
               background: AppColors.accentSurface,
               badge: '${data.totalCustomers} total',
             ),
-            ShopKpiCard(
+            AppKpiCard(
               label: 'Total sales',
               value: data.totalSales,
               format: (v) => AppFormatters.compactPrice(v),
-              icon: Icons.savings_rounded,
+              icon: AppIcons.savings,
               color: AppColors.primaryDark,
               background: AppColors.primarySurface,
             ),
           ],
         ),
         SizedBox(height: gap),
-        ShopTwoColumn(
-          primary: ShopSectionCard(
+        AppTwoColumn(
+          primary: AppSectionCard(
             title: 'Sales trend',
             subtitle: 'Last $days days',
+            icon: AppIcons.trendingUp,
             child: data.salesSeries.isEmpty
                 ? const _NoData()
                 : AppAreaChart(
@@ -213,8 +219,11 @@ class _AnalyticsBody extends StatelessWidget {
                     valueFormatter: AppFormatters.compactPrice,
                   ),
           ),
-          secondary: ShopSectionCard(
+          secondary: AppSectionCard(
             title: 'Payment methods',
+            subtitle: 'Last $days days',
+            icon: AppIcons.wallet,
+            tone: AppTone.sky,
             child: paymentData.isEmpty
                 ? const _NoData()
                 : AppDonutChart(
@@ -227,9 +236,11 @@ class _AnalyticsBody extends StatelessWidget {
           ),
         ),
         SizedBox(height: gap),
-        ShopSectionCard(
+        AppSectionCard(
           title: 'Purchases per day',
           subtitle: 'Last $days days',
+          icon: AppIcons.receipt,
+          tone: AppTone.sky,
           child: data.salesSeries.isEmpty
               ? const _NoData()
               : AppBarChart(
@@ -245,12 +256,14 @@ class _AnalyticsBody extends StatelessWidget {
                 ),
         ),
         SizedBox(height: gap),
-        ShopTwoColumn(
+        AppTwoColumn(
           primaryFlex: 1,
           secondaryFlex: 1,
-          primary: ShopSectionCard(
+          primary: AppSectionCard(
             title: 'Top sellers',
             subtitle: 'By revenue',
+            icon: AppIcons.trophy,
+            tone: AppTone.amber,
             child: data.topProducts.isEmpty
                 ? const _NoData()
                 : AppRankedBars(
@@ -266,9 +279,11 @@ class _AnalyticsBody extends StatelessWidget {
                     ],
                   ),
           ),
-          secondary: ShopSectionCard(
+          secondary: AppSectionCard(
             title: 'Best customers',
             subtitle: 'By amount spent',
+            icon: AppIcons.star,
+            tone: AppTone.violet,
             child: data.topCustomers.isEmpty
                 ? const _NoData()
                 : AppRankedBars(

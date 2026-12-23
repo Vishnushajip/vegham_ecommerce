@@ -14,25 +14,38 @@ import '../../../core/widgets/layouts/app_layout_widgets.dart';
 import '../../../core/widgets/loaders/app_loading.dart';
 import '../../../core/widgets/motion/app_fade_in.dart';
 import '../../../core/widgets/states/app_states.dart';
+import '../../../core/errors/app_exception.dart';
+import '../../../core/widgets/icons/app_icon.dart';
+import '../../../core/widgets/layouts/app_insight_widgets.dart';
+import '../../auth/viewmodels/auth_viewmodel.dart';
 import '../../shared/models/domain_models.dart';
 import '../../shared/repositories/category_repository.dart';
-import '../../shop/widgets/shop_insight_widgets.dart';
+import '../analytics/repositories/platform_analytics_repository.dart';
+import '../analytics/viewmodels/admin_analytics_viewmodel.dart';
 import '../shops/viewmodels/admin_shops_viewmodel.dart';
 import 'admin_dashboard_viewmodel.dart';
-import '../../../core/errors/app_exception.dart';
 
 class AdminDashboardView extends ConsumerWidget {
-  const AdminDashboardView({super.key, required this.onViewShops});
+  const AdminDashboardView({
+    super.key,
+    required this.onViewShops,
+    required this.onViewAnalytics,
+  });
 
   final VoidCallback onViewShops;
+  final VoidCallback onViewAnalytics;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final statsAsync = ref.watch(adminDashboardProvider);
+    final user = ref.watch(authProvider.select((state) => state.user));
+    final canAnalytics = user?.can('analytics.view') ?? false;
+    final canShops = user?.can('shops.view') ?? false;
     final isMobile = AppBreakpoints.isMobile(context);
     final gap = isMobile ? AppSpacing.sm : AppSpacing.md;
     Future<void> refresh() {
       ref.invalidate(pendingShopsPreviewProvider);
+      ref.invalidate(platformSummaryProvider);
       return ref.read(adminDashboardProvider.notifier).refresh();
     }
 
@@ -46,26 +59,31 @@ class AdminDashboardView extends ConsumerWidget {
             children: [
               AppPageHeader(
                 title: 'Dashboard',
-                subtitle: AppFormatters.date(DateTime.now()),
+                subtitle: 'Platform overview and shops waiting for you',
+                icon: AppIcons.dashboard,
                 inlineTrailingOnMobile: true,
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     AppIconButton(
-                      icon: Icons.refresh_rounded,
+                      icon: AppIcons.refresh,
                       tooltip: 'Refresh',
                       onPressed: refresh,
                     ),
-                    if (!isMobile) ...[
+                    if (!isMobile && canShops) ...[
                       const SizedBox(width: AppSpacing.xs),
                       AppButton(
                         label: 'Manage shops',
-                        icon: Icons.storefront_rounded,
+                        icon: AppIcons.shop,
                         onPressed: onViewShops,
                       ),
                     ],
                   ],
                 ),
+              ),
+              SizedBox(height: gap),
+              _SalesSummary(
+                onViewAnalytics: canAnalytics ? onViewAnalytics : null,
               ),
               SizedBox(height: gap),
               statsAsync.when(
@@ -89,13 +107,14 @@ class AdminDashboardView extends ConsumerWidget {
                   child: _DashboardBody(
                     stats: stats,
                     gap: gap,
-                    onViewShops: onViewShops,
-                    onReviewPending: () {
-                      ref
-                          .read(adminShopsProvider.notifier)
-                          .setStatus(ShopApprovalStatus.pending.value);
-                      onViewShops();
-                    },
+                    onReviewPending: canShops
+                        ? () {
+                            ref
+                                .read(adminShopsProvider.notifier)
+                                .setStatus(ShopApprovalStatus.pending.value);
+                            onViewShops();
+                          }
+                        : null,
                   ),
                 ),
               ),
@@ -107,18 +126,131 @@ class AdminDashboardView extends ConsumerWidget {
   }
 }
 
+class _SalesSummary extends ConsumerWidget {
+  const _SalesSummary({required this.onViewAnalytics});
+
+  final VoidCallback? onViewAnalytics;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final summary = ref.watch(platformSummaryProvider);
+    return summary.when(
+      loading: () =>
+          const AppSkeletonCards(count: 2, height: 196, minItemWidth: 360),
+      error: (error, _) => AppSectionCard(
+        title: 'Sales',
+        icon: AppIcons.sales,
+        child: AppError(
+          message: AppException.describe(error),
+          onRetry: () => ref.invalidate(platformSummaryProvider),
+        ),
+      ),
+      data: (data) => AppFadeIn(
+        child: AppTwoColumn(
+          primaryFlex: 6,
+          secondaryFlex: 5,
+          equalHeight: true,
+          primary: _SalesHero(summary: data, onViewAnalytics: onViewAnalytics),
+          secondary: _TopShopsCard(
+            shops: data.topShops,
+            onViewAnalytics: onViewAnalytics,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SalesHero extends StatelessWidget {
+  const _SalesHero({required this.summary, required this.onViewAnalytics});
+
+  final PlatformSummaryModel summary;
+  final VoidCallback? onViewAnalytics;
+
+  @override
+  Widget build(BuildContext context) {
+    final change = summary.rangeChangePercent;
+    final days = summary.rangeDays;
+    final trendLabel = change != null
+        ? '${AppFormatters.percentChange(change)} vs previous $days days'
+        : summary.rangeSales > 0
+        ? 'New sales this period'
+        : 'No sales in the last $days days';
+    final trendIcon = change == null
+        ? null
+        : (change >= 0 ? AppIcons.sortUp : AppIcons.sortDown);
+
+    return AppSalesHero(
+      label: 'Total sales · all shops',
+      amount: summary.totalSales,
+      trendLabel: trendLabel,
+      trendIcon: trendIcon,
+      onTap: onViewAnalytics,
+      figures: [
+        AppHeroFigure(
+          label: 'Last $days days',
+          value: AppFormatters.price(summary.rangeSales.round()),
+        ),
+        AppHeroFigure(
+          label: 'Purchases',
+          value: AppFormatters.count(summary.totalOrders),
+        ),
+        AppHeroFigure(
+          label: 'Customers',
+          value: AppFormatters.count(summary.totalCustomers),
+        ),
+      ],
+    );
+  }
+}
+
+class _TopShopsCard extends StatelessWidget {
+  const _TopShopsCard({required this.shops, required this.onViewAnalytics});
+
+  final List<PlatformTopShop> shops;
+  final VoidCallback? onViewAnalytics;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppSectionCard(
+      title: 'Top shops',
+      subtitle: 'By all-time sales',
+      icon: AppIcons.trophy,
+      tone: AppTone.amber,
+      action: onViewAnalytics == null
+          ? null
+          : TextButton(
+              onPressed: onViewAnalytics,
+              child: const Text('Analytics'),
+            ),
+      child: shops.isEmpty
+          ? const AppNoDataMessage(message: 'No shop has made a sale yet.')
+          : AppRankedBars(
+              color: AppColors.primary,
+              data: [
+                for (final shop in shops)
+                  RankedBarDatum(
+                    label: shop.shopName,
+                    value: shop.totalSales,
+                    valueLabel: AppFormatters.compactPrice(shop.totalSales),
+                    caption: '${AppFormatters.count(shop.customers)} customers',
+                  ),
+              ],
+            ),
+    );
+  }
+}
+
 class _DashboardBody extends StatelessWidget {
   const _DashboardBody({
     required this.stats,
     required this.gap,
-    required this.onViewShops,
     required this.onReviewPending,
   });
 
   final DashboardStatsModel stats;
   final double gap;
-  final VoidCallback onViewShops;
-  final VoidCallback onReviewPending;
+  final VoidCallback? onReviewPending;
 
   @override
   Widget build(BuildContext context) {
@@ -133,42 +265,49 @@ class _DashboardBody extends StatelessWidget {
       _MetricCard(
         label: 'Total shops',
         value: stats.totalShops,
-        icon: Icons.store_mall_directory_outlined,
+        icon: AppIcons.shopLocation,
         color: AppColors.primary,
+        background: AppColors.primarySurface,
       ),
       _MetricCard(
         label: 'Active',
         value: stats.activeShops,
         caption: share(stats.activeShops),
-        icon: Icons.verified_outlined,
+        icon: AppIcons.verified,
         color: AppColors.success,
+        background: AppColors.successSurface,
       ),
       _MetricCard(
         label: 'Pending approval',
         value: stats.pendingShops,
         caption: stats.pendingShops > 0 ? 'Needs review' : 'All reviewed',
         captionColor: stats.pendingShops > 0 ? AppColors.warning : null,
-        icon: Icons.pending_actions_outlined,
+        icon: AppIcons.pending,
         color: AppColors.warning,
+        background: AppColors.warningSurface,
         onTap: stats.pendingShops > 0 ? onReviewPending : null,
       ),
       _MetricCard(
         label: 'Rejected',
         value: stats.rejectedShops,
         caption: share(stats.rejectedShops),
-        icon: Icons.block_rounded,
+        icon: AppIcons.blocked,
         color: AppColors.error,
+        background: AppColors.errorSurface,
       ),
       _MetricCard(
         label: 'Products',
         value: stats.totalProducts,
         caption: perShop,
-        icon: Icons.inventory_2_outlined,
+        icon: AppIcons.products,
         color: AppColors.info,
+        background: AppColors.infoSurface,
       ),
     ];
 
-    final pending = _PendingShopsCard(onReviewAll: onReviewPending);
+    final pending = onReviewPending == null
+        ? null
+        : _PendingShopsCard(onReviewAll: onReviewPending!);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -180,28 +319,15 @@ class _DashboardBody extends StatelessWidget {
           children: metrics,
         ),
         SizedBox(height: gap),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            if (constraints.maxWidth >= 900) {
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(flex: 5, child: DashboardCharts(stats: stats)),
-                  SizedBox(width: gap),
-                  Expanded(flex: 6, child: pending),
-                ],
-              );
-            }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                DashboardCharts(stats: stats),
-                SizedBox(height: gap),
-                pending,
-              ],
-            );
-          },
-        ),
+        if (pending == null)
+          DashboardCharts(stats: stats)
+        else
+          AppTwoColumn(
+            primaryFlex: 5,
+            secondaryFlex: 6,
+            primary: DashboardCharts(stats: stats),
+            secondary: pending,
+          ),
       ],
     );
   }
@@ -220,8 +346,10 @@ class _PendingShopsCard extends ConsumerWidget {
         categories.where((c) => c.id == id).map((c) => c.name).firstOrNull ??
         id;
 
-    return ShopSectionCard(
+    return AppSectionCard(
       title: 'Waiting for approval',
+      icon: AppIcons.pending,
+      tone: AppTone.amber,
       action: TextButton(onPressed: onReviewAll, child: const Text('Review')),
       child: pending.when(
         loading: () =>
@@ -256,8 +384,8 @@ class _PendingShopsCard extends ConsumerWidget {
                                 color: AppColors.warningSurface,
                                 borderRadius: AppRadius.smAll,
                               ),
-                              child: const Icon(
-                                Icons.storefront_outlined,
+                              child: const AppIcon(
+                                AppIcons.shop,
                                 size: 18,
                                 color: AppColors.warning,
                               ),
@@ -282,8 +410,8 @@ class _PendingShopsCard extends ConsumerWidget {
                                 ],
                               ),
                             ),
-                            const Icon(
-                              Icons.chevron_right_rounded,
+                            const AppIcon(
+                              AppIcons.chevronRight,
                               size: 20,
                               color: AppColors.icon,
                             ),
@@ -305,6 +433,7 @@ class _MetricCard extends StatelessWidget {
     required this.value,
     required this.icon,
     required this.color,
+    required this.background,
     this.caption = '',
     this.captionColor,
     this.onTap,
@@ -312,8 +441,9 @@ class _MetricCard extends StatelessWidget {
 
   final String label;
   final int value;
-  final IconData icon;
+  final AppIconData icon;
   final Color color;
+  final Color background;
   final String caption;
   final Color? captionColor;
   final VoidCallback? onTap;
@@ -322,58 +452,68 @@ class _MetricCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final reduced = AppMotion.reduced(context);
     final isMobile = AppBreakpoints.isMobile(context);
-    return Material(
-      color: AppColors.surface,
-      borderRadius: AppRadius.lgAll,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: AppRadius.lgAll,
-        child: Container(
-          padding: EdgeInsets.all(isMobile ? AppSpacing.sm : AppSpacing.md),
-          decoration: BoxDecoration(
-            borderRadius: AppRadius.lgAll,
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final bubble = isMobile ? 34.0 : 40.0;
+    return AppCard(
+      onTap: onTap,
+      padding: EdgeInsets.all(isMobile ? AppSpacing.sm + 2 : AppSpacing.md + 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppFonts.note,
-                    ),
-                  ),
-                  Icon(icon, size: 18, color: color),
-                ],
+              Container(
+                width: bubble,
+                height: bubble,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: background,
+                  borderRadius: BorderRadius.circular(bubble * 0.32),
+                ),
+                child: AppIcon(icon, size: bubble * 0.52, color: color),
               ),
-              const SizedBox(height: AppSpacing.xs),
-              TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: value.toDouble()),
-                duration: reduced
-                    ? Duration.zero
-                    : const Duration(milliseconds: 520),
-                curve: Curves.easeOutCubic,
-                builder: (context, v, _) => Text(
-                  AppFormatters.count(v.round()),
-                  style: AppFonts.metricValue.copyWith(
-                    fontSize: isMobile ? 22 : 26,
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppFonts.note.copyWith(
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w600,
+                    height: 1.2,
                   ),
                 ),
               ),
-              const SizedBox(height: 2),
-              Text(
-                caption.isEmpty ? ' ' : caption,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppFonts.hint.copyWith(color: captionColor),
-              ),
+              if (onTap != null)
+                const AppIcon(
+                  AppIcons.chevronRight,
+                  size: 16,
+                  color: AppColors.icon,
+                ),
             ],
           ),
-        ),
+          SizedBox(height: isMobile ? AppSpacing.sm : AppSpacing.md),
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: value.toDouble()),
+            duration: reduced
+                ? Duration.zero
+                : const Duration(milliseconds: 620),
+            curve: Curves.easeOutCubic,
+            builder: (context, v, _) => Text(
+              AppFormatters.count(v.round()),
+              style: AppFonts.metricValue.copyWith(
+                fontSize: isMobile ? 22 : 26,
+              ),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            caption.isEmpty ? ' ' : caption,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppFonts.hint.copyWith(color: captionColor),
+          ),
+        ],
       ),
     );
   }
@@ -393,8 +533,10 @@ class DashboardCharts extends StatelessWidget {
         );
     final inactiveApproved = (approved - stats.activeShops).clamp(0, 999999);
 
-    return AppChartCard(
+    return AppSectionCard(
       title: 'Shops by status',
+      icon: AppIcons.statistics,
+      tone: AppTone.sky,
       child: AppDonutChart(
         size: 170,
         centerValue: AppFormatters.count(stats.totalShops),

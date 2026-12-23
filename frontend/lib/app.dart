@@ -5,6 +5,7 @@ import 'core/config/app_config.dart';
 import 'core/platform/web_loader.dart';
 import 'core/routing/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/loaders/app_splash.dart';
 import 'features/auth/viewmodels/auth_viewmodel.dart';
 
 class VeghamApp extends ConsumerWidget {
@@ -24,6 +25,10 @@ class VeghamApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       routerConfig: router,
+      builder: (context, child) => AppLaunchReveal(
+        ready: !initializing,
+        child: child ?? const SizedBox.shrink(),
+      ),
     );
   }
 }

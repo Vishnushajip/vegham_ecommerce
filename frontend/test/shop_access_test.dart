@@ -58,7 +58,7 @@ void main() {
         '/shop/purchases',
       );
       expect(_staff([ShopPage.analytics]).firstAllowedRoute, '/shop/analytics');
-      expect(_staff(const []).firstAllowedRoute, '/shop/profile');
+      expect(_staff(const []).firstAllowedRoute, ShopPage.noAccessRoute);
     });
 
     test('maps routes to pages for the router guard', () {

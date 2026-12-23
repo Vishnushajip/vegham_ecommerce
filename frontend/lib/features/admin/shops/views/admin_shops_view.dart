@@ -18,11 +18,16 @@ import '../../../../core/widgets/inputs/app_text_field.dart';
 import '../../../../core/widgets/layouts/app_layout_widgets.dart';
 import '../../../../core/widgets/loaders/app_loading.dart';
 import '../../../../core/widgets/states/app_states.dart';
+import '../../../auth/viewmodels/auth_viewmodel.dart';
 import '../../../shared/models/domain_models.dart';
 import '../../../shared/repositories/category_repository.dart';
 import '../viewmodels/admin_shops_viewmodel.dart';
-import 'shop_form_dialog.dart';
+import '../../../shared/widgets/shop_form_dialog.dart';
+import '../widgets/shop_status_badges.dart';
+import 'reject_reason_dialog.dart';
 import '../../../../core/errors/app_exception.dart';
+
+import '../../../../core/widgets/icons/app_icon.dart';
 
 class AdminShopsView extends ConsumerStatefulWidget {
   const AdminShopsView({super.key});
@@ -110,8 +115,9 @@ class _AdminShopsViewState extends ConsumerState<AdminShopsView> {
         AppSnackbar.show(context, 'Shop approved.', isSuccess: true);
       }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         AppSnackbar.show(context, AppException.describe(e), isError: true);
+      }
     }
   }
 
@@ -126,8 +132,9 @@ class _AdminShopsViewState extends ConsumerState<AdminShopsView> {
         AppSnackbar.show(context, 'Shop rejected.', isSuccess: true);
       }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         AppSnackbar.show(context, AppException.describe(e), isError: true);
+      }
     }
   }
 
@@ -153,17 +160,27 @@ class _AdminShopsViewState extends ConsumerState<AdminShopsView> {
         );
       }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         AppSnackbar.show(context, AppException.describe(e), isError: true);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(adminShopsProvider);
+    final user = ref.watch(authProvider.select((auth) => auth.user));
     final categories = (ref.watch(categoriesProvider).valueOrNull ?? []);
     final categoryNames = {for (final c in categories) c.id: c.name};
     final isMobile = AppBreakpoints.isMobile(context);
+    final access = _ShopAccess(
+      canCreate: user?.can('shops.create') ?? false,
+      canEdit: user?.can('shops.edit') ?? false,
+      canApprove: user?.can('shops.approve') ?? false,
+      canReject: user?.can('shops.reject') ?? false,
+      canActivate: user?.can('shops.activate') ?? false,
+      canDeactivate: user?.can('shops.deactivate') ?? false,
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -182,6 +199,8 @@ class _AdminShopsViewState extends ConsumerState<AdminShopsView> {
                 children: [
                   AppPageHeader(
                     title: 'Shops',
+                    subtitle: 'Review, approve and manage every shop',
+                    icon: AppIcons.shopLocation,
                     inlineTrailingOnMobile: true,
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -189,18 +208,20 @@ class _AdminShopsViewState extends ConsumerState<AdminShopsView> {
                         if (tableFits)
                           AppIconButton(
                             icon: _useGridView
-                                ? Icons.table_rows_outlined
-                                : Icons.grid_view_rounded,
+                                ? AppIcons.listView
+                                : AppIcons.gridView,
                             tooltip: _useGridView ? 'Table view' : 'Card view',
                             onPressed: () =>
                                 setState(() => _useGridView = !_useGridView),
                           ),
-                        if (tableFits) const SizedBox(width: AppSpacing.xs),
-                        AppButton(
-                          label: 'Add shop',
-                          icon: Icons.add_rounded,
-                          onPressed: _handleAddShop,
-                        ),
+                        if (tableFits && access.canCreate)
+                          const SizedBox(width: AppSpacing.xs),
+                        if (access.canCreate)
+                          AppButton(
+                            label: isMobile ? 'Add' : 'Add shop',
+                            icon: AppIcons.add,
+                            onPressed: _handleAddShop,
+                          ),
                       ],
                     ),
                   ),
@@ -247,11 +268,15 @@ class _AdminShopsViewState extends ConsumerState<AdminShopsView> {
                               state.approvalStatus != null
                           ? 'No shops match your search or filters.'
                           : 'Registered shops will appear here.',
-                      icon: Icons.storefront_outlined,
+                      icon: AppIcons.shop,
                     )
                   else if (tableFits && !_useGridView)
                     AppFadeIn(
-                      child: _buildDesktopTable(state.items, categoryNames),
+                      child: _buildDesktopTable(
+                        state.items,
+                        categoryNames,
+                        access,
+                      ),
                     )
                   else
                     AppResponsiveGrid(
@@ -264,11 +289,20 @@ class _AdminShopsViewState extends ConsumerState<AdminShopsView> {
                             categoryName:
                                 categoryNames[shop.categoryId] ??
                                 shop.categoryId,
-                            onEdit: () => _handleEditShop(shop),
-                            onApprove: () => _handleApprove(shop),
-                            onReject: () => _handleReject(shop),
-                            onToggleActive: () => _handleToggleActive(shop),
+                            onOpen: () => _openShop(shop),
                             onViewProducts: () => _openShopProducts(shop),
+                            onEdit: access.canEdit
+                                ? () => _handleEditShop(shop)
+                                : null,
+                            onApprove: access.canApprove
+                                ? () => _handleApprove(shop)
+                                : null,
+                            onReject: access.canReject
+                                ? () => _handleReject(shop)
+                                : null,
+                            onToggleActive: access.canToggle(shop)
+                                ? () => _handleToggleActive(shop)
+                                : null,
                           ),
                       ],
                     ),
@@ -291,9 +325,15 @@ class _AdminShopsViewState extends ConsumerState<AdminShopsView> {
     context.go('/admin/shops/${shop.id}/products', extra: shop);
   }
 
+  void _openShop(ShopModel shop) {
+    if (AdminShopsNotifier.isPending(shop.id)) return;
+    context.go('/admin/shops/${shop.id}', extra: shop);
+  }
+
   Widget _buildDesktopTable(
     List<ShopModel> shops,
     Map<String, String> categoryNames,
+    _ShopAccess access,
   ) {
     return AppDataTable(
       rowHeight: 64,
@@ -306,12 +346,8 @@ class _AdminShopsViewState extends ConsumerState<AdminShopsView> {
         AppTableColumn('Actions'),
       ],
       rows: shops.map((shop) {
-        final statusTone = switch (shop.approvalStatus) {
-          ShopApprovalStatus.approved => AppBadgeTone.success,
-          ShopApprovalStatus.pending => AppBadgeTone.warning,
-          ShopApprovalStatus.rejected => AppBadgeTone.error,
-        };
         return DataRow(
+          onSelectChanged: (_) => _openShop(shop),
           cells: [
             DataCell(
               Row(
@@ -355,22 +391,9 @@ class _AdminShopsViewState extends ConsumerState<AdminShopsView> {
             ),
             DataCell(Text(shop.deliveryZone, style: AppFonts.note)),
             DataCell(
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: [
-                  AppStatusBadge(
-                    label: shop.approvalStatus.label,
-                    tone: statusTone,
-                  ),
-                  if (shop.approvalStatus == ShopApprovalStatus.approved)
-                    AppStatusBadge(
-                      label: shop.isActive ? 'Active' : 'Inactive',
-                      tone: shop.isActive
-                          ? AppBadgeTone.info
-                          : AppBadgeTone.neutral,
-                    ),
-                ],
+              ShopStatusBadges(
+                status: shop.approvalStatus,
+                isActive: shop.isActive,
               ),
             ),
             DataCell(
@@ -378,44 +401,56 @@ class _AdminShopsViewState extends ConsumerState<AdminShopsView> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   AppIconButton(
-                    icon: Icons.inventory_2_outlined,
+                    icon: AppIcons.visible,
+                    tooltip: 'View shop',
+                    size: 32,
+                    onPressed: () => _openShop(shop),
+                  ),
+                  const SizedBox(width: 4),
+                  AppIconButton(
+                    icon: AppIcons.products,
                     tooltip: 'Products',
                     size: 32,
                     onPressed: () => _openShopProducts(shop),
                   ),
-                  const SizedBox(width: 4),
-                  AppIconButton(
-                    icon: Icons.edit_outlined,
-                    tooltip: 'Edit',
-                    size: 32,
-                    onPressed: () => _handleEditShop(shop),
-                  ),
-                  if (shop.approvalStatus != ShopApprovalStatus.approved) ...[
+                  if (access.canEdit) ...[
                     const SizedBox(width: 4),
                     AppIconButton(
-                      icon: Icons.check_rounded,
+                      icon: AppIcons.edit,
+                      tooltip: 'Edit',
+                      size: 32,
+                      onPressed: () => _handleEditShop(shop),
+                    ),
+                  ],
+                  if (access.canApprove &&
+                      shop.approvalStatus != ShopApprovalStatus.approved) ...[
+                    const SizedBox(width: 4),
+                    AppIconButton(
+                      icon: AppIcons.check,
                       color: AppColors.success,
                       tooltip: 'Approve',
                       size: 32,
                       onPressed: () => _handleApprove(shop),
                     ),
                   ],
-                  if (shop.approvalStatus != ShopApprovalStatus.rejected) ...[
+                  if (access.canReject &&
+                      shop.approvalStatus != ShopApprovalStatus.rejected) ...[
                     const SizedBox(width: 4),
                     AppIconButton(
-                      icon: Icons.close_rounded,
+                      icon: AppIcons.close,
                       color: AppColors.error,
                       tooltip: 'Reject',
                       size: 32,
                       onPressed: () => _handleReject(shop),
                     ),
                   ],
-                  if (shop.approvalStatus == ShopApprovalStatus.approved) ...[
+                  if (access.canToggle(shop) &&
+                      shop.approvalStatus == ShopApprovalStatus.approved) ...[
                     const SizedBox(width: 4),
                     AppIconButton(
                       icon: shop.isActive
-                          ? Icons.pause_circle_outline_rounded
-                          : Icons.play_circle_outline_rounded,
+                          ? AppIcons.deactivate
+                          : AppIcons.activate,
                       color: shop.isActive
                           ? AppColors.warning
                           : AppColors.success,
@@ -432,6 +467,26 @@ class _AdminShopsViewState extends ConsumerState<AdminShopsView> {
       }).toList(),
     );
   }
+}
+
+class _ShopAccess {
+  const _ShopAccess({
+    required this.canCreate,
+    required this.canEdit,
+    required this.canApprove,
+    required this.canReject,
+    required this.canActivate,
+    required this.canDeactivate,
+  });
+
+  final bool canCreate;
+  final bool canEdit;
+  final bool canApprove;
+  final bool canReject;
+  final bool canActivate;
+  final bool canDeactivate;
+
+  bool canToggle(ShopModel shop) => shop.isActive ? canDeactivate : canActivate;
 }
 
 typedef _FilterApply = void Function(
@@ -533,7 +588,7 @@ class _ShopsFilterBar extends StatelessWidget {
         if (_activeCount > 0)
           AppButton(
             label: 'Clear filters',
-            icon: Icons.filter_alt_off_outlined,
+            icon: AppIcons.clearFilters,
             variant: AppButtonVariant.ghost,
             onPressed: () => onApply(null, null, null),
           ),
@@ -661,213 +716,167 @@ class _ShopFilterSheetState extends State<_ShopFilterSheet> {
   }
 }
 
-class _ShopMobileCard extends StatefulWidget {
+class _ShopMobileCard extends StatelessWidget {
   const _ShopMobileCard({
     required this.shop,
     required this.categoryName,
-    required this.onEdit,
-    required this.onApprove,
-    required this.onReject,
-    required this.onToggleActive,
+    required this.onOpen,
     required this.onViewProducts,
+    this.onEdit,
+    this.onApprove,
+    this.onReject,
+    this.onToggleActive,
   });
 
   final ShopModel shop;
   final String categoryName;
-  final VoidCallback onEdit;
-  final VoidCallback onApprove;
-  final VoidCallback onReject;
-  final VoidCallback onToggleActive;
+  final VoidCallback onOpen;
   final VoidCallback onViewProducts;
-
-  @override
-  State<_ShopMobileCard> createState() => _ShopMobileCardState();
-}
-
-class _ShopMobileCardState extends State<_ShopMobileCard> {
-  bool _hovered = false;
+  final VoidCallback? onEdit;
+  final VoidCallback? onApprove;
+  final VoidCallback? onReject;
+  final VoidCallback? onToggleActive;
 
   @override
   Widget build(BuildContext context) {
-    final shop = widget.shop;
-    final statusTone = switch (shop.approvalStatus) {
-      ShopApprovalStatus.approved => AppBadgeTone.success,
-      ShopApprovalStatus.pending => AppBadgeTone.warning,
-      ShopApprovalStatus.rejected => AppBadgeTone.error,
-    };
-
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOutCubic,
-        transform: Matrix4.translationValues(0, _hovered ? -2 : 0, 0),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: AppRadius.xlAll,
-          border: Border.all(
-            color: _hovered
-                ? AppColors.primary.withValues(alpha: 0.35)
-                : AppColors.border,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: _hovered
-                  ? AppColors.primary.withValues(alpha: 0.10)
-                  : AppColors.secondary.withValues(alpha: 0.04),
-              blurRadius: _hovered ? 22 : 12,
-              offset: Offset(0, _hovered ? 8 : 3),
-            ),
-          ],
+    final iconActions = <Widget>[
+      if (onEdit != null)
+        AppIconButton(
+          icon: AppIcons.edit,
+          tooltip: 'Edit',
+          size: 38,
+          onPressed: onEdit,
         ),
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppCachedImage(
-                  storagePath: shop.photographPath,
-                  width: 56,
-                  height: 56,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        shop.shopName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppFonts.heading,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${shop.ownerName} • ${shop.deliveryZone}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppFonts.note,
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        children: [
-                          AppStatusBadge(
-                            label: shop.approvalStatus.label,
-                            tone: statusTone,
-                          ),
-                          if (shop.approvalStatus ==
-                              ShopApprovalStatus.approved)
-                            AppStatusBadge(
-                              label: shop.isActive ? 'Active' : 'Inactive',
-                              tone: shop.isActive
-                                  ? AppBadgeTone.info
-                                  : AppBadgeTone.neutral,
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              '${widget.categoryName} • ${shop.mobileNumber}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppFonts.hint.copyWith(color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 2),
-            SizedBox(
-              height: 36,
-              child: Text(
-                shop.address,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppFonts.hint,
+      if (onApprove != null &&
+          shop.approvalStatus != ShopApprovalStatus.approved)
+        AppIconButton(
+          icon: AppIcons.check,
+          color: AppColors.success,
+          backgroundColor: AppColors.successSurface,
+          tooltip: 'Approve shop',
+          size: 38,
+          onPressed: onApprove,
+        ),
+      if (onReject != null &&
+          shop.approvalStatus != ShopApprovalStatus.rejected)
+        AppIconButton(
+          icon: AppIcons.close,
+          color: AppColors.error,
+          backgroundColor: AppColors.errorSurface,
+          tooltip: 'Reject shop',
+          size: 38,
+          onPressed: onReject,
+        ),
+      if (onToggleActive != null &&
+          shop.approvalStatus == ShopApprovalStatus.approved)
+        AppIconButton(
+          icon: shop.isActive ? AppIcons.deactivate : AppIcons.activate,
+          color: shop.isActive ? AppColors.warning : AppColors.success,
+          backgroundColor: shop.isActive
+              ? AppColors.warningSurface
+              : AppColors.successSurface,
+          tooltip: shop.isActive ? 'Deactivate shop' : 'Activate shop',
+          size: 38,
+          onPressed: onToggleActive,
+        ),
+    ];
+
+    return AppCard(
+      onTap: onOpen,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AppCachedImage(
+                storagePath: shop.photographPath,
+                width: 60,
+                height: 60,
+                borderRadius: AppRadius.mdAll,
               ),
-            ),
-            if (shop.rejectionReason != null &&
-                shop.rejectionReason!.isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                'Reason: ${shop.rejectionReason}',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppFonts.hint.copyWith(color: AppColors.error),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      shop.shopName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppFonts.heading,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${shop.ownerName} • ${shop.deliveryZone}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppFonts.note,
+                    ),
+                    const SizedBox(height: 6),
+                    ShopStatusBadges(
+                      status: shop.approvalStatus,
+                      isActive: shop.isActive,
+                    ),
+                  ],
+                ),
+              ),
+              const AppIcon(
+                AppIcons.chevronRight,
+                size: 18,
+                color: AppColors.icon,
               ),
             ],
-            const SizedBox(height: AppSpacing.sm),
-            const Divider(height: 1),
-            const SizedBox(height: AppSpacing.sm),
-            Row(
-              children: [
-                Expanded(
-                  child: AppButton(
-                    label: 'Products',
-                    variant: AppButtonVariant.outlined,
-                    icon: Icons.inventory_2_outlined,
-                    height: 36,
-                    onPressed: widget.onViewProducts,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                AppIconButton(
-                  icon: Icons.edit_outlined,
-                  tooltip: 'Edit',
-                  size: 36,
-                  onPressed: widget.onEdit,
-                ),
-                if (shop.approvalStatus != ShopApprovalStatus.approved) ...[
-                  const SizedBox(width: AppSpacing.xs),
-                  AppIconButton(
-                    icon: Icons.check_rounded,
-                    color: AppColors.success,
-                    backgroundColor: AppColors.successSurface,
-                    tooltip: 'Approve Shop',
-                    size: 36,
-                    onPressed: widget.onApprove,
-                  ),
-                ],
-                if (shop.approvalStatus != ShopApprovalStatus.rejected) ...[
-                  const SizedBox(width: AppSpacing.xs),
-                  AppIconButton(
-                    icon: Icons.close_rounded,
-                    color: AppColors.error,
-                    backgroundColor: AppColors.errorSurface,
-                    tooltip: 'Reject Shop',
-                    size: 36,
-                    onPressed: widget.onReject,
-                  ),
-                ],
-                if (shop.approvalStatus == ShopApprovalStatus.approved) ...[
-                  const SizedBox(width: AppSpacing.xs),
-                  AppIconButton(
-                    icon: shop.isActive
-                        ? Icons.pause_circle_outline_rounded
-                        : Icons.play_circle_outline_rounded,
-                    color: shop.isActive
-                        ? AppColors.warning
-                        : AppColors.success,
-                    backgroundColor: shop.isActive
-                        ? AppColors.warningSurface
-                        : AppColors.successSurface,
-                    tooltip: shop.isActive
-                        ? 'Deactivate Shop'
-                        : 'Activate Shop',
-                    size: 36,
-                    onPressed: widget.onToggleActive,
-                  ),
-                ],
-              ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            '$categoryName • ${shop.mobileNumber}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppFonts.hint.copyWith(color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 2),
+          SizedBox(
+            height: 36,
+            child: Text(
+              shop.address,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppFonts.hint,
+            ),
+          ),
+          if (shop.rejectionReason != null &&
+              shop.rejectionReason!.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Reason: ${shop.rejectionReason}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppFonts.hint.copyWith(color: AppColors.error),
             ),
           ],
-        ),
+          const SizedBox(height: AppSpacing.sm),
+          const Divider(height: 1),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              Expanded(
+                child: AppButton(
+                  label: 'Products',
+                  variant: AppButtonVariant.outlined,
+                  icon: AppIcons.products,
+                  height: 38,
+                  onPressed: onViewProducts,
+                ),
+              ),
+              for (final action in iconActions) ...[
+                const SizedBox(width: AppSpacing.xs),
+                action,
+              ],
+            ],
+          ),
+        ],
       ),
     );
   }

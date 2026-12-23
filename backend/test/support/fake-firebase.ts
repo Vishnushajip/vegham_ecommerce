@@ -95,6 +95,19 @@ export class FakeQuery {
     return this.clone({ max: count });
   }
 
+  select(..._fields: string[]): FakeQuery {
+    return this.clone({});
+  }
+
+  count() {
+    return {
+      get: async () => {
+        const total = this.rows().length;
+        return { data: () => ({ count: total }) };
+      },
+    };
+  }
+
   private matches(doc: Doc): boolean {
     return this.filters.every(({ field, op, value }) => {
       const actual = doc[field];
@@ -105,6 +118,8 @@ export class FakeQuery {
           return compare(actual, value) >= 0;
         case '<=':
           return compare(actual, value) <= 0;
+        case 'in':
+          return Array.isArray(value) && value.includes(actual);
         default:
           throw new Error(`Unsupported operator ${op}`);
       }

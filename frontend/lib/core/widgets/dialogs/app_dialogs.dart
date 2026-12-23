@@ -9,6 +9,7 @@ import '../../theme/app_fonts.dart';
 import '../../theme/app_motion.dart';
 import '../../theme/app_tokens.dart';
 import '../buttons/app_button.dart';
+import '../icons/app_icon.dart';
 
 Future<T?> _presentDialog<T>(
   BuildContext context,
@@ -26,14 +27,20 @@ Future<T?> _presentDialog<T>(
     transitionBuilder: (ctx, animation, _, child) {
       final curved = CurvedAnimation(
         parent: animation,
-        curve: AppMotion.enter,
+        curve: AppMotion.emphasized,
         reverseCurve: AppMotion.exit,
       );
       return FadeTransition(
         opacity: curved,
-        child: ScaleTransition(
-          scale: Tween(begin: 0.96, end: 1.0).animate(curved),
-          child: child,
+        child: SlideTransition(
+          position: Tween(
+            begin: const Offset(0, 0.03),
+            end: Offset.zero,
+          ).animate(curved),
+          child: ScaleTransition(
+            scale: Tween(begin: 0.94, end: 1.0).animate(curved),
+            child: child,
+          ),
         ),
       );
     },
@@ -61,17 +68,83 @@ class _DialogFrame extends StatelessWidget {
             maxWidth: maxWidth,
             maxHeight: size.height * 0.9,
           ),
-          child: Material(
-            color: AppColors.surface,
-            surfaceTintColor: Colors.transparent,
-            elevation: 0,
-            shadowColor: Colors.transparent,
-            borderRadius: AppRadius.lgAll,
-            clipBehavior: Clip.antiAlias,
-            child: child,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: AppRadius.xlAll,
+              boxShadow: AppColors.raisedShadow,
+            ),
+            child: Material(
+              color: AppColors.surface,
+              surfaceTintColor: Colors.transparent,
+              borderRadius: AppRadius.xlAll,
+              clipBehavior: Clip.antiAlias,
+              child: child,
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class AppSheetHeader extends StatelessWidget {
+  const AppSheetHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.icon,
+    this.tone = AppTone.mint,
+    this.onClose,
+  });
+
+  final String title;
+  final String? subtitle;
+  final AppIconData? icon;
+  final AppTone tone;
+  final VoidCallback? onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        if (icon != null) ...[
+          AppIconBubble(icon: icon!, tone: tone, size: 44),
+          const SizedBox(width: AppSpacing.sm),
+        ],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                style: AppFonts.sectionTitle.copyWith(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w700,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              if (subtitle != null) ...[
+                const SizedBox(height: 2),
+                Text(subtitle!, style: AppFonts.note, maxLines: 2),
+              ],
+            ],
+          ),
+        ),
+        if (onClose != null) ...[
+          const SizedBox(width: AppSpacing.xs),
+          AppIconButton(
+            icon: AppIcons.close,
+            tooltip: 'Close',
+            size: 36,
+            backgroundColor: AppColors.surfaceMuted,
+            color: AppColors.textSecondary,
+            onPressed: onClose,
+          ),
+        ],
+      ],
     );
   }
 }
@@ -83,8 +156,21 @@ class AppDialog {
     required BuildContext context,
     required String title,
     required Widget child,
+    String? subtitle,
+    AppIconData? icon,
+    AppTone tone = AppTone.mint,
     double maxWidth = AppBreakpoints.dialogMaxWidth,
   }) {
+    if (AppBreakpoints.isMobile(context)) {
+      return AppBottomSheet.show<T>(
+        context: context,
+        title: title,
+        subtitle: subtitle,
+        icon: icon,
+        tone: tone,
+        builder: (_) => child,
+      );
+    }
     return _presentDialog<T>(
       context,
       (ctx) => _DialogFrame(
@@ -96,36 +182,26 @@ class AppDialog {
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.lg,
+                AppSpacing.lg,
                 AppSpacing.md,
                 AppSpacing.sm,
-                AppSpacing.md,
               ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: AppFonts.sectionTitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Close',
-                    onPressed: () => Navigator.of(ctx).pop(),
-                    icon: const Icon(
-                      Icons.close_rounded,
-                      size: 20,
-                      color: AppColors.icon,
-                    ),
-                  ),
-                ],
+              child: AppSheetHeader(
+                title: title,
+                subtitle: subtitle,
+                icon: icon,
+                tone: tone,
+                onClose: () => Navigator.of(ctx).pop(),
               ),
             ),
-            const Divider(height: 1),
             Flexible(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(AppSpacing.lg),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.sm,
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                ),
                 child: child,
               ),
             ),
@@ -146,12 +222,9 @@ class AppConfirmationDialog {
     String confirmLabel = 'Confirm',
     String cancelLabel = 'Cancel',
     bool isDestructive = false,
-    IconData? icon,
+    AppIconData? icon,
   }) async {
-    final tone = isDestructive ? AppColors.error : AppColors.primary;
-    final toneSurface = isDestructive
-        ? AppColors.errorSurface
-        : AppColors.primarySurface;
+    final tone = isDestructive ? AppTone.rose : AppTone.mint;
     final result = await _presentDialog<bool>(
       context,
       (ctx) => CallbackShortcuts(
@@ -166,46 +239,56 @@ class AppConfirmationDialog {
           child: _DialogFrame(
             maxWidth: 420,
             child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.xl,
+                AppSpacing.lg,
+                AppSpacing.lg,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: toneSurface,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      icon ??
-                          (isDestructive
-                              ? Icons.warning_amber_rounded
-                              : Icons.help_outline_rounded),
-                      size: 20,
-                      color: tone,
+                  _PulseBubble(
+                    child: AppIconBubble(
+                      icon:
+                          icon ??
+                          (isDestructive ? AppIcons.warning : AppIcons.help),
+                      tone: tone,
+                      size: 64,
+                      circle: true,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  Text(title, style: AppFonts.sectionTitle),
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: AppFonts.sectionTitle.copyWith(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   const SizedBox(height: AppSpacing.xs),
-                  Text(message, style: AppFonts.note),
+                  Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    style: AppFonts.note.copyWith(height: 1.5),
+                  ),
                   const SizedBox(height: AppSpacing.lg),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      Flexible(
+                      Expanded(
                         child: AppButton(
                           label: cancelLabel,
                           variant: AppButtonVariant.outlined,
+                          expand: true,
                           onPressed: () => Navigator.of(ctx).pop(false),
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
-                      Flexible(
+                      Expanded(
                         child: AppButton(
                           label: confirmLabel,
+                          expand: true,
                           variant: isDestructive
                               ? AppButtonVariant.danger
                               : AppButtonVariant.primary,
@@ -225,6 +308,47 @@ class AppConfirmationDialog {
   }
 }
 
+class _PulseBubble extends StatefulWidget {
+  const _PulseBubble({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_PulseBubble> createState() => _PulseBubbleState();
+}
+
+class _PulseBubbleState extends State<_PulseBubble>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 520),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppMotion.reduced(context)) {
+      _controller.value = 1;
+    } else if (!_controller.isAnimating && _controller.value == 0) {
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaleTransition(
+      scale: CurvedAnimation(parent: _controller, curve: AppMotion.pop),
+      child: widget.child,
+    );
+  }
+}
+
 class AppBottomSheet {
   AppBottomSheet._();
 
@@ -232,6 +356,9 @@ class AppBottomSheet {
     required BuildContext context,
     required String title,
     required WidgetBuilder builder,
+    String? subtitle,
+    AppIconData? icon,
+    AppTone tone = AppTone.mint,
   }) {
     return showModalBottomSheet<T>(
       context: context,
@@ -243,7 +370,9 @@ class AppBottomSheet {
           ? AnimationStyle.noAnimation
           : null,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.xxl),
+        ),
       ),
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
@@ -251,40 +380,27 @@ class AppBottomSheet {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                margin: const EdgeInsets.only(top: AppSpacing.xs),
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.border,
-                  borderRadius: AppRadius.pillAll,
-                ),
-              ),
-            ),
+            const AppSheetHandle(),
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.lg,
                 AppSpacing.sm,
-                AppSpacing.sm,
+                AppSpacing.md,
                 AppSpacing.xs,
               ),
-              child: Row(
-                children: [
-                  Expanded(child: Text(title, style: AppFonts.sectionTitle)),
-                  IconButton(
-                    tooltip: 'Close',
-                    onPressed: () => Navigator.of(ctx).pop(),
-                    icon: const Icon(Icons.close_rounded, size: 20),
-                  ),
-                ],
+              child: AppSheetHeader(
+                title: title,
+                subtitle: subtitle,
+                icon: icon,
+                tone: tone,
+                onClose: () => Navigator.of(ctx).pop(),
               ),
             ),
             Flexible(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.lg,
-                  AppSpacing.xs,
+                  AppSpacing.sm,
                   AppSpacing.lg,
                   AppSpacing.lg,
                 ),
@@ -298,11 +414,31 @@ class AppBottomSheet {
   }
 }
 
+class AppSheetHandle extends StatelessWidget {
+  const AppSheetHandle({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.only(top: 10),
+        width: 40,
+        height: 5,
+        decoration: BoxDecoration(
+          color: AppColors.borderStrong,
+          borderRadius: AppRadius.pillAll,
+        ),
+      ),
+    );
+  }
+}
+
 class AppSnackbar {
   AppSnackbar._();
 
   static OverlayEntry? _activeEntry;
   static Timer? _dismissTimer;
+  static const Duration _visibleFor = Duration(milliseconds: 3200);
 
   static void show(
     BuildContext context,
@@ -324,6 +460,7 @@ class AppSnackbar {
         isError: isError,
         isSuccess: isSuccess,
         isDesktop: isDesktop,
+        visibleFor: _visibleFor,
         onDismiss: () {
           _dismissTimer?.cancel();
           _activeEntry?.remove();
@@ -334,7 +471,7 @@ class AppSnackbar {
 
     _activeEntry = entry;
     overlay.insert(entry);
-    _dismissTimer = Timer(const Duration(seconds: 3), () {
+    _dismissTimer = Timer(_visibleFor, () {
       _activeEntry?.remove();
       _activeEntry = null;
     });
@@ -347,6 +484,7 @@ class _CustomMessengerToast extends StatefulWidget {
     required this.isError,
     required this.isSuccess,
     required this.isDesktop,
+    required this.visibleFor,
     required this.onDismiss,
   });
 
@@ -354,6 +492,7 @@ class _CustomMessengerToast extends StatefulWidget {
   final bool isError;
   final bool isSuccess;
   final bool isDesktop;
+  final Duration visibleFor;
   final VoidCallback onDismiss;
 
   @override
@@ -361,145 +500,128 @@ class _CustomMessengerToast extends StatefulWidget {
 }
 
 class _CustomMessengerToastState extends State<_CustomMessengerToast>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _anim;
-
-  @override
-  void initState() {
-    super.initState();
-    _anim = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 220),
-    )..forward();
-  }
+    with TickerProviderStateMixin {
+  late final AnimationController _anim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 280),
+  )..forward();
+  late final AnimationController _countdown = AnimationController(
+    vsync: this,
+    duration: widget.visibleFor,
+  )..forward();
 
   @override
   void dispose() {
     _anim.dispose();
+    _countdown.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final (accent, bg, icon, title) = widget.isError
-        ? (
-            AppColors.error,
-            AppColors.errorSurface,
-            Icons.error_outline_rounded,
-            'Action Failed',
-          )
+    final (tone, icon, title) = widget.isError
+        ? (AppTone.rose, AppIcons.error, 'Something went wrong')
         : widget.isSuccess
-        ? (
-            AppColors.success,
-            AppColors.successSurface,
-            Icons.check_circle_outline_rounded,
-            'Success',
-          )
-        : (
-            AppColors.primary,
-            AppColors.primarySurface,
-            Icons.info_outline_rounded,
-            'Notice',
-          );
+        ? (AppTone.mint, AppIcons.success, 'Done')
+        : (AppTone.sky, AppIcons.info, 'Heads up');
 
     final card = Material(
       color: Colors.transparent,
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: widget.isDesktop ? 390 : double.infinity,
+          maxWidth: widget.isDesktop ? 400 : double.infinity,
         ),
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: 12,
-          ),
+        child: DecoratedBox(
           decoration: BoxDecoration(
             color: AppColors.surface,
             borderRadius: AppRadius.lgAll,
-            border: Border.all(color: accent.withValues(alpha: 0.35)),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.secondary.withValues(alpha: 0.12),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
-              ),
-            ],
+            boxShadow: AppColors.raisedShadow,
           ),
-          child: Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: bg,
-                  borderRadius: AppRadius.smAll,
-                ),
-                child: Icon(icon, size: 18, color: accent),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: AppFonts.label.copyWith(color: accent)),
-                    const SizedBox(height: 2),
-                    Text(
-                      widget.message,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppFonts.note.copyWith(
-                        color: AppColors.textPrimary,
+          child: ClipRRect(
+            borderRadius: AppRadius.lgAll,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.sm,
+                    AppSpacing.sm,
+                    AppSpacing.xs,
+                    AppSpacing.sm,
+                  ),
+                  child: Row(
+                    children: [
+                      AppIconBubble(icon: icon, tone: tone, size: 40),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(title, style: AppFonts.label),
+                            const SizedBox(height: 2),
+                            Text(
+                              widget.message,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppFonts.note,
+                            ),
+                          ],
+                        ),
                       ),
+                      IconButton(
+                        tooltip: 'Dismiss',
+                        onPressed: widget.onDismiss,
+                        icon: const AppIcon(
+                          AppIcons.close,
+                          size: 16,
+                          color: AppColors.textMuted,
+                        ),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 32,
+                          minHeight: 32,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                AnimatedBuilder(
+                  animation: _countdown,
+                  builder: (context, _) => Align(
+                    alignment: Alignment.centerLeft,
+                    child: FractionallySizedBox(
+                      widthFactor: 1 - _countdown.value,
+                      child: Container(height: 3, color: tone.foreground),
                     ),
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              IconButton(
-                onPressed: widget.onDismiss,
-                icon: const Icon(
-                  Icons.close_rounded,
-                  size: 16,
-                  color: AppColors.textMuted,
-                ),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
 
     final offsetTween = Tween<Offset>(
-      begin: Offset(0, widget.isDesktop ? -0.25 : 0.25),
+      begin: Offset(widget.isDesktop ? 0.2 : 0, widget.isDesktop ? 0 : 0.4),
       end: Offset.zero,
-    ).animate(CurvedAnimation(parent: _anim, curve: Curves.easeOutCubic));
+    ).animate(CurvedAnimation(parent: _anim, curve: AppMotion.emphasized));
+
+    final animated = FadeTransition(
+      opacity: _anim,
+      child: SlideTransition(position: offsetTween, child: card),
+    );
 
     if (widget.isDesktop) {
-      return Positioned(
-        top: 20,
-        right: 24,
-        child: SafeArea(
-          child: FadeTransition(
-            opacity: _anim,
-            child: SlideTransition(position: offsetTween, child: card),
-          ),
-        ),
-      );
+      return Positioned(top: 20, right: 24, child: SafeArea(child: animated));
     }
 
     return Positioned(
       left: 16,
       right: 16,
-      bottom: 20,
-      child: SafeArea(
-        child: FadeTransition(
-          opacity: _anim,
-          child: SlideTransition(position: offsetTween, child: card),
-        ),
-      ),
+      bottom: 92,
+      child: SafeArea(child: animated),
     );
   }
 }

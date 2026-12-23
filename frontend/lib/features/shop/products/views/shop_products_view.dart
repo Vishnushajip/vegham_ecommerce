@@ -14,12 +14,14 @@ import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/data/app_data_table.dart';
 import '../../../../core/widgets/dialogs/app_dialogs.dart';
 import '../../../../core/widgets/dropdowns/app_dropdown.dart';
+import '../../../../core/widgets/icons/app_icon.dart';
 import '../../../../core/widgets/inputs/app_filter_button.dart';
 import '../../../../core/widgets/inputs/app_text_field.dart';
 import '../../../../core/widgets/layouts/app_layout_widgets.dart';
 import '../../../../core/widgets/loaders/app_loading.dart';
 import '../../../../core/widgets/motion/app_fade_in.dart';
 import '../../../../core/widgets/states/app_states.dart';
+import '../../../auth/viewmodels/auth_viewmodel.dart';
 import '../../../shared/models/domain_models.dart';
 import '../../../shared/repositories/category_repository.dart';
 import '../viewmodels/products_viewmodel.dart';
@@ -28,6 +30,36 @@ const _stockItems = [
   AppDropdownItem<bool>(value: true, label: 'Available'),
   AppDropdownItem<bool>(value: false, label: 'Out of stock'),
 ];
+
+class _ProductAccess {
+  const _ProductAccess({
+    required this.canCreate,
+    required this.canEdit,
+    required this.canDelete,
+    required this.canShow,
+    required this.canHide,
+  });
+
+  factory _ProductAccess.of(AppUser? user) => _ProductAccess(
+    canCreate: user?.can('products.create') ?? false,
+    canEdit: user?.can('products.edit') ?? false,
+    canDelete: user?.can('products.delete') ?? false,
+    canShow: user?.can('products.activate') ?? false,
+    canHide: user?.can('products.deactivate') ?? false,
+  );
+
+  final bool canCreate;
+  final bool canEdit;
+  final bool canDelete;
+  final bool canShow;
+  final bool canHide;
+
+  bool canToggle(ProductModel product) =>
+      product.isAvailable ? canHide : canShow;
+
+  bool get readOnly =>
+      !canCreate && !canEdit && !canDelete && !canShow && !canHide;
+}
 
 class ShopProductsView extends ConsumerStatefulWidget {
   const ShopProductsView({super.key, required this.shop});
@@ -98,7 +130,7 @@ class _ShopProductsViewState extends ConsumerState<ShopProductsView> {
       message: '"${product.name}" will be removed from your shop.',
       confirmLabel: 'Delete',
       isDestructive: true,
-      icon: Icons.delete_outline_rounded,
+      icon: AppIcons.delete,
     );
     if (!confirmed || !mounted) return;
     try {
@@ -133,6 +165,9 @@ class _ShopProductsViewState extends ConsumerState<ShopProductsView> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(shopProductsProvider);
+    final access = _ProductAccess.of(
+      ref.watch(authProvider.select((auth) => auth.user)),
+    );
     final width = MediaQuery.sizeOf(context).width;
     final isMobile = width < AppBreakpoints.tabletMin;
     final isDesktop = width >= AppBreakpoints.desktopMin;
@@ -167,30 +202,35 @@ class _ShopProductsViewState extends ConsumerState<ShopProductsView> {
                 children: [
                   AppPageHeader(
                     title: 'Products',
+                    subtitle: access.readOnly
+                        ? 'Read-only view of the catalogue'
+                        : 'Prices, stock and what customers can see',
+                    icon: AppIcons.products,
                     trailing: Wrap(
                       spacing: AppSpacing.xs,
                       runSpacing: AppSpacing.xs,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         AppIconButton(
-                          icon: Icons.refresh_rounded,
+                          icon: AppIcons.refresh,
                           tooltip: 'Refresh',
                           onPressed: _notifier.refresh,
                         ),
                         if (tableFits)
                           AppIconButton(
                             icon: _tableView
-                                ? Icons.grid_view_rounded
-                                : Icons.table_rows_outlined,
+                                ? AppIcons.gridView
+                                : AppIcons.listView,
                             tooltip: _tableView ? 'Card view' : 'Table view',
                             onPressed: () =>
                                 setState(() => _tableView = !_tableView),
                           ),
-                        AppButton(
-                          label: 'Add product',
-                          icon: Icons.add_rounded,
-                          onPressed: _handleAdd,
-                        ),
+                        if (access.canCreate)
+                          AppButton(
+                            label: 'Add product',
+                            icon: AppIcons.add,
+                            onPressed: _handleAdd,
+                          ),
                       ],
                     ),
                   ),
@@ -294,7 +334,7 @@ class _ShopProductsViewState extends ConsumerState<ShopProductsView> {
                             title: 'No matching products',
                             message:
                                 'Try a different search or clear the filters.',
-                            icon: Icons.search_off_rounded,
+                            icon: AppIcons.noResults,
                             actionLabel: activeFilters > 0
                                 ? 'Clear filters'
                                 : null,
@@ -304,16 +344,21 @@ class _ShopProductsViewState extends ConsumerState<ShopProductsView> {
                           )
                         : AppEmpty(
                             title: 'No products yet',
-                            message: 'Add your first product to start selling.',
-                            icon: Icons.inventory_2_outlined,
-                            actionLabel: 'Add product',
-                            onAction: _handleAdd,
+                            message: access.canCreate
+                                ? 'Add your first product to start selling.'
+                                : 'This shop has not added any products yet.',
+                            icon: AppIcons.products,
+                            actionLabel: access.canCreate
+                                ? 'Add product'
+                                : null,
+                            onAction: access.canCreate ? _handleAdd : null,
                           )
                   else if (tableFits && _tableView)
                     AppFadeIn(
                       child: _ProductsTable(
                         products: state.items,
                         categoryOf: categoryOf,
+                        access: access,
                         onEdit: _handleEdit,
                         onToggle: _handleToggle,
                         onDelete: _handleDelete,
@@ -328,9 +373,15 @@ class _ShopProductsViewState extends ConsumerState<ShopProductsView> {
                             _ProductCard(
                               product: p,
                               categoryName: categoryOf(p),
-                              onEdit: () => _handleEdit(p),
-                              onToggle: () => _handleToggle(p),
-                              onDelete: () => _handleDelete(p),
+                              onEdit: access.canEdit
+                                  ? () => _handleEdit(p)
+                                  : null,
+                              onToggle: access.canToggle(p)
+                                  ? () => _handleToggle(p)
+                                  : null,
+                              onDelete: access.canDelete
+                                  ? () => _handleDelete(p)
+                                  : null,
                             ),
                         ],
                       ),
@@ -418,18 +469,30 @@ class _AvailabilitySwitch extends StatelessWidget {
   });
 
   final ProductModel product;
-  final VoidCallback onToggle;
-  final VoidCallback onRestock;
+  final VoidCallback? onToggle;
+  final VoidCallback? onRestock;
 
   @override
   Widget build(BuildContext context) {
     if (product.availableQuantity <= 0) {
+      if (onRestock == null) {
+        return const AppStatusBadge(
+          label: 'No stock',
+          tone: AppBadgeTone.error,
+        );
+      }
       return AppButton(
         label: 'Restock',
-        icon: Icons.add_rounded,
+        icon: AppIcons.add,
         variant: AppButtonVariant.outlined,
         height: 34,
         onPressed: onRestock,
+      );
+    }
+    if (onToggle == null) {
+      return AppStatusBadge(
+        label: product.isAvailable ? 'Available' : 'Hidden',
+        tone: product.isAvailable ? AppBadgeTone.success : AppBadgeTone.neutral,
       );
     }
     final pending = ProductsNotifier.isPending(product.id);
@@ -444,7 +507,7 @@ class _AvailabilitySwitch extends StatelessWidget {
               value: product.isAvailable,
               activeThumbColor: AppColors.surface,
               activeTrackColor: AppColors.primary,
-              onChanged: pending ? null : (_) => onToggle(),
+              onChanged: pending ? null : (_) => onToggle!(),
             ),
           ),
           AnimatedSwitcher(
@@ -470,6 +533,7 @@ class _ProductsTable extends StatelessWidget {
   const _ProductsTable({
     required this.products,
     required this.categoryOf,
+    required this.access,
     required this.onEdit,
     required this.onToggle,
     required this.onDelete,
@@ -477,20 +541,22 @@ class _ProductsTable extends StatelessWidget {
 
   final List<ProductModel> products;
   final String Function(ProductModel) categoryOf;
+  final _ProductAccess access;
   final ValueChanged<ProductModel> onEdit;
   final ValueChanged<ProductModel> onToggle;
   final ValueChanged<ProductModel> onDelete;
 
   @override
   Widget build(BuildContext context) {
+    final showActions = access.canEdit || access.canDelete;
     return AppDataTable(
-      columns: const [
-        AppTableColumn('Product'),
-        AppTableColumn('Category'),
-        AppTableColumn('Price'),
-        AppTableColumn('Stock'),
-        AppTableColumn('Availability'),
-        AppTableColumn(''),
+      columns: [
+        const AppTableColumn('Product'),
+        const AppTableColumn('Category'),
+        const AppTableColumn('Price'),
+        const AppTableColumn('Stock'),
+        const AppTableColumn('Availability'),
+        if (showActions) const AppTableColumn(''),
       ],
       rows: [
         for (final p in products)
@@ -506,7 +572,7 @@ class _ProductsTable extends StatelessWidget {
                         storagePath: p.imagePath,
                         width: 44,
                         height: 44,
-                        placeholderIcon: Icons.shopping_bag_outlined,
+                        placeholderIcon: AppIcons.purchases,
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       Flexible(
@@ -520,7 +586,7 @@ class _ProductsTable extends StatelessWidget {
                     ],
                   ),
                 ),
-                onTap: () => onEdit(p),
+                onTap: access.canEdit ? () => onEdit(p) : null,
               ),
               DataCell(Text(categoryOf(p), style: AppFonts.note)),
               DataCell(_PriceText(product: p)),
@@ -528,31 +594,35 @@ class _ProductsTable extends StatelessWidget {
               DataCell(
                 _AvailabilitySwitch(
                   product: p,
-                  onToggle: () => onToggle(p),
-                  onRestock: () => onEdit(p),
+                  onToggle: access.canToggle(p) ? () => onToggle(p) : null,
+                  onRestock: access.canEdit ? () => onEdit(p) : null,
                 ),
               ),
-              DataCell(
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AppIconButton(
-                      icon: Icons.edit_outlined,
-                      tooltip: 'Edit',
-                      size: 34,
-                      onPressed: () => onEdit(p),
-                    ),
-                    const SizedBox(width: 4),
-                    AppIconButton(
-                      icon: Icons.delete_outline_rounded,
-                      tooltip: 'Delete',
-                      color: AppColors.error,
-                      size: 34,
-                      onPressed: () => onDelete(p),
-                    ),
-                  ],
+              if (showActions)
+                DataCell(
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (access.canEdit)
+                        AppIconButton(
+                          icon: AppIcons.edit,
+                          tooltip: 'Edit',
+                          size: 34,
+                          onPressed: () => onEdit(p),
+                        ),
+                      if (access.canEdit && access.canDelete)
+                        const SizedBox(width: 4),
+                      if (access.canDelete)
+                        AppIconButton(
+                          icon: AppIcons.delete,
+                          tooltip: 'Delete',
+                          color: AppColors.error,
+                          size: 34,
+                          onPressed: () => onDelete(p),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
             ],
           ),
       ],
@@ -560,7 +630,7 @@ class _ProductsTable extends StatelessWidget {
   }
 }
 
-class _ProductCard extends StatefulWidget {
+class _ProductCard extends StatelessWidget {
   const _ProductCard({
     required this.product,
     required this.categoryName,
@@ -571,110 +641,93 @@ class _ProductCard extends StatefulWidget {
 
   final ProductModel product;
   final String categoryName;
-  final VoidCallback onEdit;
-  final VoidCallback onToggle;
-  final VoidCallback onDelete;
-
-  @override
-  State<_ProductCard> createState() => _ProductCardState();
-}
-
-class _ProductCardState extends State<_ProductCard> {
-  bool _hovered = false;
+  final VoidCallback? onEdit;
+  final VoidCallback? onToggle;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
-    final product = widget.product;
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedContainer(
-        duration: AppMotion.of(context, AppMotion.hover),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: AppRadius.lgAll,
-          border: Border.all(
-            color: _hovered
-                ? AppColors.primary.withValues(alpha: 0.35)
-                : AppColors.border,
+    return AppCard(
+      onTap: onEdit,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AppCachedImage(
+                storagePath: product.imagePath,
+                width: 64,
+                height: 64,
+                borderRadius: AppRadius.mdAll,
+                placeholderIcon: AppIcons.groceries,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      product.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppFonts.label.copyWith(fontSize: 15),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      categoryName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppFonts.hint,
+                    ),
+                    const SizedBox(height: 6),
+                    _PriceText(product: product),
+                  ],
+                ),
+              ),
+              if (product.hasOffer)
+                AppStatusBadge(
+                  label:
+                      '${(((product.sellingPrice - product.offerPrice!) / product.sellingPrice) * 100).round()}% off',
+                  tone: AppBadgeTone.warning,
+                ),
+            ],
           ),
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: AppRadius.lgAll,
-            onTap: widget.onEdit,
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AppCachedImage(
-                        storagePath: product.imagePath,
-                        width: 60,
-                        height: 60,
-                        placeholderIcon: Icons.shopping_bag_outlined,
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              product.name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppFonts.label.copyWith(fontSize: 15),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              widget.categoryName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppFonts.hint,
-                            ),
-                            const SizedBox(height: 6),
-                            _PriceText(product: product),
-                          ],
-                        ),
-                      ),
-                      if (product.hasOffer)
-                        AppStatusBadge(
-                          label:
-                              '${(((product.sellingPrice - product.offerPrice!) / product.sellingPrice) * 100).round()}% off',
-                          tone: AppBadgeTone.warning,
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  const Divider(height: 1),
-                  const SizedBox(height: AppSpacing.xs),
-                  Row(
-                    children: [
-                      Expanded(child: _StockText(product: product)),
-                      _AvailabilitySwitch(
-                        product: product,
-                        onToggle: widget.onToggle,
-                        onRestock: widget.onEdit,
-                      ),
-                      const SizedBox(width: 4),
-                      AppIconButton(
-                        icon: Icons.delete_outline_rounded,
-                        tooltip: 'Delete',
-                        color: AppColors.error,
-                        size: 34,
-                        onPressed: widget.onDelete,
-                      ),
-                    ],
+          const SizedBox(height: AppSpacing.sm),
+          Container(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.sm,
+              AppSpacing.xxs,
+              AppSpacing.xxs,
+              AppSpacing.xxs,
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceMuted,
+              borderRadius: AppRadius.mdAll,
+            ),
+            child: Row(
+              children: [
+                Expanded(child: _StockText(product: product)),
+                _AvailabilitySwitch(
+                  product: product,
+                  onToggle: onToggle,
+                  onRestock: onEdit,
+                ),
+                if (onDelete != null) ...[
+                  const SizedBox(width: 4),
+                  AppIconButton(
+                    icon: AppIcons.delete,
+                    tooltip: 'Delete',
+                    color: AppColors.error,
+                    size: 34,
+                    onPressed: onDelete,
                   ),
                 ],
-              ),
+              ],
             ),
           ),
-        ),
+        ],
       ),
     );
   }

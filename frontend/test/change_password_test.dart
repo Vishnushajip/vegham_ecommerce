@@ -6,7 +6,7 @@ import 'package:vegham_ecommerce/core/validators/app_validators.dart';
 import 'package:vegham_ecommerce/core/widgets/inputs/app_text_field.dart';
 import 'package:vegham_ecommerce/features/auth/viewmodels/auth_viewmodel.dart';
 import 'package:vegham_ecommerce/features/auth/widgets/change_password_dialog.dart';
-import 'package:vegham_ecommerce/features/shared/views/settings_view.dart';
+import 'package:vegham_ecommerce/features/shop/shop_owner_shell.dart';
 
 import '../test_visual/fixtures.dart';
 
@@ -184,7 +184,9 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
   });
 
-  testWidgets('settings offers the change password dialog', (tester) async {
+  testWidgets('the account panel offers the change password dialog', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(390, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -193,13 +195,17 @@ void main() {
         overrides: overridesFor(owner, authShop: shop),
         child: MaterialApp(
           theme: AppTheme.light,
-          home: const Scaffold(body: SettingsView(isAdmin: false)),
+          home: const ShopOwnerShell(
+            location: '/shop',
+            child: SizedBox.shrink(),
+          ),
         ),
       ),
     );
     await _settle(tester);
 
-    expect(find.text('Password'), findsOneWidget);
+    await tester.tap(find.text('MR'));
+    await _settle(tester);
     await tester.tap(find.text('Change password'));
     await _settle(tester);
     expect(find.text('Current password'), findsOneWidget);

@@ -8,11 +8,13 @@ import '../../../../core/widgets/dialogs/app_dialogs.dart';
 import '../../../../core/widgets/states/app_states.dart';
 import '../repositories/orders_repository.dart';
 
-IconData paymentIcon(String method) {
+import '../../../../core/widgets/icons/app_icon.dart';
+
+AppIconData paymentIcon(String method) {
   return switch (method) {
-    'UPI' => Icons.qr_code_2_rounded,
-    'CARD' => Icons.credit_card_rounded,
-    _ => Icons.payments_outlined,
+    'UPI' => AppIcons.qrCode,
+    'CARD' => AppIcons.card,
+    _ => AppIcons.cash,
   };
 }
 
@@ -21,6 +23,14 @@ String paymentLabel(String method) {
     'UPI' => 'UPI',
     'CARD' => 'Card',
     _ => 'Cash',
+  };
+}
+
+Color paymentColor(String method) {
+  return switch (method) {
+    'UPI' => AppColors.primary,
+    'CARD' => AppColors.info,
+    _ => AppColors.accent,
   };
 }
 
@@ -66,7 +76,7 @@ class OrderTile extends StatelessWidget {
                   color: AppColors.primarySurface,
                   borderRadius: AppRadius.mdAll,
                 ),
-                child: Icon(
+                child: AppIcon(
                   paymentIcon(order.paymentMethod),
                   color: AppColors.primary,
                   size: 20,
@@ -247,7 +257,7 @@ class _SummaryLine extends StatelessWidget {
 
   final String label;
   final String value;
-  final IconData? icon;
+  final AppIconData? icon;
   final Color? valueColor;
 
   @override
@@ -256,7 +266,7 @@ class _SummaryLine extends StatelessWidget {
       children: [
         Expanded(child: Text(label, style: AppFonts.note)),
         if (icon != null) ...[
-          Icon(icon, size: 16, color: AppColors.icon),
+          AppIcon(icon!, size: 16),
           const SizedBox(width: 6),
         ],
         Text(value, style: AppFonts.label.copyWith(color: valueColor)),

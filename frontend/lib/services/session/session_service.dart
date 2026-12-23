@@ -7,6 +7,7 @@ import 'package:flutter_phoenix/flutter_phoenix.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../cache/app_cache_service.dart';
+import 'view_session_service.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -32,6 +33,7 @@ class SessionService {
     _isResetting = true;
     try {
       _pendingAuthNoticeGlobal = reason;
+      forgetStoredViewSession();
       _ref.read(appCacheServiceProvider).clearAll();
       try {
         await (await FirebaseBootstrap.auth()).signOut();
@@ -52,6 +54,7 @@ class SessionService {
     _isResetting = true;
     try {
       _pendingAuthNoticeGlobal = null;
+      forgetStoredViewSession();
       _ref.read(appCacheServiceProvider).clearAll();
       try {
         await (await FirebaseBootstrap.auth()).signOut();

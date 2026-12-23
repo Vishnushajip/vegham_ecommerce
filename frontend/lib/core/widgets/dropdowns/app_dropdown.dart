@@ -9,6 +9,8 @@ import '../../theme/app_fonts.dart';
 import '../../theme/app_motion.dart';
 import '../../theme/app_tokens.dart';
 
+import '../icons/app_icon.dart';
+
 class AppDropdownItem<T> {
   const AppDropdownItem({
     required this.value,
@@ -128,7 +130,7 @@ class AppDropdown<T> extends StatelessWidget {
       children: [
         if (label != null) ...[
           Text(label!, style: AppFonts.label),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
         ],
         Builder(
           builder: (fieldContext) => Semantics(
@@ -137,13 +139,16 @@ class AppDropdown<T> extends StatelessWidget {
             label: label ?? hint,
             value: selected?.label,
             child: Material(
-              color: enabled ? AppColors.surface : AppColors.disabledBackground,
+              color: enabled
+                  ? AppColors.surfaceSunken
+                  : AppColors.disabledBackground,
               borderRadius: AppRadius.mdAll,
               child: InkWell(
                 borderRadius: AppRadius.mdAll,
+                hoverColor: AppColors.hover,
                 onTap: enabled ? () => _openPicker(fieldContext) : null,
                 child: Container(
-                  height: 48,
+                  height: 50,
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.md,
                   ),
@@ -170,8 +175,8 @@ class AppDropdown<T> extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: AppSpacing.xs),
-                      Icon(
-                        Icons.keyboard_arrow_down_rounded,
+                      AppIcon(
+                        AppIcons.chevronDown,
                         size: 20,
                         color: enabled ? AppColors.icon : AppColors.disabled,
                       ),
@@ -416,7 +421,7 @@ class _DropdownOptionsState<T> extends State<_DropdownOptions<T>> {
               IconButton(
                 tooltip: 'Close',
                 onPressed: _close,
-                icon: const Icon(Icons.close_rounded, size: 20),
+                icon: const AppIcon(AppIcons.close, size: 20),
               ),
             ],
           ),
@@ -432,7 +437,7 @@ class _DropdownOptionsState<T> extends State<_DropdownOptions<T>> {
             style: AppFonts.text,
             decoration: InputDecoration(
               hintText: 'Search options...',
-              prefixIcon: const Icon(Icons.search_rounded, size: 18),
+              prefixIcon: const AppIcon(AppIcons.search, size: 18),
               isDense: widget.anchored,
             ),
           ),
@@ -574,8 +579,8 @@ class _OptionTile extends StatelessWidget {
                 ),
               ),
               if (selected)
-                const Icon(
-                  Icons.check_rounded,
+                const AppIcon(
+                  AppIcons.check,
                   size: 18,
                   color: AppColors.primary,
                 ),

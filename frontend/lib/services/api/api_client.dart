@@ -8,6 +8,7 @@ import '../../core/errors/app_exception.dart';
 import '../connectivity/connectivity_service.dart';
 import '../security/payload_cipher.dart';
 import '../session/session_service.dart';
+import '../session/view_session_service.dart';
 
 class PaginatedPayload<T> {
   const PaginatedPayload({
@@ -46,6 +47,11 @@ class ApiClient {
   late final PayloadCipher _cipher;
   final Map<String, Future<Map<String, dynamic>>> _inFlightReads = {};
 
+  static const Set<String> _viewSessionEndedErrors = {
+    'VIEW_SESSION_EXPIRED',
+    'VIEW_SESSION_INVALID',
+  };
+
   static const Set<String> _sessionEndingTokenErrors = {
     'user-token-expired',
     'user-not-found',
@@ -58,7 +64,6 @@ class ApiClient {
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
-    options.extra['startMs'] = DateTime.now().millisecondsSinceEpoch;
     try {
       String? token;
       final explicit = options.headers.remove('Authorization') as String?;
@@ -66,6 +71,10 @@ class ApiClient {
         token = explicit.substring(7);
       } else if (options.extra['requiresAuth'] != false) {
         token = await _currentToken();
+      }
+      final viewSession = _ref.read(viewSessionProvider);
+      if (viewSession != null && options.extra['requiresAuth'] != false) {
+        options.headers[viewSessionHeader] = viewSession.token;
       }
       options.extra['plainBody'] ??= options.data;
       final sealed = await _cipher.seal(
@@ -76,6 +85,7 @@ class ApiClient {
       );
       options.headers.addAll(sealed.headers);
       options.data = sealed.body;
+      options.extra['startMs'] = DateTime.now().millisecondsSinceEpoch;
       handler.next(options);
     } on AppException catch (e) {
       handler.reject(
@@ -156,6 +166,10 @@ class ApiClient {
         ? (response!.data as Map)['errorCode']
         : null;
     final options = error.requestOptions;
+
+    if (_viewSessionEndedErrors.contains(code)) {
+      _ref.read(viewSessionProvider.notifier).clear();
+    }
 
     if (code == 'KEY_ROTATED' && options.extra['keyRetried'] != true) {
       _cipher.reset();

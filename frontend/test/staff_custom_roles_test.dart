@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vegham_ecommerce/core/theme/app_theme.dart';
+import 'package:vegham_ecommerce/core/widgets/buttons/app_button.dart';
 import 'package:vegham_ecommerce/core/widgets/inputs/app_text_field.dart';
 import 'package:vegham_ecommerce/features/shop/staff/repositories/staff_repository.dart';
 import 'package:vegham_ecommerce/features/shop/staff/shop_staff_view.dart';
@@ -106,7 +107,7 @@ void main() {
     expect(repo.created.single['allowedPages'], ['orders', 'products']);
     expect(find.text('Generated#123'), findsOneWidget);
 
-    await tester.tap(find.text('Done'));
+    await tester.tap(find.widgetWithText(AppButton, 'Done'));
     await settle(tester);
     expect(find.text('Order Picker'), findsWidgets);
     await tester.pump(const Duration(seconds: 4));
@@ -144,7 +145,47 @@ void main() {
     await settle(tester);
     expect(find.text('New role name'), findsNothing);
 
-    await tapPage(tester, 'Personal account settings');
+    await tapPage(tester, 'Sales reports and trends');
     expect(find.text('New role name'), findsOneWidget);
+  });
+
+  testWidgets('the role dialog lists only pages that exist in the app', (
+    tester,
+  ) async {
+    await pumpStaff(tester);
+
+    await tester.tap(find.text('Add employee').first);
+    await settle(tester);
+
+    expect(find.text('Sales reports and trends'), findsOneWidget);
+    expect(find.text('Personal account settings'), findsNothing);
+    expect(find.text('Store and account details'), findsNothing);
+  });
+
+  testWidgets('saving a preset role keeps its stored account access', (
+    tester,
+  ) async {
+    final repo = await pumpStaff(tester);
+
+    await tester.tap(find.text('Add employee').first);
+    await settle(tester);
+    await tester.enterText(fieldLabelled('Full name'), 'Anu Joseph');
+
+    final submit = find.widgetWithText(AppButton, 'Add employee').last;
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await settle(tester);
+
+    expect(repo.created, hasLength(1));
+    expect(repo.created.single['staffRole'], 'Shop Manager');
+    expect(repo.created.single['allowedPages'], [
+      'dashboard',
+      'orders',
+      'products',
+      'customers',
+      'analytics',
+      'profile',
+    ]);
+    await tester.pump(const Duration(seconds: 4));
   });
 }

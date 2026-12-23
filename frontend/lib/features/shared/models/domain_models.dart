@@ -31,9 +31,9 @@ class ShopPage {
     customers,
     analytics,
     staff,
-    profile,
-    settings,
   ];
+
+  static const noAccessRoute = '/shop/no-access';
 
   static const _routes = {
     dashboard: '/shop',
@@ -42,11 +42,9 @@ class ShopPage {
     customers: '/shop/customers',
     analytics: '/shop/analytics',
     staff: '/shop/staff',
-    profile: '/shop/profile',
-    settings: '/shop/settings',
   };
 
-  static String routeFor(String page) => _routes[page] ?? '/shop/profile';
+  static String routeFor(String page) => _routes[page] ?? noAccessRoute;
 
   static String? pageForLocation(String location) {
     for (final page in navigationOrder.reversed) {
@@ -61,6 +59,95 @@ class ShopPage {
   }
 }
 
+class AdminPage {
+  AdminPage._();
+
+  static const dashboard = 'dashboard';
+  static const analytics = 'analytics';
+  static const shops = 'shops';
+  static const team = 'team';
+
+  static const navigationOrder = [dashboard, analytics, shops, team];
+
+  static const noAccessRoute = '/admin/no-access';
+
+  static const _routes = {
+    dashboard: '/admin',
+    analytics: '/admin/analytics',
+    shops: '/admin/shops',
+    team: '/admin/team',
+  };
+
+  static const _requirements = {
+    dashboard: ['dashboard.view'],
+    analytics: ['analytics.view'],
+    shops: ['shops.view'],
+    team: ['users.view', 'roles.view'],
+  };
+
+  static const _labels = {
+    dashboard: 'Dashboard',
+    analytics: 'Analytics',
+    shops: 'Shops',
+    team: 'Team & Roles',
+  };
+
+  static String routeFor(String page) => _routes[page] ?? noAccessRoute;
+
+  static String labelFor(String page) => _labels[page] ?? page;
+
+  static List<String> requirementsFor(String page) =>
+      _requirements[page] ?? const [];
+
+  static List<String> pagesGrantedBy(Iterable<String> permissions) {
+    final held = permissions.toSet();
+    return [
+      for (final page in navigationOrder)
+        if (requirementsFor(page).any(held.contains)) page,
+    ];
+  }
+
+  static String? pageForLocation(String location) {
+    for (final page in navigationOrder.reversed) {
+      final route = _routes[page]!;
+      if (route == '/admin') {
+        if (location == '/admin') return page;
+      } else if (location == route || location.startsWith('$route/')) {
+        return page;
+      }
+    }
+    return null;
+  }
+}
+
+class ViewSessionInfo extends Equatable {
+  const ViewSessionInfo({
+    required this.shopId,
+    required this.shopName,
+    required this.adminName,
+    required this.expiresAt,
+  });
+
+  final String shopId;
+  final String shopName;
+  final String adminName;
+  final DateTime expiresAt;
+
+  factory ViewSessionInfo.fromJson(Map<String, dynamic> json) {
+    return ViewSessionInfo(
+      shopId: (json['shopId'] ?? '') as String,
+      shopName: (json['shopName'] ?? '') as String,
+      adminName: (json['adminName'] ?? '') as String,
+      expiresAt:
+          DateTime.tryParse((json['expiresAt'] ?? '') as String)?.toLocal() ??
+          DateTime.now(),
+    );
+  }
+
+  @override
+  List<Object?> get props => [shopId, shopName, adminName, expiresAt];
+}
+
 class AppUser extends Equatable {
   const AppUser({
     required this.uid,
@@ -72,6 +159,11 @@ class AppUser extends Equatable {
     this.shopId,
     this.staffRole,
     this.allowedPages = ShopPage.assignableKeys,
+    this.permissions = const [],
+    this.roleNames = const [],
+    this.isSuperAdmin = false,
+    this.mustChangePassword = false,
+    this.viewSession,
   });
 
   final String uid;
@@ -83,30 +175,69 @@ class AppUser extends Equatable {
   final String? shopId;
   final String? staffRole;
   final List<String> allowedPages;
+  final List<String> permissions;
+  final List<String> roleNames;
+  final bool isSuperAdmin;
+  final bool mustChangePassword;
+  final ViewSessionInfo? viewSession;
 
   bool get isAdmin => role == UserRole.admin;
   bool get isShopOwner => role == UserRole.shopOwner;
   bool get isStaff => role == UserRole.shopStaff;
+  bool get isViewSession => viewSession != null;
+
+  bool get hasSyntheticLogin =>
+      email.toLowerCase().endsWith('@${AppConstants.staffLoginDomain}');
+
+  String get contactEmail => hasSyntheticLogin ? '' : email;
+
+  bool can(String permission) {
+    if (isSuperAdmin) return true;
+    if (isShopOwner && !isViewSession) return true;
+    return permissions.contains(permission);
+  }
+
+  bool canAny(Iterable<String> keys) => keys.any(can);
 
   bool canAccessPage(String page) {
-    if (isAdmin || isShopOwner) return true;
-    if (page == ShopPage.staff) return false;
+    if (isAdmin) return true;
+    if (page == ShopPage.staff) return isShopOwner && !isViewSession;
+    if (isShopOwner) return true;
     return allowedPages.contains(page);
   }
 
-  String get roleDisplayLabel => isAdmin
-      ? 'Administrator'
-      : (isStaff ? (staffRole ?? 'Staff') : 'Shop Owner');
+  bool canAccessAdminPage(String page) {
+    if (!isAdmin) return false;
+    if (isSuperAdmin) return true;
+    return canAny(AdminPage.requirementsFor(page));
+  }
+
+  String get roleDisplayLabel {
+    if (isViewSession) return 'Viewing as administrator';
+    if (isAdmin) {
+      if (isSuperAdmin) return 'Super Admin';
+      return roleNames.isEmpty ? 'Team member' : roleNames.join(', ');
+    }
+    if (isStaff) {
+      return staffRole ?? (roleNames.isEmpty ? 'Staff' : roleNames.first);
+    }
+    return 'Shop Owner';
+  }
 
   String get firstAllowedRoute {
-    if (isAdmin) return '/admin';
+    if (isAdmin) {
+      for (final page in AdminPage.navigationOrder) {
+        if (canAccessAdminPage(page)) return AdminPage.routeFor(page);
+      }
+      return AdminPage.noAccessRoute;
+    }
     for (final page in ShopPage.navigationOrder) {
       if (canAccessPage(page)) return ShopPage.routeFor(page);
     }
-    return ShopPage.routeFor(ShopPage.profile);
+    return ShopPage.noAccessRoute;
   }
 
-  AppUser copyWith({String? shopId}) => AppUser(
+  AppUser copyWith({String? shopId, bool? mustChangePassword}) => AppUser(
     uid: uid,
     email: email,
     name: name,
@@ -116,6 +247,11 @@ class AppUser extends Equatable {
     shopId: shopId ?? this.shopId,
     staffRole: staffRole,
     allowedPages: allowedPages,
+    permissions: permissions,
+    roleNames: roleNames,
+    isSuperAdmin: isSuperAdmin,
+    mustChangePassword: mustChangePassword ?? this.mustChangePassword,
+    viewSession: viewSession,
   );
 
   factory AppUser.fromJson(Map<String, dynamic> json) {
@@ -124,6 +260,10 @@ class AppUser extends Equatable {
     final pages = rawPages is List
         ? rawPages.map((e) => e.toString()).toList()
         : ShopPage.assignableKeys;
+    final rawPermissions = json['permissions'];
+    final hasPermissions = rawPermissions is List;
+    final rawRoles = json['roles'];
+    final rawSession = json['viewSession'];
     return AppUser(
       uid: (json['uid'] ?? json['id'] ?? '') as String,
       email: (json['email'] ?? '') as String,
@@ -134,6 +274,23 @@ class AppUser extends Equatable {
       shopId: json['shopId'] as String?,
       staffRole: json['staffRole'] as String?,
       allowedPages: pages,
+      permissions: hasPermissions
+          ? rawPermissions.map((e) => e.toString()).toList()
+          : const [],
+      roleNames: rawRoles is List
+          ? rawRoles
+                .whereType<Map>()
+                .map((r) => (r['name'] ?? '').toString())
+                .where((name) => name.isNotEmpty)
+                .toList()
+          : const [],
+      isSuperAdmin: json['isSuperAdmin'] is bool
+          ? json['isSuperAdmin'] as bool
+          : role == UserRole.admin && !hasPermissions,
+      mustChangePassword: json['mustChangePassword'] == true,
+      viewSession: rawSession is Map<String, dynamic>
+          ? ViewSessionInfo.fromJson(rawSession)
+          : null,
     );
   }
 
@@ -148,6 +305,11 @@ class AppUser extends Equatable {
     shopId,
     staffRole,
     allowedPages,
+    permissions,
+    roleNames,
+    isSuperAdmin,
+    mustChangePassword,
+    viewSession,
   ];
 }
 
@@ -215,6 +377,60 @@ class ShopModel extends Equatable {
 
   bool get canManageProducts =>
       approvalStatus == ShopApprovalStatus.approved && isActive;
+
+  ShopModel applyEdits(Map<String, dynamic> edits) {
+    String text(String key, String fallback) =>
+        edits[key] is String ? edits[key] as String : fallback;
+    double number(String key, double fallback) =>
+        edits[key] is num ? (edits[key] as num).toDouble() : fallback;
+    return ShopModel(
+      id: id,
+      ownerId: ownerId,
+      ownerName: text('ownerName', ownerName),
+      shopName: text('shopName', shopName),
+      mobileNumber: text('mobileNumber', mobileNumber),
+      email: text('email', email),
+      categoryId: text('categoryId', categoryId),
+      address: text('address', address),
+      deliveryZone: text('deliveryZone', deliveryZone),
+      photographPath: edits['photographPath'] is String
+          ? edits['photographPath'] as String
+          : photographPath,
+      latitude: number('latitude', latitude),
+      longitude: number('longitude', longitude),
+      approvalStatus: approvalStatus,
+      isActive: isActive,
+      rejectionReason: rejectionReason,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+    );
+  }
+
+  ShopModel withStatus({
+    required ShopApprovalStatus approvalStatus,
+    required bool isActive,
+    String? rejectionReason,
+  }) {
+    return ShopModel(
+      id: id,
+      ownerId: ownerId,
+      ownerName: ownerName,
+      shopName: shopName,
+      mobileNumber: mobileNumber,
+      email: email,
+      categoryId: categoryId,
+      address: address,
+      deliveryZone: deliveryZone,
+      photographPath: photographPath,
+      latitude: latitude,
+      longitude: longitude,
+      approvalStatus: approvalStatus,
+      isActive: isActive,
+      rejectionReason: rejectionReason,
+      createdAt: createdAt,
+      updatedAt: DateTime.now().toIso8601String(),
+    );
+  }
 
   factory ShopModel.fromJson(Map<String, dynamic> json) {
     return ShopModel(

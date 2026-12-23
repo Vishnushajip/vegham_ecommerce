@@ -3,9 +3,13 @@ import 'package:flutter/material.dart';
 import '../../responsive/app_breakpoints.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_fonts.dart';
+import '../../theme/app_motion.dart';
 import '../../theme/app_tokens.dart';
+import '../../utils/formatters.dart';
 import '../buttons/app_button.dart';
 import '../dialogs/app_dialogs.dart';
+import '../icons/app_icon.dart';
+import 'app_layout_widgets.dart';
 
 Future<void> confirmAndLogout(
   BuildContext context,
@@ -13,323 +17,606 @@ Future<void> confirmAndLogout(
 ) async {
   final confirmed = await AppConfirmationDialog.show(
     context: context,
-    title: 'Sign out?',
-    message: 'You will need to sign in again to continue.',
+    title: 'Sign out of Vegham?',
+    message:
+        'You will need your email or username and password to sign in again.',
     confirmLabel: 'Sign out',
+    cancelLabel: 'Stay signed in',
     isDestructive: true,
-    icon: Icons.logout_rounded,
+    icon: AppIcons.signOut,
   );
   if (confirmed) {
     onLogout();
   }
 }
 
-class AppProfileMenuButton extends StatelessWidget {
-  const AppProfileMenuButton({
-    super.key,
+class AppProfileInfo {
+  const AppProfileInfo({
     required this.name,
     required this.email,
     required this.roleLabel,
-    required this.onLogout,
-    this.onOpenSettings,
-    this.onChangePassword,
-    this.subtitle,
-    this.shopName,
+    this.username,
     this.phone,
-    this.address,
-    this.compact = false,
   });
 
   final String name;
   final String email;
   final String roleLabel;
-  final String? subtitle;
-  final String? shopName;
+  final String? username;
   final String? phone;
-  final String? address;
+
+  String get initials => AppFormatters.initials(name, fallback: email);
+}
+
+class AppProfileShopInfo {
+  const AppProfileShopInfo({
+    required this.name,
+    required this.address,
+    this.phone,
+    this.email,
+    this.zone,
+    this.photoPath,
+  });
+
+  final String name;
+  final String address;
+  final String? phone;
+  final String? email;
+  final String? zone;
+  final String? photoPath;
+}
+
+class AppProfileMenuButton extends StatefulWidget {
+  const AppProfileMenuButton({
+    super.key,
+    required this.profile,
+    required this.onLogout,
+    this.shop,
+    this.onEditShop,
+    this.onChangePassword,
+    this.compact = false,
+    this.notice,
+    this.logoutLabel = 'Sign out',
+    this.logoutDescription = 'End your session on this device',
+    this.confirmLogout = true,
+  });
+
+  final AppProfileInfo profile;
+  final AppProfileShopInfo? shop;
   final VoidCallback onLogout;
-  final VoidCallback? onOpenSettings;
+  final VoidCallback? onEditShop;
   final VoidCallback? onChangePassword;
   final bool compact;
+  final Widget? notice;
+  final String logoutLabel;
+  final String logoutDescription;
+  final bool confirmLogout;
 
-  String get _initial {
-    final trimmed = name.trim();
-    if (trimmed.isNotEmpty) return trimmed[0].toUpperCase();
-    final emailTrimmed = email.trim();
-    if (emailTrimmed.isNotEmpty) return emailTrimmed[0].toUpperCase();
-    return 'U';
+  @override
+  State<AppProfileMenuButton> createState() => _AppProfileMenuButtonState();
+}
+
+class _AppProfileMenuButtonState extends State<AppProfileMenuButton> {
+  bool _hovered = false;
+
+  void _runAfterClose(BuildContext sheetContext, VoidCallback action) {
+    Navigator.of(sheetContext).pop();
+    action();
   }
 
-  Future<void> _showMobileProfileSheet(BuildContext context) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-      ),
-      builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.sm,
-            AppSpacing.lg,
-            AppSpacing.lg,
+  Widget _panel(BuildContext sheetContext) {
+    return AppProfilePanel(
+      profile: widget.profile,
+      shop: widget.shop,
+      notice: widget.notice,
+      logoutLabel: widget.logoutLabel,
+      logoutDescription: widget.logoutDescription,
+      onEditShop: widget.onEditShop == null
+          ? null
+          : () => _runAfterClose(sheetContext, widget.onEditShop!),
+      onChangePassword: widget.onChangePassword == null
+          ? null
+          : () => _runAfterClose(sheetContext, widget.onChangePassword!),
+      onLogout: () => _runAfterClose(sheetContext, () {
+        if (widget.confirmLogout) {
+          confirmAndLogout(context, widget.onLogout);
+        } else {
+          widget.onLogout();
+        }
+      }),
+    );
+  }
+
+  Future<void> _open() {
+    if (AppBreakpoints.isMobile(context)) {
+      return showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        backgroundColor: AppColors.surface,
+        barrierColor: AppColors.overlay,
+        sheetAnimationStyle: AppMotion.reduced(context)
+            ? AnimationStyle.noAnimation
+            : null,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.xxl),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: AppRadius.pillAll,
+        ),
+        builder: (sheetContext) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const AppSheetHandle(),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  AppSpacing.lg,
+                ),
+                child: _panel(sheetContext),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final box = context.findRenderObject()! as RenderBox;
+    final origin = box.localToGlobal(Offset.zero);
+    final screen = MediaQuery.sizeOf(context);
+    final top = origin.dy + box.size.height + 10;
+    final right = (screen.width - origin.dx - box.size.width).clamp(
+      12.0,
+      screen.width,
+    );
+    final reduced = AppMotion.reduced(context);
+
+    return showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Close account panel',
+      barrierColor: AppColors.popoverBarrier,
+      transitionDuration: reduced ? Duration.zero : AppMotion.dialog,
+      pageBuilder: (sheetContext, _, _) => Stack(
+        children: [
+          Positioned(
+            top: top,
+            right: right,
+            child: Material(
+              color: Colors.transparent,
+              child: Container(
+                width: 384,
+                constraints: BoxConstraints(
+                  maxHeight: screen.height - top - 16,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: AppRadius.xlAll,
+                  boxShadow: AppColors.raisedShadow,
+                ),
+                child: ClipRRect(
+                  borderRadius: AppRadius.xlAll,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(AppSpacing.sm),
+                    child: _panel(sheetContext),
                   ),
                 ),
               ),
-              const SizedBox(height: AppSpacing.md),
-              _ProfileSummaryCard(
-                initial: _initial,
-                name: name,
-                email: email,
-                roleLabel: roleLabel,
-                subtitle: subtitle,
-                shopName: shopName,
-                phone: phone,
-                address: address,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              const Divider(height: 1),
-              const SizedBox(height: AppSpacing.xs),
-              if (onOpenSettings != null)
-                _SheetAction(
-                  icon: Icons.settings_outlined,
-                  label: 'Settings',
-                  onTap: () {
-                    Navigator.of(sheetCtx).pop();
-                    onOpenSettings!();
-                  },
-                ),
-              if (onChangePassword != null)
-                _SheetAction(
-                  icon: Icons.lock_reset_rounded,
-                  label: 'Change password',
-                  onTap: () {
-                    Navigator.of(sheetCtx).pop();
-                    onChangePassword!();
-                  },
-                ),
-              const SizedBox(height: AppSpacing.sm),
-              AppButton(
-                label: 'Sign Out',
-                variant: AppButtonVariant.danger,
-                icon: Icons.logout_rounded,
-                expandOnMobile: true,
-                onPressed: () {
-                  Navigator.of(sheetCtx).pop();
-                  confirmAndLogout(context, onLogout);
-                },
-              ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
+      transitionBuilder: (ctx, animation, _, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: AppMotion.emphasized,
+          reverseCurve: AppMotion.exit,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            alignment: Alignment.topRight,
+            scale: Tween(begin: 0.94, end: 1.0).animate(curved),
+            child: child,
+          ),
+        );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = AppBreakpoints.isMobile(context);
-
-    final trigger = Material(
-      color: Colors.transparent,
-      borderRadius: AppRadius.pillAll,
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: compact ? 3 : 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: AppRadius.pillAll,
-          border: Border.all(color: AppColors.border),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.secondary.withValues(alpha: 0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 2),
+    final profile = widget.profile;
+    final duration = AppMotion.of(context, AppMotion.hover);
+    return Semantics(
+      button: true,
+      label: 'Account menu for ${profile.name}',
+      child: Tooltip(
+        message: 'Account',
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
+          child: GestureDetector(
+            onTap: _open,
+            child: AnimatedContainer(
+              duration: duration,
+              padding: EdgeInsets.fromLTRB(4, 4, widget.compact ? 4 : 12, 4),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: AppRadius.pillAll,
+                boxShadow: _hovered
+                    ? AppColors.raisedShadow
+                    : AppColors.softShadow,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppAvatar(initials: profile.initials, size: 38),
+                  if (!widget.compact) ...[
+                    const SizedBox(width: 10),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 150),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            profile.name.isNotEmpty
+                                ? profile.name
+                                : profile.roleLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppFonts.label,
+                          ),
+                          Text(
+                            profile.roleLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppFonts.hint.copyWith(fontSize: 11),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const AppIcon(
+                      AppIcons.chevronDown,
+                      size: 14,
+                      color: AppColors.textSecondary,
+                    ),
+                  ],
+                ],
+              ),
             ),
-          ],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: const BoxDecoration(
-                gradient: AppColors.brandGradient,
-                shape: BoxShape.circle,
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                _initial,
-                style: AppFonts.label.copyWith(
-                  color: AppColors.textOnPrimary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            if (!compact) ...[
-              const SizedBox(width: AppSpacing.xs),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 120),
-                child: Text(
-                  name.isNotEmpty ? name : roleLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppFonts.label,
-                ),
-              ),
-              const SizedBox(width: 2),
-              const Icon(
-                Icons.keyboard_arrow_down_rounded,
-                size: 18,
-                color: AppColors.icon,
-              ),
-            ],
-          ],
+          ),
         ),
       ),
-    );
-
-    if (isMobile) {
-      return InkWell(
-        borderRadius: AppRadius.pillAll,
-        onTap: () => _showMobileProfileSheet(context),
-        child: trigger,
-      );
-    }
-
-    return PopupMenuButton<String>(
-      tooltip: 'Account menu',
-      position: PopupMenuPosition.under,
-      offset: const Offset(0, 8),
-      elevation: 10,
-      shadowColor: AppColors.secondary.withValues(alpha: 0.14),
-      surfaceTintColor: Colors.transparent,
-      color: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: AppRadius.lgAll,
-        side: const BorderSide(color: AppColors.border),
-      ),
-      onSelected: (value) {
-        if (value == 'settings') {
-          onOpenSettings?.call();
-        } else if (value == 'password') {
-          onChangePassword?.call();
-        } else if (value == 'logout') {
-          confirmAndLogout(context, onLogout);
-        }
-      },
-      itemBuilder: (context) => [
-        PopupMenuItem<String>(
-          enabled: false,
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.sm,
-            AppSpacing.md,
-            AppSpacing.sm,
-          ),
-          child: SizedBox(
-            width: 276,
-            child: _ProfileSummaryCard(
-              initial: _initial,
-              name: name,
-              email: email,
-              roleLabel: roleLabel,
-              subtitle: subtitle,
-              shopName: shopName,
-              phone: phone,
-              address: address,
-            ),
-          ),
-        ),
-        const PopupMenuDivider(height: 1),
-        if (onOpenSettings != null)
-          const PopupMenuItem<String>(
-            value: 'settings',
-            padding: EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: 10,
-            ),
-            child: _ProfileMenuRow(
-              icon: Icons.settings_outlined,
-              label: 'Settings',
-            ),
-          ),
-        if (onChangePassword != null)
-          const PopupMenuItem<String>(
-            value: 'password',
-            padding: EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: 10,
-            ),
-            child: _ProfileMenuRow(
-              icon: Icons.lock_reset_rounded,
-              label: 'Change password',
-            ),
-          ),
-        const PopupMenuItem<String>(
-          value: 'logout',
-          padding: EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: 10,
-          ),
-          child: _ProfileMenuRow(
-            icon: Icons.logout_rounded,
-            label: 'Sign Out',
-            destructive: true,
-          ),
-        ),
-      ],
-      child: trigger,
     );
   }
 }
 
-class _SheetAction extends StatelessWidget {
-  const _SheetAction({
+class AppAvatar extends StatelessWidget {
+  const AppAvatar({
+    super.key,
+    required this.initials,
+    this.size = 40,
+    this.inverted = false,
+  });
+
+  final String initials;
+  final double size;
+  final bool inverted;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: inverted ? null : AppColors.brandGradient,
+        color: inverted ? AppColors.surface : null,
+        boxShadow: inverted
+            ? null
+            : [
+                BoxShadow(
+                  color: AppColors.primary.withValues(alpha: 0.25),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+      ),
+      child: Text(
+        initials,
+        style: AppFonts.label.copyWith(
+          fontSize: size * 0.36,
+          fontWeight: FontWeight.w700,
+          color: inverted ? AppColors.primaryDark : AppColors.textOnPrimary,
+        ),
+      ),
+    );
+  }
+}
+
+class AppProfilePanel extends StatelessWidget {
+  const AppProfilePanel({
+    super.key,
+    required this.profile,
+    required this.onLogout,
+    this.shop,
+    this.onEditShop,
+    this.onChangePassword,
+    this.notice,
+    this.logoutLabel = 'Sign out',
+    this.logoutDescription = 'End your session on this device',
+  });
+
+  final AppProfileInfo profile;
+  final AppProfileShopInfo? shop;
+  final VoidCallback onLogout;
+  final VoidCallback? onEditShop;
+  final VoidCallback? onChangePassword;
+  final Widget? notice;
+  final String logoutLabel;
+  final String logoutDescription;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _ProfileHeader(profile: profile),
+        if (notice != null) ...[const SizedBox(height: AppSpacing.sm), notice!],
+        const SizedBox(height: AppSpacing.sm),
+        _PanelSection(
+          title: 'Account',
+          children: [
+            if (profile.username != null && profile.username!.isNotEmpty)
+              _InfoRow(
+                icon: AppIcons.user,
+                label: 'Username',
+                value: profile.username!,
+              ),
+            if (profile.email.isNotEmpty)
+              _InfoRow(
+                icon: AppIcons.mail,
+                label: 'Email',
+                value: profile.email,
+              ),
+            if (profile.phone != null && profile.phone!.isNotEmpty)
+              _InfoRow(
+                icon: AppIcons.phone,
+                label: 'Mobile',
+                value: profile.phone!,
+              ),
+            if (onChangePassword != null)
+              _ActionRow(
+                icon: AppIcons.resetPassword,
+                label: 'Change password',
+                onTap: onChangePassword!,
+              ),
+          ],
+        ),
+        if (shop != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          _ShopCard(shop: shop!, onEdit: onEditShop),
+        ],
+        const SizedBox(height: AppSpacing.sm),
+        _SignOutTile(
+          label: logoutLabel,
+          description: logoutDescription,
+          onTap: onLogout,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          'Icons by Icons8',
+          textAlign: TextAlign.center,
+          style: AppFonts.hint.copyWith(fontSize: 10),
+        ),
+      ],
+    );
+  }
+}
+
+class _ProfileHeader extends StatelessWidget {
+  const _ProfileHeader({required this.profile});
+
+  final AppProfileInfo profile;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        gradient: AppColors.brandGradient,
+        borderRadius: AppRadius.lgAll,
+      ),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            right: -30,
+            top: -40,
+            child: Container(
+              width: 120,
+              height: 120,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.textOnPrimary.withValues(alpha: 0.08),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              AppAvatar(initials: profile.initials, size: 56, inverted: true),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      profile.name.isNotEmpty
+                          ? profile.name
+                          : profile.roleLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppFonts.heading.copyWith(
+                        color: AppColors.textOnPrimary,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.textOnPrimary.withValues(alpha: 0.2),
+                        borderRadius: AppRadius.pillAll,
+                      ),
+                      child: Text(
+                        profile.roleLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppFonts.hint.copyWith(
+                          color: AppColors.textOnPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PanelSection extends StatelessWidget {
+  const _PanelSection({required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    if (children.isEmpty) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.sm,
+        AppSpacing.sm,
+        AppSpacing.sm,
+        AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceMuted,
+        borderRadius: AppRadius.lgAll,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 6),
+            child: Text(title.toUpperCase(), style: AppFonts.overline),
+          ),
+          ...children,
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final AppIconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 4),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: AppRadius.smAll,
+            ),
+            child: AppIcon(icon, size: 18),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: AppFonts.hint.copyWith(fontSize: 11)),
+                Text(
+                  value,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppFonts.label.copyWith(fontWeight: FontWeight.w500),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActionRow extends StatelessWidget {
+  const _ActionRow({
     required this.icon,
     required this.label,
     required this.onTap,
   });
 
-  final IconData icon;
+  final AppIconData icon;
   final String label;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Material(
-        color: Colors.transparent,
+        color: AppColors.surface,
         borderRadius: AppRadius.mdAll,
         child: InkWell(
           borderRadius: AppRadius.mdAll,
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.xs,
-              vertical: AppSpacing.sm,
-            ),
-            child: _ProfileMenuRow(
-              icon: icon,
-              label: label,
-              trailing: const Icon(
-                Icons.chevron_right_rounded,
-                color: AppColors.textMuted,
-              ),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            child: Row(
+              children: [
+                AppIcon(icon, size: 22),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(child: Text(label, style: AppFonts.label)),
+                const AppIcon(
+                  AppIcons.chevronRight,
+                  size: 14,
+                  color: AppColors.textMuted,
+                ),
+              ],
             ),
           ),
         ),
@@ -338,206 +625,174 @@ class _SheetAction extends StatelessWidget {
   }
 }
 
-class _ProfileMenuRow extends StatelessWidget {
-  const _ProfileMenuRow({
-    required this.icon,
-    required this.label,
-    this.destructive = false,
-    this.trailing,
-  });
+class _ShopCard extends StatelessWidget {
+  const _ShopCard({required this.shop, this.onEdit});
 
-  final IconData icon;
-  final String label;
-  final bool destructive;
-  final Widget? trailing;
+  final AppProfileShopInfo shop;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
-    final tone = destructive ? AppColors.error : AppColors.primaryDark;
-    return Row(
-      children: [
-        Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            color: destructive
-                ? AppColors.errorSurface
-                : AppColors.primarySurface,
-            borderRadius: AppRadius.smAll,
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceMuted,
+        borderRadius: AppRadius.lgAll,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            child: Text('SHOP', style: AppFonts.overline),
           ),
-          child: Icon(icon, size: 16, color: tone),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: Text(
-            label,
-            style: AppFonts.label.copyWith(
-              color: destructive ? AppColors.error : AppColors.textPrimary,
+          Row(
+            children: [
+              AppCachedImage(
+                storagePath: shop.photoPath,
+                width: 52,
+                height: 52,
+                borderRadius: AppRadius.mdAll,
+                placeholderIcon: AppIcons.shop,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      shop.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppFonts.heading,
+                    ),
+                    if (shop.zone != null && shop.zone!.isNotEmpty)
+                      Text(shop.zone!, style: AppFonts.hint),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          _InfoRow(
+            icon: AppIcons.location,
+            label: 'Address',
+            value: shop.address,
+          ),
+          if (shop.phone != null && shop.phone!.isNotEmpty)
+            _InfoRow(
+              icon: AppIcons.phone,
+              label: 'Shop phone',
+              value: shop.phone!,
             ),
-          ),
-        ),
-        ?trailing,
-      ],
+          if (shop.email != null && shop.email!.isNotEmpty)
+            _InfoRow(
+              icon: AppIcons.mail,
+              label: 'Shop email',
+              value: shop.email!,
+            ),
+          if (onEdit != null) ...[
+            const SizedBox(height: AppSpacing.xs),
+            AppButton(
+              label: 'Edit shop details',
+              icon: AppIcons.edit,
+              variant: AppButtonVariant.secondary,
+              expand: true,
+              height: 42,
+              onPressed: onEdit,
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
 
-class _ProfileSummaryCard extends StatelessWidget {
-  const _ProfileSummaryCard({
-    required this.initial,
-    required this.name,
-    required this.email,
-    required this.roleLabel,
-    this.subtitle,
-    this.shopName,
-    this.phone,
-    this.address,
+class _SignOutTile extends StatefulWidget {
+  const _SignOutTile({
+    required this.label,
+    required this.description,
+    required this.onTap,
   });
 
-  final String initial;
-  final String name;
-  final String email;
-  final String roleLabel;
-  final String? subtitle;
-  final String? shopName;
-  final String? phone;
-  final String? address;
+  final String label;
+  final String description;
+  final VoidCallback onTap;
+
+  @override
+  State<_SignOutTile> createState() => _SignOutTileState();
+}
+
+class _SignOutTileState extends State<_SignOutTile> {
+  bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
-    final hasExtra =
-        (shopName != null && shopName!.isNotEmpty) ||
-        (phone != null && phone!.isNotEmpty) ||
-        (address != null && address!.isNotEmpty);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: const BoxDecoration(
-                gradient: AppColors.brandGradient,
-                shape: BoxShape.circle,
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                initial,
-                style: AppFonts.heading.copyWith(
-                  color: AppColors.textOnPrimary,
-                ),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    return Semantics(
+      button: true,
+      label: widget.label,
+      child: AnimatedContainer(
+        duration: AppMotion.of(context, AppMotion.hover),
+        decoration: BoxDecoration(
+          gradient: _hovered
+              ? AppColors.dangerSoftHoverGradient
+              : AppColors.dangerSoftGradient,
+          borderRadius: AppRadius.lgAll,
+          border: Border.all(color: AppColors.roseBorder),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: AppRadius.lgAll,
+            onTap: widget.onTap,
+            onHover: (value) => setState(() => _hovered = value),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              child: Row(
                 children: [
-                  Text(
-                    name.isNotEmpty ? name : roleLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppFonts.label.copyWith(
-                      color: AppColors.textPrimary,
-                      fontSize: 15,
+                  AnimatedContainer(
+                    duration: AppMotion.of(context, AppMotion.hover),
+                    width: 42,
+                    height: 42,
+                    alignment: Alignment.center,
+                    transform: Matrix4.translationValues(
+                      _hovered ? 2 : 0,
+                      0,
+                      0,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: AppRadius.mdAll,
+                      boxShadow: AppColors.softShadow,
+                    ),
+                    child: const AppIcon(AppIcons.signOut, size: 24),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.label,
+                          style: AppFonts.label.copyWith(
+                            color: AppColors.error,
+                            fontSize: 14,
+                          ),
+                        ),
+                        Text(widget.description, style: AppFonts.hint),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    email.isNotEmpty ? email : roleLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppFonts.hint,
+                  const AppIcon(
+                    AppIcons.chevronRight,
+                    size: 14,
+                    color: AppColors.error,
                   ),
                 ],
               ),
             ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.primarySurface,
-                borderRadius: AppRadius.pillAll,
-              ),
-              child: Text(
-                roleLabel,
-                style: AppFonts.hint.copyWith(
-                  color: AppColors.primaryDark,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            if (subtitle != null && subtitle!.isNotEmpty)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceMuted,
-                  borderRadius: AppRadius.pillAll,
-                ),
-                child: Text(
-                  subtitle!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppFonts.hint.copyWith(
-                    color: AppColors.textSecondary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-          ],
-        ),
-        if (hasExtra) ...[
-          const SizedBox(height: AppSpacing.sm),
-          const Divider(height: 1),
-          const SizedBox(height: AppSpacing.xs),
-          if (shopName != null && shopName!.isNotEmpty)
-            _ProfileMetaRow(icon: Icons.storefront_outlined, text: shopName!),
-          if (phone != null && phone!.isNotEmpty)
-            _ProfileMetaRow(icon: Icons.phone_outlined, text: phone!),
-          if (address != null && address!.isNotEmpty)
-            _ProfileMetaRow(icon: Icons.location_on_outlined, text: address!),
-        ],
-      ],
-    );
-  }
-}
-
-class _ProfileMetaRow extends StatelessWidget {
-  const _ProfileMetaRow({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 15, color: AppColors.icon),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              text,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppFonts.hint.copyWith(color: AppColors.textSecondary),
-            ),
           ),
-        ],
+        ),
       ),
     );
   }

@@ -50,20 +50,35 @@ void main() {
     await tester.tap(find.text('Anwar Sadath').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('@stock.malabar'), findsOneWidget);
+    expect(find.text('stock.malabar'), findsOneWidget);
     expect(find.text('stock.malabar@staff.vegham.app'), findsNothing);
     expect(find.text('Change password'), findsOneWidget);
+    expect(find.text('Edit shop details'), findsNothing);
     expect(find.text('Settings'), findsNothing);
   });
 
-  testWidgets('owners keep their email and reach Settings', (tester) async {
+  testWidgets('owners see their email and can edit shop details', (
+    tester,
+  ) async {
     await _pumpShell(tester, owner);
 
     await tester.tap(find.text(owner.name).last);
     await tester.pumpAndSettle();
 
     expect(find.text(owner.email), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text(shop.address), findsOneWidget);
+    expect(find.text('Edit shop details'), findsOneWidget);
     expect(find.text('Change password'), findsOneWidget);
+    expect(find.text('Settings'), findsNothing);
+  });
+
+  testWidgets('the sidebar no longer lists Settings or Profile', (
+    tester,
+  ) async {
+    await _pumpShell(tester, owner);
+
+    expect(find.text('Settings'), findsNothing);
+    expect(find.text('Profile'), findsNothing);
+    expect(find.text('Products'), findsWidgets);
   });
 }

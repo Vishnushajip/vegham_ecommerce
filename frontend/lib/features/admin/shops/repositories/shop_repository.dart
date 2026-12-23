@@ -5,6 +5,68 @@ import '../../../../core/config/app_config.dart';
 import '../../../../services/api/api_client.dart';
 import '../../../shared/models/domain_models.dart';
 
+class ShopOwnerAccount {
+  const ShopOwnerAccount({
+    required this.uid,
+    required this.name,
+    required this.email,
+    required this.mobileNumber,
+  });
+
+  final String uid;
+  final String name;
+  final String email;
+  final String mobileNumber;
+
+  factory ShopOwnerAccount.fromJson(Map<String, dynamic> json) {
+    return ShopOwnerAccount(
+      uid: (json['uid'] ?? '') as String,
+      name: (json['name'] ?? '') as String,
+      email: (json['email'] ?? '') as String,
+      mobileNumber: (json['mobileNumber'] ?? '') as String,
+    );
+  }
+}
+
+class ShopOwnerUpdateResult {
+  const ShopOwnerUpdateResult({
+    required this.shop,
+    required this.owner,
+    required this.passwordChanged,
+  });
+
+  final ShopModel shop;
+  final ShopOwnerAccount owner;
+  final bool passwordChanged;
+}
+
+class ShopDeletionSummary {
+  const ShopDeletionSummary({
+    required this.products,
+    required this.customers,
+    required this.orders,
+    required this.staff,
+    required this.ownerAccountDeleted,
+  });
+
+  final int products;
+  final int customers;
+  final int orders;
+  final int staff;
+  final bool ownerAccountDeleted;
+
+  factory ShopDeletionSummary.fromJson(Map<String, dynamic> json) {
+    int count(String key) => (json[key] as num?)?.toInt() ?? 0;
+    return ShopDeletionSummary(
+      products: count('products'),
+      customers: count('customers'),
+      orders: count('orders'),
+      staff: count('staff'),
+      ownerAccountDeleted: (json['ownerAccount'] as bool?) ?? false,
+    );
+  }
+}
+
 class ShopRepository {
   ShopRepository(this._apiClient);
 
@@ -62,6 +124,47 @@ class ShopRepository {
     final data = res['data'];
     if (data == null) return null;
     return ShopModel.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<ShopModel> fetchShop(String shopId) async {
+    final res = await _apiClient.get('/shops/$shopId');
+    return ShopModel.fromJson(res['data'] as Map<String, dynamic>);
+  }
+
+  Future<ShopOwnerAccount> fetchShopOwner(String shopId) async {
+    final res = await _apiClient.get('/shops/$shopId/owner');
+    return ShopOwnerAccount.fromJson(res['data'] as Map<String, dynamic>);
+  }
+
+  Future<ShopOwnerUpdateResult> updateShopOwner(
+    String shopId,
+    Map<String, dynamic> payload,
+  ) async {
+    final res = await _apiClient.patch('/shops/$shopId/owner', data: payload);
+    final data = res['data'] as Map<String, dynamic>;
+    return ShopOwnerUpdateResult(
+      shop: ShopModel.fromJson(data['shop'] as Map<String, dynamic>),
+      owner: ShopOwnerAccount.fromJson(data['owner'] as Map<String, dynamic>),
+      passwordChanged: (data['passwordChanged'] as bool?) ?? false,
+    );
+  }
+
+  Future<ShopDeletionSummary> deleteShop(
+    String shopId, {
+    required String confirmName,
+    required bool deleteOwnerAccount,
+  }) async {
+    final res = await _apiClient.post(
+      '/shops/$shopId/delete',
+      data: {
+        'confirmName': confirmName,
+        'deleteOwnerAccount': deleteOwnerAccount,
+      },
+    );
+    final data = res['data'] as Map<String, dynamic>;
+    return ShopDeletionSummary.fromJson(
+      (data['removed'] as Map<String, dynamic>?) ?? const {},
+    );
   }
 
   Future<ShopModel> registerShop(Map<String, dynamic> payload) async {

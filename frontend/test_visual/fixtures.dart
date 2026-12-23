@@ -4,8 +4,12 @@ import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vegham_ecommerce/core/constants/app_constants.dart';
+import 'package:vegham_ecommerce/features/admin/analytics/repositories/platform_analytics_repository.dart';
 import 'package:vegham_ecommerce/features/admin/dashboard/admin_dashboard_viewmodel.dart';
+import 'package:vegham_ecommerce/features/admin/shops/repositories/shop_repository.dart';
 import 'package:vegham_ecommerce/features/admin/shops/viewmodels/admin_shops_viewmodel.dart';
+import 'package:vegham_ecommerce/features/admin/team/models/iam_models.dart';
+import 'package:vegham_ecommerce/features/admin/team/repositories/iam_repository.dart';
 import 'package:vegham_ecommerce/features/auth/viewmodels/auth_viewmodel.dart';
 import 'package:vegham_ecommerce/features/shared/models/domain_models.dart';
 import 'package:vegham_ecommerce/features/shared/repositories/category_repository.dart';
@@ -69,6 +73,18 @@ const admin = AppUser(
   name: 'Platform Admin',
   mobileNumber: '+919800000000',
   role: UserRole.admin,
+  isSuperAdmin: true,
+);
+
+const analyst = AppUser(
+  uid: 'admin-2',
+  email: 'meera@staff.vegham.app',
+  name: 'Meera Krishnan',
+  mobileNumber: '',
+  role: UserRole.admin,
+  username: 'meera',
+  permissions: ['analytics.view'],
+  roleNames: ['Sales analyst'],
 );
 
 ShopModel shopFixture({
@@ -263,12 +279,16 @@ final analytics = ShopAnalyticsModel.fromJson({
 
 class FakeOrders implements OrdersRepository {
   @override
-  Future<ShopAnalyticsModel> fetchAnalytics({int days = 7}) async => analytics;
+  Future<ShopAnalyticsModel> fetchAnalytics({
+    int days = 7,
+    String? shopId,
+  }) async => analytics;
 
   @override
   Future<PaginatedPayload<OrderModel>> fetchOrders({
     String? customerId,
     String? orderNumber,
+    String? shopId,
     String? cursor,
     int limit = 20,
   }) async => PaginatedPayload(items: orders, nextCursor: null, hasMore: false);
@@ -277,58 +297,61 @@ class FakeOrders implements OrdersRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+const customers = [
+  CustomerModel(
+    id: 'c1',
+    shopId: 'shop-a',
+    name: 'Anjali Nair',
+    username: 'anjali.nair',
+    phone: '+91 98470 11223',
+    email: 'anjali.nair@example.com',
+    isOnline: true,
+    loyaltyPoints: 420,
+    totalSpent: 5400,
+    ordersCount: 14,
+    lastActiveAt: '2026-12-22T09:00:00.000Z',
+    createdAt: '2026-10-01T09:00:00.000Z',
+  ),
+  CustomerModel(
+    id: 'c2',
+    shopId: 'shop-a',
+    name: 'Faisal Rahman',
+    username: 'faisal.rahman',
+    phone: '+91 97450 33445',
+    email: 'faisal@example.com',
+    isOnline: false,
+    loyaltyPoints: 690,
+    totalSpent: 8100,
+    ordersCount: 9,
+    lastActiveAt: '2026-12-20T09:00:00.000Z',
+    createdAt: '2026-09-11T09:00:00.000Z',
+  ),
+  CustomerModel(
+    id: 'c3',
+    shopId: 'shop-a',
+    name: 'Sreelakshmi Pillai',
+    username: 'sree.pillai',
+    phone: '+91 94460 55667',
+    email: 'sree@example.com',
+    isOnline: false,
+    loyaltyPoints: 120,
+    totalSpent: 1880,
+    ordersCount: 4,
+    lastActiveAt: '2026-12-18T09:00:00.000Z',
+    createdAt: '2026-11-21T09:00:00.000Z',
+  ),
+];
+
 class FakeCustomers implements CustomersRepository {
   @override
   Future<PaginatedPayload<CustomerModel>> fetchCustomers({
     String? search,
     bool? isOnline,
+    String? shopId,
     String? cursor,
     int limit = 20,
   }) async => const PaginatedPayload(
-    items: [
-      CustomerModel(
-        id: 'c1',
-        shopId: 'shop-a',
-        name: 'Anjali Nair',
-        username: 'anjali.nair',
-        phone: '+91 98470 11223',
-        email: 'anjali.nair@example.com',
-        isOnline: true,
-        loyaltyPoints: 420,
-        totalSpent: 5400,
-        ordersCount: 14,
-        lastActiveAt: '2026-12-22T09:00:00.000Z',
-        createdAt: '2026-10-01T09:00:00.000Z',
-      ),
-      CustomerModel(
-        id: 'c2',
-        shopId: 'shop-a',
-        name: 'Faisal Rahman',
-        username: 'faisal.rahman',
-        phone: '+91 97450 33445',
-        email: 'faisal@example.com',
-        isOnline: false,
-        loyaltyPoints: 690,
-        totalSpent: 8100,
-        ordersCount: 9,
-        lastActiveAt: '2026-12-20T09:00:00.000Z',
-        createdAt: '2026-09-11T09:00:00.000Z',
-      ),
-      CustomerModel(
-        id: 'c3',
-        shopId: 'shop-a',
-        name: 'Sreelakshmi Pillai',
-        username: 'sree.pillai',
-        phone: '+91 94460 55667',
-        email: 'sree@example.com',
-        isOnline: false,
-        loyaltyPoints: 120,
-        totalSpent: 1880,
-        ordersCount: 4,
-        lastActiveAt: '2026-12-18T09:00:00.000Z',
-        createdAt: '2026-11-21T09:00:00.000Z',
-      ),
-    ],
+    items: customers,
     nextCursor: null,
     hasMore: false,
   );
@@ -408,6 +431,330 @@ class FakeProductRepo implements ProductRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+Map<String, dynamic> _platformShop(
+  ShopModel shop, {
+  required double totalSales,
+  required int totalOrders,
+  required int customers,
+  required double rangeSales,
+  required int rangeOrders,
+}) => {
+  'shopId': shop.id,
+  'shopName': shop.shopName,
+  'ownerName': shop.ownerName,
+  'deliveryZone': shop.deliveryZone,
+  'photographPath': null,
+  'approvalStatus': shop.approvalStatus.value,
+  'isActive': shop.isActive,
+  'totalSales': totalSales,
+  'totalOrders': totalOrders,
+  'customers': customers,
+  'rangeSales': rangeSales,
+  'rangeOrders': rangeOrders,
+};
+
+final platformAnalytics = PlatformAnalyticsModel.fromJson({
+  'rangeDays': 30,
+  'generatedAt': '2026-12-22T09:00:00.000Z',
+  'totalSales': 845000,
+  'totalOrders': 2210,
+  'totalCustomers': 312,
+  'totalShops': 4,
+  'activeShops': 1,
+  'rangeSales': 126500,
+  'rangeOrders': 402,
+  'previousRangeSales': 110200,
+  'averageOrderValue': 314.68,
+  'newCustomers': 28,
+  'salesSeries': [
+    for (var i = 0; i < 30; i++)
+      {
+        'label': '${i + 1} Dec',
+        'amount': 2800.0 + (i * 95) + (i % 4 == 0 ? 900 : 0),
+        'orders': 10 + i % 6,
+      },
+  ],
+  'shops': [
+    _platformShop(
+      shops[0],
+      totalSales: 512000,
+      totalOrders: 1320,
+      customers: 118,
+      rangeSales: 74200,
+      rangeOrders: 236,
+    ),
+    _platformShop(
+      shops[2],
+      totalSales: 298000,
+      totalOrders: 790,
+      customers: 164,
+      rangeSales: 46800,
+      rangeOrders: 151,
+    ),
+    _platformShop(
+      shops[1],
+      totalSales: 35000,
+      totalOrders: 100,
+      customers: 30,
+      rangeSales: 5500,
+      rangeOrders: 15,
+    ),
+    _platformShop(
+      shops[3],
+      totalSales: 0,
+      totalOrders: 0,
+      customers: 0,
+      rangeSales: 0,
+      rangeOrders: 0,
+    ),
+  ],
+  'topShopBySales': {
+    'shopId': shops[0].id,
+    'shopName': shops[0].shopName,
+    'amount': 512000,
+  },
+  'topShopByCustomers': {
+    'shopId': shops[2].id,
+    'shopName': shops[2].shopName,
+    'customers': 164,
+  },
+});
+
+final platformSummary = PlatformSummaryModel.fromJson({
+  'totalSales': 845000,
+  'totalOrders': 2210,
+  'totalCustomers': 312,
+  'rangeDays': 30,
+  'rangeSales': 126500,
+  'previousRangeSales': 110200,
+  'topShops': [
+    for (final row in platformAnalytics.shops)
+      if (row.totalSales > 0)
+        {
+          'shopId': row.shopId,
+          'shopName': row.shopName,
+          'totalSales': row.totalSales,
+          'customers': row.customers,
+        },
+  ],
+});
+
+class FakePlatformAnalytics implements PlatformAnalyticsRepository {
+  @override
+  Future<PlatformAnalyticsModel> fetchAnalytics({required int days}) async =>
+      platformAnalytics;
+
+  @override
+  Future<PlatformSummaryModel> fetchSummary() async => platformSummary;
+
+  @override
+  Future<PaginatedPayload<PlatformCustomer>> fetchCustomers({
+    String? shopId,
+    String? search,
+    bool? isOnline,
+    String? cursor,
+    int limit = 20,
+    CancelToken? cancelToken,
+  }) async => PaginatedPayload(
+    items: [
+      for (final customer in customers)
+        if (isOnline == null || customer.isOnline == isOnline)
+          PlatformCustomer(customer: customer, shopName: shop.shopName),
+    ],
+    nextCursor: null,
+    hasMore: false,
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class FakeShopRepo implements ShopRepository {
+  @override
+  Future<ShopModel> fetchShop(String shopId) async =>
+      shops.firstWhere((s) => s.id == shopId, orElse: () => shop);
+
+  @override
+  Future<ShopOwnerAccount> fetchShopOwner(String shopId) async =>
+      ShopOwnerAccount(
+        uid: 'owner-$shopId',
+        name: shop.ownerName,
+        email: shop.email,
+        mobileNumber: shop.mobileNumber,
+      );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Map<String, dynamic> _module(
+  String key,
+  String label,
+  String description,
+  List<String> actions,
+) => {
+  'key': key,
+  'label': label,
+  'description': description,
+  'actions': [
+    for (final action in actions)
+      {'action': action, 'key': '$key.$action', 'grantable': true},
+  ],
+};
+
+final permissionCatalog = PermissionCatalog.fromJson({
+  'modules': [
+    _module('dashboard', 'Dashboard', 'Platform totals and shop activity.', [
+      'view',
+      'manage',
+    ]),
+    _module('analytics', 'Analytics', 'Sales, top shops and customers.', [
+      'view',
+    ]),
+    _module('shops', 'Shop Management', 'Registrations, approvals, status.', [
+      'view',
+      'create',
+      'edit',
+      'delete',
+      'approve',
+      'reject',
+      'activate',
+      'deactivate',
+      'manage',
+    ]),
+    _module('users', 'Team Management', 'Administrator accounts.', [
+      'view',
+      'create',
+      'edit',
+      'delete',
+      'activate',
+      'deactivate',
+      'manage',
+    ]),
+    _module('roles', 'Role Management', 'Custom roles and permissions.', [
+      'view',
+      'create',
+      'edit',
+      'delete',
+    ]),
+  ],
+});
+
+final teamRoles = [
+  TeamRole.fromJson({
+    'id': superAdminRoleId,
+    'name': 'Super Admin',
+    'description': 'Full access to everything, including the team.',
+    'permissions': <String>[],
+    'isActive': true,
+    'isSystem': true,
+    'memberCount': 1,
+    'updatedAt': '2026-12-01T00:00:00.000Z',
+  }),
+  TeamRole.fromJson({
+    'id': 'role-reviewer',
+    'name': 'Shop reviewer',
+    'description': 'Reviews new shop registrations.',
+    'permissions': ['dashboard.view', 'shops.view', 'shops.approve'],
+    'isActive': true,
+    'isPreset': true,
+    'memberCount': 2,
+    'updatedAt': '2026-12-05T00:00:00.000Z',
+  }),
+  TeamRole.fromJson({
+    'id': 'role-analyst',
+    'name': 'Sales analyst',
+    'description': 'Reads sales and customer analytics only.',
+    'permissions': ['analytics.view'],
+    'isActive': true,
+    'memberCount': 1,
+    'updatedAt': '2026-12-10T00:00:00.000Z',
+  }),
+];
+
+final teamMembers = [
+  TeamMember.fromJson({
+    'uid': 'admin-1',
+    'name': 'Platform Admin',
+    'email': 'admin@vegham.demo',
+    'username': '',
+    'loginEmail': 'admin@vegham.demo',
+    'roleIds': [superAdminRoleId],
+    'roles': [
+      {'id': superAdminRoleId, 'name': 'Super Admin', 'isActive': true},
+    ],
+    'isSuperAdmin': true,
+    'accountStatus': 'ACTIVE',
+    'lastLoginAt': '2026-12-22T08:00:00.000Z',
+    'createdAt': '2026-10-01T00:00:00.000Z',
+  }),
+  TeamMember.fromJson({
+    'uid': 'admin-2',
+    'name': 'Meera Krishnan',
+    'email': 'meera@example.com',
+    'username': 'meera',
+    'loginEmail': 'meera@staff.vegham.app',
+    'jobTitle': 'Sales analyst',
+    'roleIds': ['role-analyst'],
+    'roles': [
+      {'id': 'role-analyst', 'name': 'Sales analyst', 'isActive': true},
+    ],
+    'accountStatus': 'ACTIVE',
+    'mustChangePassword': true,
+    'createdAt': '2026-12-10T00:00:00.000Z',
+  }),
+  TeamMember.fromJson({
+    'uid': 'admin-3',
+    'name': 'Rahul Varma',
+    'email': 'rahul@example.com',
+    'username': 'rahul.v',
+    'loginEmail': 'rahul.v@staff.vegham.app',
+    'jobTitle': 'Onboarding',
+    'roleIds': ['role-reviewer'],
+    'roles': [
+      {'id': 'role-reviewer', 'name': 'Shop reviewer', 'isActive': true},
+    ],
+    'accountStatus': 'SUSPENDED',
+    'lastLoginAt': '2026-12-12T08:00:00.000Z',
+    'createdAt': '2026-11-01T00:00:00.000Z',
+  }),
+];
+
+class FakeIam implements IamRepository {
+  @override
+  Future<PermissionCatalog> fetchCatalog({bool forceRefresh = false}) async =>
+      permissionCatalog;
+
+  @override
+  Future<List<TeamRole>> fetchRoles({bool forceRefresh = false}) async =>
+      teamRoles;
+
+  @override
+  Future<PaginatedPayload<TeamMember>> fetchMembers({
+    String? search,
+    String? status,
+    String? roleId,
+    String? cursor,
+    int limit = 24,
+    CancelToken? cancelToken,
+    bool forceRefresh = false,
+  }) async => PaginatedPayload(
+    items: [
+      for (final member in teamMembers)
+        if ((roleId == null || member.roleIds.contains(roleId)) &&
+            (status == null || (status == 'ACTIVE') == member.isActive) &&
+            (search == null ||
+                member.name.toLowerCase().contains(search.toLowerCase())))
+          member,
+    ],
+    nextCursor: null,
+    hasMore: false,
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class FakeAuth extends AuthNotifier {
   FakeAuth(this.user, [this.authShop]);
 
@@ -458,6 +805,10 @@ class QuietConnectivity extends ConnectivityNotifier {
 
 List<Override> overridesFor(AppUser? user, {ShopModel? authShop}) => [
   authProvider.overrideWith(() => FakeAuth(user, authShop)),
+  ...dataOverrides(),
+];
+
+List<Override> dataOverrides() => [
   connectivityProvider.overrideWith(QuietConnectivity.new),
   shopProductsProvider.overrideWith(FakeProducts.new),
   adminShopsProvider.overrideWith(FakeShops.new),
@@ -473,4 +824,9 @@ List<Override> overridesFor(AppUser? user, {ShopModel? authShop}) => [
   customersRepositoryProvider.overrideWithValue(FakeCustomers()),
   staffRepositoryProvider.overrideWithValue(FakeStaff()),
   productRepositoryProvider.overrideWithValue(FakeProductRepo()),
+  platformAnalyticsRepositoryProvider.overrideWithValue(
+    FakePlatformAnalytics(),
+  ),
+  iamRepositoryProvider.overrideWithValue(FakeIam()),
+  shopRepositoryProvider.overrideWithValue(FakeShopRepo()),
 ];

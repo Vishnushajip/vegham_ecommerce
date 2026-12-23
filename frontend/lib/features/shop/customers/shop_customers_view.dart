@@ -20,6 +20,8 @@ import '../orders/widgets/order_widgets.dart';
 import 'repositories/customers_repository.dart';
 import '../../../core/errors/app_exception.dart';
 
+import '../../../core/widgets/icons/app_icon.dart';
+
 class ShopCustomersView extends ConsumerStatefulWidget {
   const ShopCustomersView({super.key});
 
@@ -172,9 +174,12 @@ class _ShopCustomersViewState extends ConsumerState<ShopCustomersView> {
                 children: [
                   AppPageHeader(
                     title: 'Customers',
+                    subtitle: 'People who shop with you and their points',
+                    icon: AppIcons.customers,
+                    tone: AppTone.sky,
                     inlineTrailingOnMobile: true,
                     trailing: AppIconButton(
-                      icon: Icons.refresh_rounded,
+                      icon: AppIcons.refresh,
                       tooltip: 'Refresh',
                       onPressed: () => _fetch(reset: true),
                     ),
@@ -218,7 +223,7 @@ class _ShopCustomersViewState extends ConsumerState<ShopCustomersView> {
                       message: _query.isEmpty && _onlineFilter == null
                           ? 'Customers appear here after their first purchase.'
                           : 'Try a different search or status.',
-                      icon: Icons.people_outline_rounded,
+                      icon: AppIcons.customers,
                     )
                   else
                     AppFadeIn(
@@ -410,8 +415,8 @@ class _CustomerCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const Icon(
-                    Icons.chevron_right_rounded,
+                  const AppIcon(
+                    AppIcons.chevronRight,
                     color: AppColors.icon,
                     size: 20,
                   ),
@@ -595,7 +600,7 @@ class _CustomerHistoryState extends ConsumerState<_CustomerHistory> {
           const AppEmpty(
             title: 'No purchases yet',
             message: 'Purchases by this customer will show here.',
-            icon: Icons.receipt_long_outlined,
+            icon: AppIcons.receipt,
           )
         else ...[
           for (var i = 0; i < _orders.length; i++) ...[

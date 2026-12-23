@@ -37,10 +37,17 @@ export const PLATFORM_MODULES: readonly PermissionModule[] = [
     actionLabels: { manage: 'Recalculate totals' },
   },
   {
+    key: 'analytics',
+    label: 'Analytics',
+    description: 'Platform-wide sales, top shops and customers of every business.',
+    actions: ['view'],
+  },
+  {
     key: 'shops',
     label: 'Shop Management',
     description: 'Shop registrations, approvals and store status, including each shop\'s purchases and customers.',
-    actions: ['view', 'create', 'edit', 'approve', 'reject', 'activate', 'deactivate'],
+    actions: ['view', 'create', 'edit', 'delete', 'approve', 'reject', 'activate', 'deactivate', 'manage'],
+    actionLabels: { manage: 'Open shop accounts and manage owner sign-in' },
   },
   {
     key: 'products',
@@ -186,7 +193,7 @@ export const PLATFORM_PRESET_ROLES: readonly PresetRole[] = [
     key: 'admin',
     name: 'Admin',
     description: 'Runs day-to-day platform operations and the team, without changing platform settings.',
-    permissions: keysExcept(AccessScope.PLATFORM, ['settings.edit', 'roles.delete']),
+    permissions: keysExcept(AccessScope.PLATFORM, ['settings.edit', 'roles.delete', 'shops.delete']),
   },
   {
     key: 'manager',
@@ -194,6 +201,7 @@ export const PLATFORM_PRESET_ROLES: readonly PresetRole[] = [
     description: 'Reviews shop registrations and oversees shop catalogues.',
     permissions: [
       'dashboard.view',
+      'analytics.view',
       'shops.view',
       'shops.edit',
       'shops.approve',

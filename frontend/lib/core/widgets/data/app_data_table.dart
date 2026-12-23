@@ -28,10 +28,11 @@ class AppDataTable extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: AppRadius.lgAll,
-        border: Border.all(color: AppColors.border),
+        borderRadius: AppRadius.xlAll,
+        boxShadow: AppColors.softShadow,
       ),
       clipBehavior: Clip.antiAlias,
+      padding: const EdgeInsets.only(top: AppSpacing.xxs),
       child: LayoutBuilder(
         builder: (context, constraints) => SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -39,9 +40,14 @@ class AppDataTable extends StatelessWidget {
             constraints: BoxConstraints(minWidth: constraints.maxWidth),
             child: DataTable(
               showCheckboxColumn: false,
-              headingRowColor: WidgetStateProperty.all(AppColors.surfaceMuted),
-              headingRowHeight: 44,
-              horizontalMargin: AppSpacing.md,
+              headingRowColor: WidgetStateProperty.all(AppColors.surface),
+              dataRowColor: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.hovered)
+                    ? AppColors.hover
+                    : AppColors.surface,
+              ),
+              headingRowHeight: 48,
+              horizontalMargin: AppSpacing.lg - AppSpacing.xxs,
               columnSpacing: AppSpacing.md,
               dataRowMinHeight: rowHeight,
               dataRowMaxHeight: rowHeight + 8,
@@ -51,11 +57,12 @@ class AppDataTable extends StatelessWidget {
                   DataColumn(
                     numeric: column.numeric,
                     label: Text(
-                      column.label,
-                      style: AppFonts.hint.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textSecondary,
-                        letterSpacing: 0.2,
+                      column.label.toUpperCase(),
+                      style: AppFonts.style(
+                        size: 11.5,
+                        weight: FontWeight.w700,
+                        color: AppColors.textMuted,
+                        letterSpacing: 0.7,
                       ),
                     ),
                   ),

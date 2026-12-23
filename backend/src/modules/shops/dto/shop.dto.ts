@@ -160,3 +160,48 @@ export class SetShopActiveDto {
   @IsBoolean()
   isActive!: boolean;
 }
+
+export class UpdateShopOwnerDto {
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(80)
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  name?: string;
+
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(120)
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
+  email?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^\+?[0-9]{10,15}$/, {
+    message: 'Mobile number must contain 10 to 15 digits.',
+  })
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.replace(/[\s-]/g, '').trim() : value,
+  )
+  mobileNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(6, { message: 'Password must be at least 6 characters.' })
+  @MaxLength(64)
+  password?: string;
+}
+
+export class DeleteShopDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  confirmName!: string;
+
+  @IsOptional()
+  @IsBoolean()
+  deleteOwnerAccount?: boolean;
+}

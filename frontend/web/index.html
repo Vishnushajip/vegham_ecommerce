@@ -22,133 +22,197 @@
       padding: 0;
       width: 100%;
       height: 100%;
-      background-color: #F4F7F3;
+      background-color: #F3F7F4;
       overflow: hidden;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    @property --vl-iris {
+      syntax: '<length>';
+      inherits: false;
+      initial-value: 0px;
     }
     #vegham-loader {
       position: fixed;
       inset: 0;
+      z-index: 9999;
+      display: grid;
+      place-items: center;
+      background: #F3F7F4;
+      overflow: hidden;
+      --vl-iris: 0px;
+    }
+    .vl-flood {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 150vmax;
+      height: 150vmax;
+      border-radius: 50%;
+      background: radial-gradient(circle, #22B07D 0%, #0E8A5F 55%, #075F42 100%);
+      transform: translate(-50%, -50%) scale(0);
+      will-change: transform;
+      animation: vl-flood 1400ms linear forwards;
+    }
+    .vl-content {
+      position: relative;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      background: #F4F7F3;
-      z-index: 9999;
-      transition: opacity 240ms ease-out;
+      text-align: center;
+      padding: 0 24px;
     }
-    #vegham-loader.is-hidden { opacity: 0; pointer-events: none; }
-    .vl-stage { position: relative; width: 96px; height: 96px; }
-    .vl-ripple {
+    .vl-mark-wrap {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      display: grid;
+      place-items: center;
+    }
+    .vl-ring {
       position: absolute;
       inset: 0;
       border-radius: 50%;
-      border: 2px solid #0E8A5F;
+      border: 2px solid rgba(255, 255, 255, 0.45);
       opacity: 0;
-      animation: vl-ripple 900ms 180ms cubic-bezier(.2,.7,.3,1) both;
+      animation: vl-ring 672ms cubic-bezier(.33, 1, .68, 1) 728ms forwards;
     }
-    .vl-pop {
-      position: absolute;
-      inset: 0;
-      background: #0E8A5F;
-      border-radius: 50%;
-      box-shadow: 0 14px 30px rgba(14, 138, 95, 0.25);
-      animation: vl-pop 520ms cubic-bezier(.34,1.56,.64,1) both, vl-shape 360ms 420ms ease-out both;
-      overflow: hidden;
+    .vl-mark {
+      width: 104px;
+      height: 104px;
+      transform: scale(0);
+      animation: vl-pop 532ms cubic-bezier(.34, 1.56, .64, 1) 476ms forwards;
     }
-    .vl-pop img {
-      width: 100%;
-      height: 100%;
-      display: block;
-      animation: vl-logo 420ms 380ms cubic-bezier(.2,.8,.2,1) both;
+    .vl-tile {
+      display: none;
+      width: 76px;
+      height: 76px;
+      filter: drop-shadow(0 12px 22px rgba(12, 31, 24, 0.14));
     }
     .vl-name {
-      margin-top: 22px;
-      font-size: 24px;
+      margin-top: 26px;
+      font-size: 28px;
       font-weight: 700;
-      letter-spacing: -0.3px;
-      color: #10201A;
-      animation: vl-rise 440ms 620ms cubic-bezier(.2,.8,.2,1) both;
+      letter-spacing: -0.4px;
+      color: #FFFFFF;
+      opacity: 0;
+      animation: vl-rise 420ms cubic-bezier(.33, 1, .68, 1) 784ms forwards;
     }
-    .vl-name span { color: #0E8A5F; }
     .vl-sub {
       margin-top: 6px;
-      font-size: 13px;
+      font-size: 14px;
       font-weight: 500;
       letter-spacing: 0.4px;
-      color: #4C5F57;
-      animation: vl-rise 440ms 720ms cubic-bezier(.2,.8,.2,1) both;
+      color: rgba(255, 255, 255, 0.72);
+      opacity: 0;
+      animation: vl-rise 420ms cubic-bezier(.33, 1, .68, 1) 896ms forwards;
     }
-    .vl-track {
-      position: relative;
-      margin-top: 26px;
-      width: 132px;
-      height: 3px;
-      border-radius: 3px;
-      background: #DDEBE3;
-      overflow: hidden;
-      animation: vl-fade 320ms 900ms ease-out both;
+    .vl-dots {
+      display: flex;
+      align-items: flex-end;
+      gap: 7px;
+      height: 18px;
+      margin-top: 30px;
+      opacity: 0;
+      animation: vl-fade 260ms ease-out 1500ms forwards;
     }
-    .vl-bar {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 40%;
-      height: 100%;
-      border-radius: 3px;
-      background: #0E8A5F;
-      animation: vl-slide 1.15s ease-in-out infinite;
+    .vl-dots i {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      opacity: 0.45;
+      animation: vl-bounce 1100ms ease-in-out infinite;
     }
-    @keyframes vl-pop { 0% { transform: scale(0); } 100% { transform: scale(1); } }
-    @keyframes vl-shape { from { border-radius: 50%; } to { border-radius: 24px; } }
-    @keyframes vl-ripple { 0% { opacity: .55; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.9); } }
-    @keyframes vl-logo { from { opacity: 0; transform: scale(.6) rotate(-8deg); } to { opacity: 1; transform: none; } }
-    @keyframes vl-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    .vl-dots i:nth-child(2) { animation-delay: 176ms; }
+    .vl-dots i:nth-child(3) { animation-delay: 352ms; }
+    #vegham-loader.is-leaving {
+      -webkit-mask: radial-gradient(circle at 50% 50%, transparent var(--vl-iris), #000 calc(var(--vl-iris) + 1px));
+      mask: radial-gradient(circle at 50% 50%, transparent var(--vl-iris), #000 calc(var(--vl-iris) + 1px));
+      animation: vl-iris 620ms cubic-bezier(.65, 0, .35, 1) forwards;
+    }
+    #vegham-loader.is-leaving .vl-content {
+      animation: vl-out 340ms ease-in forwards;
+    }
+    #vegham-loader.vl-quiet .vl-flood,
+    #vegham-loader.vl-quiet .vl-mark-wrap,
+    #vegham-loader.vl-quiet .vl-name,
+    #vegham-loader.vl-quiet .vl-sub { display: none; }
+    #vegham-loader.vl-quiet .vl-tile { display: block; }
+    #vegham-loader.vl-quiet .vl-dots { margin-top: 22px; animation-delay: 400ms; }
+    #vegham-loader.vl-quiet .vl-dots i { background: #0E8A5F; }
+    #vegham-loader.vl-quiet.is-leaving,
+    #vegham-loader.vl-still.is-leaving {
+      -webkit-mask: none;
+      mask: none;
+      animation: none;
+      opacity: 0;
+      transition: opacity 200ms ease-out;
+    }
+    #vegham-loader.vl-still .vl-flood,
+    #vegham-loader.vl-still .vl-mark,
+    #vegham-loader.vl-still .vl-name,
+    #vegham-loader.vl-still .vl-sub,
+    #vegham-loader.vl-still .vl-dots,
+    #vegham-loader.vl-still .vl-dots i,
+    #vegham-loader.vl-still .vl-content { animation: none; opacity: 1; }
+    #vegham-loader.vl-still .vl-flood { transform: translate(-50%, -50%) scale(1); }
+    #vegham-loader.vl-still .vl-mark { transform: none; }
+    #vegham-loader.vl-still .vl-ring { display: none; }
+    @keyframes vl-flood {
+      0% { transform: translate(-50%, -50%) scale(0); animation-timing-function: cubic-bezier(.34, 1.56, .64, 1); }
+      12% { transform: translate(-50%, -50%) scale(.028); animation-timing-function: cubic-bezier(.65, 0, .35, 1); }
+      58%, 100% { transform: translate(-50%, -50%) scale(1); }
+    }
+    @keyframes vl-pop { from { transform: scale(0); } to { transform: scale(1); } }
+    @keyframes vl-ring { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(2.07); } }
+    @keyframes vl-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
     @keyframes vl-fade { from { opacity: 0; } to { opacity: 1; } }
-    @keyframes vl-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
-    #vegham-loader.vl-static .vl-pop,
-    #vegham-loader.vl-static .vl-pop img,
-    #vegham-loader.vl-static .vl-name,
-    #vegham-loader.vl-static .vl-sub,
-    #vegham-loader.vl-static .vl-track { animation: none; }
-    #vegham-loader.vl-static .vl-pop { border-radius: 24px; }
-    #vegham-loader.vl-static .vl-ripple { display: none; }
-    @media (prefers-reduced-motion: reduce) {
-      .vl-pop, .vl-pop img, .vl-name, .vl-sub, .vl-track { animation: none !important; }
-      .vl-pop { border-radius: 24px; }
-      .vl-ripple { display: none; }
-      .vl-bar { animation: none; left: 30%; }
+    @keyframes vl-bounce {
+      0%, 50%, 100% { transform: translateY(0); opacity: 0.45; }
+      25% { transform: translateY(-7px); opacity: 1; }
     }
+    @keyframes vl-iris { to { --vl-iris: 75vmax; } }
+    @keyframes vl-out { to { opacity: 0; transform: scale(1.12); } }
   </style>
 </head>
 <body>
   <div id="vegham-loader" role="progressbar" aria-label="Loading Vegham Delivery">
-    <div class="vl-stage">
-      <div class="vl-ripple"></div>
-      <div class="vl-pop"><img src="icons/Icon-192.png" alt="" width="96" height="96" /></div>
+    <div class="vl-flood"></div>
+    <div class="vl-content">
+      <div class="vl-mark-wrap">
+        <span class="vl-ring"></span>
+        <img class="vl-mark" src="icons/vegham-mark.png" alt="" width="104" height="104">
+      </div>
+      <img class="vl-tile" src="icons/Icon-192.png" alt="" width="76" height="76">
+      <div class="vl-name">Vegham Delivery</div>
+      <div class="vl-sub">Admin &amp; Shop Partner Portal</div>
+      <div class="vl-dots" aria-hidden="true"><i></i><i></i><i></i></div>
     </div>
-    <div class="vl-name">Vegham <span>Delivery</span></div>
-    <div class="vl-sub">Admin &amp; Shop Partner Portal</div>
-    <div class="vl-track"><div class="vl-bar"></div></div>
   </div>
   <script>
     (function () {
+      var loader = document.getElementById('vegham-loader');
+      var started = performance.now();
+      var quiet = false;
+      var still = false;
       var done = false;
       try {
-        if (sessionStorage.getItem('vegham-splash-seen')) {
-          document.getElementById('vegham-loader').classList.add('vl-static');
-        }
+        quiet = sessionStorage.getItem('vegham-splash-seen') === '1';
         sessionStorage.setItem('vegham-splash-seen', '1');
       } catch (e) {}
+      try {
+        still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      } catch (e) {}
+      if (quiet) loader.classList.add('vl-quiet');
+      else if (still) loader.classList.add('vl-still');
       window.veghamHideLoader = function () {
         if (done) return;
         done = true;
-        var el = document.getElementById('vegham-loader');
-        if (!el) return;
-        var wait = el.classList.contains('vl-static') ? 0 : Math.max(0, 1300 - performance.now());
+        var simple = quiet || still;
+        var wait = simple ? 0 : Math.max(0, 1400 - (performance.now() - started));
         setTimeout(function () {
-          el.classList.add('is-hidden');
-          setTimeout(function () { el.remove(); }, 280);
+          loader.classList.add('is-leaving');
+          setTimeout(function () { loader.remove(); }, simple ? 220 : 660);
         }, wait);
       };
       window.addEventListener('flutter-first-frame', function () {

@@ -17,6 +17,8 @@ import 'repositories/orders_repository.dart';
 import 'widgets/order_widgets.dart';
 import '../../../core/errors/app_exception.dart';
 
+import '../../../core/widgets/icons/app_icon.dart';
+
 class ShopOrdersView extends ConsumerStatefulWidget {
   const ShopOrdersView({super.key});
 
@@ -128,9 +130,12 @@ class _ShopOrdersViewState extends ConsumerState<ShopOrdersView> {
                 children: [
                   AppPageHeader(
                     title: 'Purchases',
+                    subtitle: 'Every order placed at your shop',
+                    icon: AppIcons.purchases,
+                    tone: AppTone.amber,
                     inlineTrailingOnMobile: true,
                     trailing: AppIconButton(
-                      icon: Icons.refresh_rounded,
+                      icon: AppIcons.refresh,
                       tooltip: 'Refresh',
                       onPressed: () => _fetch(reset: true),
                     ),
@@ -181,8 +186,8 @@ class _ShopOrdersViewState extends ConsumerState<ShopOrdersView> {
                           ? 'Purchases appear here as soon as customers buy.'
                           : 'Check the order number and try again.',
                       icon: _query.isEmpty
-                          ? Icons.receipt_long_outlined
-                          : Icons.search_off_rounded,
+                          ? AppIcons.receipt
+                          : AppIcons.noResults,
                     )
                   else
                     AppFadeIn(
@@ -265,7 +270,7 @@ class _OrdersTable extends StatelessWidget {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
+                    AppIcon(
                       paymentIcon(order.paymentMethod),
                       size: 16,
                       color: AppColors.icon,

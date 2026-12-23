@@ -221,7 +221,7 @@ class AdminShopsNotifier extends Notifier<ShopsListState> {
     refresh();
   }
 
-  Future<void> approve(String shopId) async {
+  Future<ShopModel> approve(String shopId) async {
     final prevItems = state.items;
     final prevDash = ref.read(adminDashboardProvider).valueOrNull;
     final target = prevItems.where((s) => s.id == shopId).firstOrNull;
@@ -266,6 +266,7 @@ class AdminShopsNotifier extends Notifier<ShopsListState> {
           .approveShop(shopId);
       _replaceItem(updated);
       ref.read(adminDashboardProvider.notifier).refresh();
+      return updated;
     } catch (_) {
       state = state.copyWith(items: prevItems);
       ref.read(adminDashboardProvider.notifier).restoreSnapshot(prevDash);
@@ -273,7 +274,7 @@ class AdminShopsNotifier extends Notifier<ShopsListState> {
     }
   }
 
-  Future<void> reject(String shopId, {String? reason}) async {
+  Future<ShopModel> reject(String shopId, {String? reason}) async {
     final prevItems = state.items;
     final prevDash = ref.read(adminDashboardProvider).valueOrNull;
     final target = prevItems.where((s) => s.id == shopId).firstOrNull;
@@ -320,6 +321,7 @@ class AdminShopsNotifier extends Notifier<ShopsListState> {
           .rejectShop(shopId, reason: reason);
       _replaceItem(updated);
       ref.read(adminDashboardProvider.notifier).refresh();
+      return updated;
     } catch (_) {
       state = state.copyWith(items: prevItems);
       ref.read(adminDashboardProvider.notifier).restoreSnapshot(prevDash);
@@ -327,7 +329,7 @@ class AdminShopsNotifier extends Notifier<ShopsListState> {
     }
   }
 
-  Future<void> setActive(String shopId, bool isActive) async {
+  Future<ShopModel> setActive(String shopId, bool isActive) async {
     final prevItems = state.items;
     final prevDash = ref.read(adminDashboardProvider).valueOrNull;
     final target = prevItems.where((s) => s.id == shopId).firstOrNull;
@@ -364,6 +366,7 @@ class AdminShopsNotifier extends Notifier<ShopsListState> {
           .setShopActive(shopId, isActive);
       _replaceItem(updated);
       ref.read(adminDashboardProvider.notifier).refresh();
+      return updated;
     } catch (_) {
       state = state.copyWith(items: prevItems);
       ref.read(adminDashboardProvider.notifier).restoreSnapshot(prevDash);
@@ -373,7 +376,7 @@ class AdminShopsNotifier extends Notifier<ShopsListState> {
 
   static bool isPending(String id) => id.startsWith('pending-');
 
-  Future<void> saveShop({
+  Future<ShopModel> saveShop({
     ShopModel? existing,
     required Map<String, dynamic> payload,
   }) async {
@@ -417,6 +420,7 @@ class AdminShopsNotifier extends Notifier<ShopsListState> {
         items: state.items.map((s) => s.id == tempId ? saved : s).toList(),
       );
       ref.read(adminDashboardProvider.notifier).refresh();
+      return saved;
     } catch (_) {
       state = state.copyWith(items: previousItems);
       ref.read(adminDashboardProvider.notifier).restoreSnapshot(previousDash);
@@ -431,6 +435,49 @@ class AdminShopsNotifier extends Notifier<ShopsListState> {
           ? state.items.map((s) => s.id == shop.id ? shop : s).toList()
           : [shop, ...state.items],
     );
+  }
+
+  Future<ShopDeletionSummary> deleteShop(
+    ShopModel shop, {
+    required String confirmName,
+    required bool deleteOwnerAccount,
+  }) async {
+    final previousItems = state.items;
+    final previousDash = ref.read(adminDashboardProvider).valueOrNull;
+    state = state.copyWith(
+      items: state.items.where((s) => s.id != shop.id).toList(),
+    );
+    ref
+        .read(adminDashboardProvider.notifier)
+        .applyOptimisticDelta(
+          totalShops: -1,
+          activeShops:
+              shop.approvalStatus == ShopApprovalStatus.approved &&
+                  shop.isActive
+              ? -1
+              : 0,
+          pendingShops: shop.approvalStatus == ShopApprovalStatus.pending
+              ? -1
+              : 0,
+          rejectedShops: shop.approvalStatus == ShopApprovalStatus.rejected
+              ? -1
+              : 0,
+        );
+    try {
+      final summary = await ref
+          .read(shopRepositoryProvider)
+          .deleteShop(
+            shop.id,
+            confirmName: confirmName,
+            deleteOwnerAccount: deleteOwnerAccount,
+          );
+      ref.read(adminDashboardProvider.notifier).refresh();
+      return summary;
+    } catch (_) {
+      state = state.copyWith(items: previousItems);
+      ref.read(adminDashboardProvider.notifier).restoreSnapshot(previousDash);
+      rethrow;
+    }
   }
 
   void _replaceItem(ShopModel updated) {

@@ -18,6 +18,8 @@ import '../../../shared/models/domain_models.dart';
 import '../../../shop/products/repositories/product_repository.dart';
 import '../../../../core/errors/app_exception.dart';
 
+import '../../../../core/widgets/icons/app_icon.dart';
+
 class AdminShopProductsView extends ConsumerStatefulWidget {
   const AdminShopProductsView({
     super.key,
@@ -132,9 +134,12 @@ class _AdminShopProductsViewState extends ConsumerState<AdminShopProductsView> {
                   Row(
                     children: [
                       AppIconButton(
-                        icon: Icons.arrow_back_rounded,
-                        tooltip: 'Back to shops',
-                        onPressed: () => context.go('/admin/shops'),
+                        icon: AppIcons.back,
+                        tooltip: 'Back to shop',
+                        onPressed: () => context.go(
+                          '/admin/shops/${widget.shopId}',
+                          extra: widget.shop,
+                        ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
@@ -180,7 +185,7 @@ class _AdminShopProductsViewState extends ConsumerState<AdminShopProductsView> {
                     const AppEmpty(
                       title: 'No products yet',
                       message: 'This shop has not listed any products.',
-                      icon: Icons.inventory_2_outlined,
+                      icon: AppIcons.products,
                     )
                   else
                     AppFadeIn(
@@ -274,7 +279,7 @@ class _ProductsTable extends StatelessWidget {
                         storagePath: p.imagePath,
                         width: 40,
                         height: 40,
-                        placeholderIcon: Icons.shopping_bag_outlined,
+                        placeholderIcon: AppIcons.purchases,
                       ),
                     ),
                     const SizedBox(width: AppSpacing.sm),
@@ -346,7 +351,7 @@ class _AdminProductCard extends StatelessWidget {
               storagePath: product.imagePath,
               width: 64,
               height: 64,
-              placeholderIcon: Icons.shopping_bag_outlined,
+              placeholderIcon: AppIcons.purchases,
             ),
           ),
           const SizedBox(width: AppSpacing.sm),

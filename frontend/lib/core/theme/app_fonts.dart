@@ -35,19 +35,27 @@ class AppFonts {
   );
 
   static TextStyle get display => GoogleFonts.outfit(
-    fontSize: 32,
+    fontSize: 34,
     fontWeight: FontWeight.w700,
     color: AppColors.textPrimary,
-    height: 1.18,
-    letterSpacing: -0.6,
+    height: 1.15,
+    letterSpacing: -0.8,
   );
 
   static TextStyle get title => GoogleFonts.outfit(
-    fontSize: 24,
-    fontWeight: FontWeight.w600,
+    fontSize: 26,
+    fontWeight: FontWeight.w700,
     color: AppColors.textPrimary,
-    height: 1.24,
-    letterSpacing: -0.4,
+    height: 1.2,
+    letterSpacing: -0.6,
+  );
+
+  static TextStyle get overline => GoogleFonts.outfit(
+    fontSize: 11,
+    fontWeight: FontWeight.w700,
+    color: AppColors.textMuted,
+    height: 1.3,
+    letterSpacing: 0.8,
   );
 
   static TextStyle get sectionTitle => GoogleFonts.outfit(

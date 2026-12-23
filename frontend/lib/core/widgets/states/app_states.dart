@@ -2,61 +2,99 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
 import '../../theme/app_fonts.dart';
+import '../../theme/app_motion.dart';
 import '../../theme/app_tokens.dart';
 import '../buttons/app_button.dart';
+import '../icons/app_icon.dart';
 import '../loaders/app_loading.dart';
 
 class _BaseStateView extends StatelessWidget {
   const _BaseStateView({
     required this.icon,
-    required this.iconColor,
-    required this.iconBg,
+    required this.tone,
     required this.title,
     required this.message,
     this.actionLabel,
     this.onAction,
+    this.actionIcon,
   });
 
-  final IconData icon;
-  final Color iconColor;
-  final Color iconBg;
+  final AppIconData icon;
+  final AppTone tone;
   final String title;
   final String message;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final AppIconData? actionIcon;
 
   @override
   Widget build(BuildContext context) {
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 400),
+        constraints: const BoxConstraints(maxWidth: 420),
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  color: iconBg,
-                  shape: BoxShape.circle,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: AppMotion.of(context, AppMotion.content),
+            curve: AppMotion.emphasized,
+            builder: (context, value, child) => Opacity(
+              opacity: value,
+              child: Transform.translate(
+                offset: Offset(0, 12 * (1 - value)),
+                child: child,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 112,
+                  height: 112,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [tone.surface, tone.surface.withValues(alpha: 0)],
+                      stops: const [0.55, 1],
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: Container(
+                    width: 76,
+                    height: 76,
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      shape: BoxShape.circle,
+                      boxShadow: AppColors.softShadow,
+                    ),
+                    alignment: Alignment.center,
+                    child: AppIcon(icon, size: 44),
+                  ),
                 ),
-                child: Icon(icon, size: 28, color: iconColor),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                title,
-                style: AppFonts.sectionTitle,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(message, style: AppFonts.note, textAlign: TextAlign.center),
-              if (actionLabel != null && onAction != null) ...[
-                const SizedBox(height: AppSpacing.lg),
-                AppButton(label: actionLabel!, onPressed: onAction),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  title,
+                  style: AppFonts.sectionTitle.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  message,
+                  style: AppFonts.note.copyWith(height: 1.5),
+                  textAlign: TextAlign.center,
+                ),
+                if (actionLabel != null && onAction != null) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  AppButton(
+                    label: actionLabel!,
+                    icon: actionIcon,
+                    onPressed: onAction,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -69,27 +107,29 @@ class AppEmpty extends StatelessWidget {
     super.key,
     required this.title,
     required this.message,
-    this.icon = Icons.inbox_outlined,
+    this.icon = AppIcons.empty,
     this.actionLabel,
     this.onAction,
+    this.actionIcon,
   });
 
   final String title;
   final String message;
-  final IconData icon;
+  final AppIconData icon;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final AppIconData? actionIcon;
 
   @override
   Widget build(BuildContext context) {
     return _BaseStateView(
       icon: icon,
-      iconColor: AppColors.primary,
-      iconBg: AppColors.primarySurface,
+      tone: AppTone.mint,
       title: title,
       message: message,
       actionLabel: actionLabel,
       onAction: onAction,
+      actionIcon: actionIcon,
     );
   }
 }
@@ -99,7 +139,7 @@ class AppError extends StatelessWidget {
     super.key,
     this.title = 'Something went wrong',
     required this.message,
-    this.retryLabel = 'Retry',
+    this.retryLabel = 'Try again',
     this.onRetry,
   });
 
@@ -111,13 +151,13 @@ class AppError extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _BaseStateView(
-      icon: Icons.error_outline_rounded,
-      iconColor: AppColors.error,
-      iconBg: AppColors.errorSurface,
+      icon: AppIcons.error,
+      tone: AppTone.rose,
       title: title,
       message: message,
       actionLabel: onRetry != null ? retryLabel : null,
       onAction: onRetry,
+      actionIcon: AppIcons.refresh,
     );
   }
 }
@@ -139,9 +179,8 @@ class AppSuccess extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _BaseStateView(
-      icon: Icons.check_circle_outline_rounded,
-      iconColor: AppColors.success,
-      iconBg: AppColors.successSurface,
+      icon: AppIcons.success,
+      tone: AppTone.mint,
       title: title,
       message: message,
       actionLabel: actionLabel,
@@ -158,13 +197,13 @@ class AppNoInternet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _BaseStateView(
-      icon: Icons.wifi_off_rounded,
-      iconColor: AppColors.warning,
-      iconBg: AppColors.warningSurface,
+      icon: AppIcons.offline,
+      tone: AppTone.amber,
       title: 'No internet connection',
-      message: 'Please check your network connection and try again.',
-      actionLabel: onRetry != null ? 'Retry' : null,
+      message: 'Check your network connection and try again.',
+      actionLabel: onRetry != null ? 'Try again' : null,
       onAction: onRetry,
+      actionIcon: AppIcons.refresh,
     );
   }
 }
@@ -172,7 +211,7 @@ class AppNoInternet extends StatelessWidget {
 class AppSlowInternetBanner extends StatelessWidget {
   const AppSlowInternetBanner({
     super.key,
-    this.message = 'Slow network detected. Requests may take a little longer.',
+    this.message = 'Slow network. Things may take a little longer to load.',
     this.isOffline = false,
     this.onRetry,
   });
@@ -183,43 +222,52 @@ class AppSlowInternetBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = isOffline ? AppColors.errorSurface : AppColors.warningSurface;
-    final fg = isOffline ? AppColors.error : AppColors.warning;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.xs,
+    final tone = isOffline ? AppTone.rose : AppTone.amber;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.xs,
+        AppSpacing.md,
+        0,
       ),
-      color: bg,
-      child: Row(
-        children: [
-          Icon(
-            isOffline ? Icons.wifi_off_rounded : Icons.network_check_rounded,
-            size: 16,
-            color: fg,
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          Expanded(
-            child: Text(
-              isOffline
-                  ? 'You are offline. Showing cached data where available.'
-                  : message,
-              style: AppFonts.hint.copyWith(color: fg),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: 6,
+        ),
+        decoration: BoxDecoration(
+          color: tone.surface,
+          borderRadius: AppRadius.mdAll,
+        ),
+        child: Row(
+          children: [
+            AppIcon(
+              isOffline ? AppIcons.offline : AppIcons.slowNetwork,
+              size: 20,
             ),
-          ),
-          if (onRetry != null)
-            TextButton(
-              onPressed: onRetry,
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(
               child: Text(
-                'Retry',
-                style: AppFonts.hint.copyWith(
-                  color: fg,
-                  fontWeight: FontWeight.w700,
-                ),
+                isOffline
+                    ? 'You are offline. Showing saved data where available.'
+                    : message,
+                style: AppFonts.hint.copyWith(color: tone.foreground),
               ),
             ),
-        ],
+            if (onRetry != null)
+              TextButton(
+                onPressed: onRetry,
+                child: Text(
+                  'Retry',
+                  style: AppFonts.hint.copyWith(
+                    color: tone.foreground,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -238,7 +286,8 @@ class AppPaginationLoader extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
         child: Center(
           child: AppButton(
-            label: 'Load more failed — Retry',
+            label: 'Couldn\'t load more. Retry',
+            icon: AppIcons.refresh,
             variant: AppButtonVariant.outlined,
             onPressed: onRetry,
           ),
@@ -255,10 +304,16 @@ class AppPaginationLoader extends StatelessWidget {
 enum AppBadgeTone { success, warning, error, info, neutral }
 
 class AppStatusBadge extends StatelessWidget {
-  const AppStatusBadge({super.key, required this.label, required this.tone});
+  const AppStatusBadge({
+    super.key,
+    required this.label,
+    required this.tone,
+    this.showDot = true,
+  });
 
   final String label;
   final AppBadgeTone tone;
+  final bool showDot;
 
   @override
   Widget build(BuildContext context) {
@@ -272,11 +327,29 @@ class AppStatusBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(color: bg, borderRadius: AppRadius.pillAll),
-      child: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: AppFonts.hint.copyWith(color: fg, fontWeight: FontWeight.w600),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (showDot) ...[
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 6),
+          ],
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppFonts.hint.copyWith(
+                color: fg,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
