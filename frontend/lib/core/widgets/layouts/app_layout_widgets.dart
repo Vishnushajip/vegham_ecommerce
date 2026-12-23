@@ -367,6 +367,12 @@ class _AppCardState extends State<AppCard> {
         type: MaterialType.transparency,
         child: InkWell(
           borderRadius: radius,
+          hoverColor: widget.gradient != null
+              ? AppColors.textOnPrimary.withValues(alpha: 0.08)
+              : null,
+          splashColor: widget.gradient != null
+              ? AppColors.textOnPrimary.withValues(alpha: 0.14)
+              : null,
           onTap: widget.onTap,
           onHover: interactive
               ? (value) => setState(() => _hovered = value)

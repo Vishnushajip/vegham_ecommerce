@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../responsive/app_breakpoints.dart';
 import '../../theme/app_colors.dart';
@@ -410,12 +410,6 @@ class AppProfilePanel extends StatelessWidget {
           label: logoutLabel,
           description: logoutDescription,
           onTap: onLogout,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          'Icons by Icons8',
-          textAlign: TextAlign.center,
-          style: AppFonts.hint.copyWith(fontSize: 10),
         ),
       ],
     );

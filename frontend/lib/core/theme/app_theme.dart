@@ -32,7 +32,7 @@ class AppTheme {
       scaffoldBackgroundColor: AppColors.background,
       textTheme: AppFonts.textTheme,
       splashFactory: InkRipple.splashFactory,
-      hoverColor: AppColors.hover,
+      hoverColor: AppColors.primary.withValues(alpha: 0.05),
       highlightColor: Colors.transparent,
       textSelectionTheme: TextSelectionThemeData(
         cursorColor: AppColors.primary,
@@ -63,7 +63,7 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surfaceSunken,
-        hoverColor: AppColors.hover,
+        hoverColor: AppColors.primary.withValues(alpha: 0.05),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
           vertical: 15,
