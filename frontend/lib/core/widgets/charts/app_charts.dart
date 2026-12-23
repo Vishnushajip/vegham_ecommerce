@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../responsive/app_breakpoints.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_fonts.dart';
 import '../../theme/app_tokens.dart';
@@ -22,31 +23,33 @@ class AppChartCard extends StatelessWidget {
   const AppChartCard({
     super.key,
     required this.title,
-    required this.subtitle,
     required this.child,
+    this.subtitle,
   });
 
   final String title;
-  final String subtitle;
+  final String? subtitle;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
+    final isMobile = AppBreakpoints.isMobile(context);
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: EdgeInsets.all(isMobile ? AppSpacing.md : AppSpacing.lg),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: AppRadius.xlAll,
+        borderRadius: AppRadius.lgAll,
         border: Border.all(color: AppColors.border),
-        boxShadow: AppColors.softShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(title, style: AppFonts.sectionTitle),
-          const SizedBox(height: 2),
-          Text(subtitle, style: AppFonts.note),
-          const SizedBox(height: AppSpacing.lg),
+          if (subtitle != null) ...[
+            const SizedBox(height: 2),
+            Text(subtitle!, style: AppFonts.hint),
+          ],
+          const SizedBox(height: AppSpacing.md),
           child,
         ],
       ),

@@ -3,6 +3,12 @@ import {
   ShopPagePermission,
   UserRole,
 } from '../constants/domain.constants';
+import { AccessScope } from '../constants/permissions';
+
+export interface AssignedRoleSummary {
+  id: string;
+  name: string;
+}
 
 export interface AuthUser {
   uid: string;
@@ -15,6 +21,12 @@ export interface AuthUser {
   username?: string | null;
   staffRole?: string | null;
   allowedPages?: ShopPagePermission[];
+  scope?: AccessScope;
+  permissions?: string[];
+  roles?: AssignedRoleSummary[];
+  isSuperAdmin?: boolean;
+  mustChangePassword?: boolean;
+  authTime?: number;
 }
 
 export interface ApiSuccessResponse<T> {

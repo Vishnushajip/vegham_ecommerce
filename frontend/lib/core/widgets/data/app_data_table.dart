@@ -38,6 +38,7 @@ class AppDataTable extends StatelessWidget {
           child: ConstrainedBox(
             constraints: BoxConstraints(minWidth: constraints.maxWidth),
             child: DataTable(
+              showCheckboxColumn: false,
               headingRowColor: WidgetStateProperty.all(AppColors.surfaceMuted),
               headingRowHeight: 44,
               horizontalMargin: AppSpacing.md,

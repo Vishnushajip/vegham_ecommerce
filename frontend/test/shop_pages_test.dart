@@ -320,7 +320,7 @@ void main() {
         expect(find.text('Sales trend'), findsOneWidget);
         expect(find.text('Payment methods'), findsOneWidget);
         expect(find.text('Purchases per day'), findsOneWidget);
-        expect(find.text('Top selling products'), findsOneWidget);
+        expect(find.text('Top sellers'), findsOneWidget);
         expect(find.text('Best customers'), findsOneWidget);
       });
 
@@ -336,8 +336,8 @@ void main() {
 
         await tester.tap(find.textContaining('ORD-101').first);
         await tester.pump(const Duration(seconds: 1));
-        expect(find.text('Order ORD-101'), findsOneWidget);
-        expect(find.text('Loyalty points earned'), findsOneWidget);
+        expect(find.text('Paid by'), findsOneWidget);
+        expect(find.text('Points earned'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
 
@@ -352,11 +352,11 @@ void main() {
         expect(find.text('Online'), findsWidgets);
         expect(find.text('Offline'), findsWidgets);
 
-        await tester.tap(find.text('Anjali Nair'));
+        await tester.tap(find.text('Anjali Nair').first);
         await _settle(tester);
 
-        expect(find.text('Purchase History'), findsOneWidget);
-        expect(find.text('Loyalty Points'), findsOneWidget);
+        expect(find.text('Purchase history'), findsOneWidget);
+        expect(find.text('Total spent'), findsWidgets);
         expect(find.textContaining('ORD-101'), findsWidgets);
         expect(tester.takeException(), isNull);
       });

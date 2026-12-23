@@ -8,10 +8,9 @@ import {
   UserRole,
 } from '../common/constants/domain.constants';
 import { buildDemoData, DemoProduct } from './demo-data';
+import { assertSafeSeedTarget } from './emulator-guard';
 
 const PROJECT_ID = process.env.FIREBASE_PROJECT_ID ?? 'vegham-904ee';
-const USING_EMULATOR = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
-const ALLOW_PRODUCTION = process.argv.includes('--allow-production');
 const SHOP_ARG_INDEX = process.argv.indexOf('--shop');
 const ONLY_SHOP_ID = SHOP_ARG_INDEX >= 0 ? process.argv[SHOP_ARG_INDEX + 1] : undefined;
 const STAFF_PASSWORD = process.env.SEED_STAFF_PASSWORD;
@@ -185,11 +184,7 @@ async function seedShop(
 }
 
 async function run(): Promise<void> {
-  if (!USING_EMULATOR && !ALLOW_PRODUCTION) {
-    throw new Error(
-      'Refusing to write to a live Firebase project. Use emulators, or pass --allow-production to confirm.',
-    );
-  }
+  assertSafeSeedTarget('write to', ['firestore', 'auth']);
   admin.initializeApp({ projectId: PROJECT_ID });
   const auth = admin.auth();
   const db = admin.firestore();

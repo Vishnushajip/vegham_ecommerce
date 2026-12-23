@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 class AppBreakpoints {
@@ -16,6 +18,7 @@ class AppBreakpoints {
   static const double dropdownMaxWidth = 280;
   static const double buttonMaxWidthDesktop = 260;
   static const double contentMaxWidth = 1360;
+  static const double dataTableMinWidth = 960;
 
   static bool isMobile(BuildContext context) =>
       MediaQuery.sizeOf(context).width < tabletMin;
@@ -37,5 +40,13 @@ class AppBreakpoints {
     if (w >= desktopMin) return 24;
     if (w >= tabletMin) return 20;
     return 16;
+  }
+
+  static bool canShowDataTable(BuildContext context, double availableWidth) {
+    if (!isDesktop(context)) return false;
+    final contentWidth =
+        math.min(availableWidth, contentMaxWidth) -
+        horizontalPadding(context) * 2;
+    return contentWidth >= dataTableMinWidth;
   }
 }

@@ -160,9 +160,23 @@ ProductModel product(
 
 final products = [
   product(1, 'Alphonso Mangoes', price: 380, offer: 349, qty: 8),
-  product(2, 'Kerala Matta Rice (Rosematta)', price: 76, qty: 140, category: 'groceries'),
+  product(
+    2,
+    'Kerala Matta Rice (Rosematta)',
+    price: 76,
+    qty: 140,
+    category: 'groceries',
+  ),
   product(3, 'Nendran Banana', price: 68, qty: 0, available: false),
-  product(4, 'Wayanad Filter Coffee Powder', price: 295, offer: 270, qty: 22, unit: 'pack', category: 'groceries'),
+  product(
+    4,
+    'Wayanad Filter Coffee Powder',
+    price: 295,
+    offer: 270,
+    qty: 22,
+    unit: 'pack',
+    category: 'groceries',
+  ),
   product(5, 'Tender Coconut', price: 45, qty: 60, unit: 'piece'),
   product(6, 'Shallots', price: 92, qty: 3, category: 'vegetables'),
 ];
@@ -228,7 +242,11 @@ final analytics = ShopAnalyticsModel.fromJson({
       },
   ],
   'topProducts': [
-    {'name': 'Kerala Matta Rice (Rosematta)', 'quantity': 41.5, 'revenue': 3154},
+    {
+      'name': 'Kerala Matta Rice (Rosematta)',
+      'quantity': 41.5,
+      'revenue': 3154,
+    },
     {'name': 'Wayanad Filter Coffee Powder', 'quantity': 9, 'revenue': 2655},
     {'name': 'Alphonso Mangoes', 'quantity': 6, 'revenue': 2094},
   ],
@@ -355,7 +373,13 @@ class FakeStaff implements StaffRepository {
       name: 'Vishnu Prasad',
       mobileNumber: '+919847200001',
       staffRole: 'Shop Manager',
-      allowedPages: ['dashboard', 'orders', 'products', 'customers', 'analytics'],
+      allowedPages: [
+        'dashboard',
+        'orders',
+        'products',
+        'customers',
+        'analytics',
+      ],
       shopId: 'shop-a',
       accountStatus: 'SUSPENDED',
       createdAt: '2026-12-01T00:00:00.000Z',
@@ -377,7 +401,8 @@ class FakeProductRepo implements ProductRepository {
     String? cursor,
     int limit = 20,
     CancelToken? cancelToken,
-  }) async => PaginatedPayload(items: products, nextCursor: null, hasMore: false);
+  }) async =>
+      PaginatedPayload(items: products, nextCursor: null, hasMore: false);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -437,6 +462,12 @@ List<Override> overridesFor(AppUser? user, {ShopModel? authShop}) => [
   shopProductsProvider.overrideWith(FakeProducts.new),
   adminShopsProvider.overrideWith(FakeShops.new),
   adminDashboardProvider.overrideWith(FakeDashboard.new),
+  pendingShopsPreviewProvider.overrideWith(
+    (ref) async => [
+      for (final s in shops)
+        if (s.approvalStatus == ShopApprovalStatus.pending) s,
+    ],
+  ),
   categoriesProvider.overrideWith((ref) async => categories),
   ordersRepositoryProvider.overrideWithValue(FakeOrders()),
   customersRepositoryProvider.overrideWithValue(FakeCustomers()),

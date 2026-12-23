@@ -6,9 +6,8 @@ import {
 import { AuthUser } from '../types/api.types';
 import { AppException } from './helpers';
 
-export function resolveShopScope(
+export function resolveTenantShopId(
   user: AuthUser,
-  pages: ShopPagePermission[],
   requestedShopId?: string,
 ): string {
   if (user.role === UserRole.ADMIN) {
@@ -20,17 +19,6 @@ export function resolveShopScope(
       );
     }
     return requestedShopId;
-  }
-
-  if (
-    user.role === UserRole.SHOP_STAFF &&
-    !pages.some((page) => user.allowedPages?.includes(page))
-  ) {
-    throw new AppException(
-      'FORBIDDEN',
-      'Your assigned role does not permit viewing this data.',
-      HttpStatus.FORBIDDEN,
-    );
   }
 
   if (!user.shopId) {
@@ -52,6 +40,25 @@ export function resolveShopScope(
   return user.shopId;
 }
 
+export function resolveShopScope(
+  user: AuthUser,
+  pages: ShopPagePermission[],
+  requestedShopId?: string,
+): string {
+  if (
+    user.role === UserRole.SHOP_STAFF &&
+    pages.length > 0 &&
+    !pages.some((page) => user.allowedPages?.includes(page))
+  ) {
+    throw new AppException(
+      'FORBIDDEN',
+      'Your assigned role does not permit viewing this data.',
+      HttpStatus.FORBIDDEN,
+    );
+  }
+  return resolveTenantShopId(user, requestedShopId);
+}
+
 export function resolveOwnerShopScope(
   user: AuthUser,
   requestedShopId?: string,
@@ -63,5 +70,5 @@ export function resolveOwnerShopScope(
       HttpStatus.FORBIDDEN,
     );
   }
-  return resolveShopScope(user, [], requestedShopId);
+  return resolveTenantShopId(user, requestedShopId);
 }

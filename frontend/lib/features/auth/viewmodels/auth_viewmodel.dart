@@ -1,7 +1,9 @@
 import 'package:equatable/equatable.dart';
+import 'package:firebase_auth/firebase_auth.dart' show User;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/app_exception.dart';
+import '../../../services/api/api_client.dart';
 import '../../../services/session/session_service.dart';
 import '../../shared/models/domain_models.dart';
 import '../repositories/auth_repository.dart';
@@ -68,10 +70,14 @@ class AuthNotifier extends Notifier<AuthState> {
   Future<void> _restoreSession() async {
     final session = ref.read(sessionServiceProvider);
     final repo = ref.read(authRepositoryProvider);
-    final (notice, firebaseUser) = await (
-      session.consumePendingNotice(),
-      repo.restoreFirebaseUser(),
-    ).wait;
+    ref.read(apiClientProvider).warmUp();
+    final notice = await session.consumePendingNotice();
+    User? firebaseUser;
+    try {
+      firebaseUser = await repo.restoreFirebaseUser();
+    } catch (_) {
+      firebaseUser = null;
+    }
 
     if (firebaseUser == null) {
       state = AuthState(isInitializing: false, noticeMessage: notice);
@@ -189,6 +195,30 @@ class AuthNotifier extends Notifier<AuthState> {
       shop: shop,
       user: currentUser?.copyWith(shopId: shop.id),
     );
+  }
+
+  Future<String?> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    try {
+      await ref
+          .read(authRepositoryProvider)
+          .changePassword(
+            currentPassword: currentPassword,
+            newPassword: newPassword,
+          );
+      return null;
+    } on AppException catch (e) {
+      if (e.errorCode == AuthRepository.reSignInRequiredCode) {
+        await ref
+            .read(sessionServiceProvider)
+            .handleUnauthorized(reason: e.message);
+      }
+      return e.message;
+    } catch (e) {
+      return AppException.describe(e);
+    }
   }
 
   Future<void> logout() async {

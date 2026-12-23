@@ -33,10 +33,11 @@ class _RouterRefreshNotifier extends ChangeNotifier {
   }
 }
 
+String? _pendingLocation;
+
 final appRouterProvider = Provider<GoRouter>((ref) {
   final refreshNotifier = _RouterRefreshNotifier(ref);
   ref.onDispose(refreshNotifier.dispose);
-  String? pendingLocation;
 
   return GoRouter(
     navigatorKey: rootNavigatorKey,
@@ -58,14 +59,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       if (auth.isInitializing) {
         if (location != '/splash') {
-          pendingLocation = state.uri.toString();
+          _pendingLocation = state.uri.toString();
           return '/splash';
         }
         return null;
       }
 
-      final resumeLocation = location == '/splash' ? pendingLocation : null;
-      if (location == '/splash') pendingLocation = null;
+      final resumeLocation = location == '/splash' ? _pendingLocation : null;
+      if (location == '/splash') _pendingLocation = null;
 
       if (!auth.isAuthenticated) {
         final target = resumeLocation ?? location;
@@ -175,9 +176,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: '/shop/products',
             pageBuilder: (_, state) => _page(
               state,
-              _WithShop(
-                builder: (shop) => ShopProductsView(shop: shop),
-              ),
+              _WithShop(builder: (shop) => ShopProductsView(shop: shop)),
             ),
           ),
           GoRoute(

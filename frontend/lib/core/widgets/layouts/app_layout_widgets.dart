@@ -48,16 +48,59 @@ class AppResponsiveGrid extends StatelessWidget {
   }
 }
 
+class AppFieldPair extends StatelessWidget {
+  const AppFieldPair({
+    super.key,
+    required this.first,
+    required this.second,
+    this.stackBelow = 440,
+  });
+
+  final Widget first;
+  final Widget second;
+  final double stackBelow;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < stackBelow) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              first,
+              if (second is! SizedBox) ...[
+                const SizedBox(height: AppSpacing.md),
+                second,
+              ],
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: first),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(child: second),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class AppContentContainer extends StatelessWidget {
   const AppContentContainer({
     super.key,
     required this.child,
     this.maxWidth = AppBreakpoints.contentMaxWidth,
+    this.innerMaxWidth,
     this.padding,
   });
 
   final Widget child;
   final double maxWidth;
+  final double? innerMaxWidth;
   final EdgeInsetsGeometry? padding;
 
   @override
@@ -74,7 +117,16 @@ class AppContentContainer extends StatelessWidget {
                 horizontal: horizontal,
                 vertical: AppSpacing.md,
               ),
-          child: child,
+          child: innerMaxWidth == null
+              ? child
+              : Container(
+                  width: double.infinity,
+                  alignment: Alignment.topLeft,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: innerMaxWidth!),
+                    child: child,
+                  ),
+                ),
         ),
       ),
     );
@@ -87,11 +139,13 @@ class AppPageHeader extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.trailing,
+    this.inlineTrailingOnMobile = false,
   });
 
   final String title;
   final String? subtitle;
   final Widget? trailing;
+  final bool inlineTrailingOnMobile;
 
   @override
   Widget build(BuildContext context) {
@@ -107,7 +161,7 @@ class AppPageHeader extends StatelessWidget {
       ],
     );
 
-    if (isMobile && trailing != null) {
+    if (isMobile && trailing != null && !inlineTrailingOnMobile) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

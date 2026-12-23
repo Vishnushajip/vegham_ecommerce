@@ -80,8 +80,8 @@ class _ShopProductsViewState extends ConsumerState<ShopProductsView> {
       AppSnackbar.show(
         context,
         product.isAvailable
-            ? '${product.name} marked out of stock.'
-            : '${product.name} is available again.',
+            ? '${product.name} is now hidden from customers.'
+            : '${product.name} is visible to customers again.',
         isSuccess: true,
       );
     } catch (e) {
@@ -144,190 +144,208 @@ class _ShopProductsViewState extends ConsumerState<ShopProductsView> {
       for (final c in categories) AppDropdownItem(value: c.id, label: c.name),
     ];
     final activeFilters =
-        (state.categoryId != null ? 1 : 0) + (state.isAvailable != null ? 1 : 0);
+        (state.categoryId != null ? 1 : 0) +
+        (state.isAvailable != null ? 1 : 0);
     final hasQuery = activeFilters > 0 || state.search.isNotEmpty;
     String categoryOf(ProductModel p) =>
         categoryNames[p.categoryId] ?? 'Uncategorised';
 
-    return AppRefreshIndicator(
-      onRefresh: _notifier.refresh,
-      child: SingleChildScrollView(
-        controller: _scrollController,
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: AppContentContainer(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AppPageHeader(
-                title: 'Products',
-                trailing: Wrap(
-                  spacing: AppSpacing.xs,
-                  runSpacing: AppSpacing.xs,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    AppIconButton(
-                      icon: Icons.refresh_rounded,
-                      tooltip: 'Refresh',
-                      onPressed: _notifier.refresh,
-                    ),
-                    if (isDesktop)
-                      AppIconButton(
-                        icon: _tableView
-                            ? Icons.grid_view_rounded
-                            : Icons.table_rows_outlined,
-                        tooltip: _tableView ? 'Card view' : 'Table view',
-                        onPressed: () =>
-                            setState(() => _tableView = !_tableView),
-                      ),
-                    AppButton(
-                      label: 'Add product',
-                      icon: Icons.add_rounded,
-                      onPressed: _handleAdd,
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(height: isMobile ? AppSpacing.sm : AppSpacing.md),
-              if (!isDesktop)
-                Row(
-                  children: [
-                    Expanded(
-                      child: AppSearchField(
-                        hint: 'Search products',
-                        onChanged: _notifier.setSearch,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    AppFilterButton(
-                      activeCount: activeFilters,
-                      onPressed: () => _openFilterSheet(categoryItems),
-                    ),
-                  ],
-                )
-              else
-                Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.sm,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    SizedBox(
-                      width: 360,
-                      child: AppSearchField(
-                        hint: 'Search products',
-                        maxWidth: 360,
-                        onChanged: _notifier.setSearch,
-                      ),
-                    ),
-                    SizedBox(
-                      width: 220,
-                      child: AppDropdown<String>(
-                        hint: 'All categories',
-                        value: state.categoryId,
-                        allowClear: true,
-                        searchable: true,
-                        items: categoryItems,
-                        onChanged: _notifier.setCategory,
-                      ),
-                    ),
-                    SizedBox(
-                      width: 180,
-                      child: AppDropdown<bool>(
-                        hint: 'Any stock',
-                        value: state.isAvailable,
-                        allowClear: true,
-                        items: _stockItems,
-                        onChanged: _notifier.setAvailability,
-                      ),
-                    ),
-                    if (activeFilters > 0)
-                      AppButton(
-                        label: 'Clear filters',
-                        variant: AppButtonVariant.ghost,
-                        onPressed: () => _notifier.applyFilters(),
-                      ),
-                  ],
-                ),
-              if (!isDesktop && activeFilters > 0) ...[
-                const SizedBox(height: AppSpacing.xs),
-                Wrap(
-                  spacing: AppSpacing.xs,
-                  runSpacing: AppSpacing.xs,
-                  children: [
-                    if (state.categoryId != null)
-                      _FilterChip(
-                        label: categoryNames[state.categoryId] ?? 'Category',
-                        onRemove: () => _notifier.setCategory(null),
-                      ),
-                    if (state.isAvailable != null)
-                      _FilterChip(
-                        label: state.isAvailable! ? 'Available' : 'Out of stock',
-                        onRemove: () => _notifier.setAvailability(null),
-                      ),
-                  ],
-                ),
-              ],
-              SizedBox(height: isMobile ? AppSpacing.sm : AppSpacing.md),
-              if (state.isLoading)
-                AppSkeletonCards(
-                  count: 6,
-                  height: isDesktop && _tableView ? 64 : 150,
-                  minItemWidth: isDesktop && _tableView ? 900 : 300,
-                )
-              else if (state.errorMessage != null)
-                AppError(message: state.errorMessage!, onRetry: _notifier.refresh)
-              else if (state.items.isEmpty)
-                hasQuery
-                    ? AppEmpty(
-                        title: 'No matching products',
-                        message: 'Try a different search or clear the filters.',
-                        icon: Icons.search_off_rounded,
-                        actionLabel: activeFilters > 0 ? 'Clear filters' : null,
-                        onAction: activeFilters > 0
-                            ? () => _notifier.applyFilters()
-                            : null,
-                      )
-                    : AppEmpty(
-                        title: 'No products yet',
-                        message: 'Add your first product to start selling.',
-                        icon: Icons.inventory_2_outlined,
-                        actionLabel: 'Add product',
-                        onAction: _handleAdd,
-                      )
-              else if (isDesktop && _tableView)
-                AppFadeIn(
-                  child: _ProductsTable(
-                    products: state.items,
-                    categoryOf: categoryOf,
-                    onEdit: _handleEdit,
-                    onToggle: _handleToggle,
-                    onDelete: _handleDelete,
-                  ),
-                )
-              else
-                AppFadeIn(
-                  child: AppResponsiveGrid(
-                    minItemWidth: 300,
-                    children: [
-                      for (final p in state.items)
-                        _ProductCard(
-                          product: p,
-                          categoryName: categoryOf(p),
-                          onEdit: () => _handleEdit(p),
-                          onToggle: () => _handleToggle(p),
-                          onDelete: () => _handleDelete(p),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final tableFits = AppBreakpoints.canShowDataTable(
+          context,
+          constraints.maxWidth,
+        );
+        return AppRefreshIndicator(
+          onRefresh: _notifier.refresh,
+          child: SingleChildScrollView(
+            controller: _scrollController,
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: AppContentContainer(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AppPageHeader(
+                    title: 'Products',
+                    trailing: Wrap(
+                      spacing: AppSpacing.xs,
+                      runSpacing: AppSpacing.xs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        AppIconButton(
+                          icon: Icons.refresh_rounded,
+                          tooltip: 'Refresh',
+                          onPressed: _notifier.refresh,
                         ),
-                    ],
+                        if (tableFits)
+                          AppIconButton(
+                            icon: _tableView
+                                ? Icons.grid_view_rounded
+                                : Icons.table_rows_outlined,
+                            tooltip: _tableView ? 'Card view' : 'Table view',
+                            onPressed: () =>
+                                setState(() => _tableView = !_tableView),
+                          ),
+                        AppButton(
+                          label: 'Add product',
+                          icon: Icons.add_rounded,
+                          onPressed: _handleAdd,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              if (state.isLoadingMore || state.loadMoreError)
-                AppPaginationLoader(
-                  hasError: state.loadMoreError,
-                  onRetry: _notifier.loadMore,
-                ),
-            ],
+                  SizedBox(height: isMobile ? AppSpacing.sm : AppSpacing.md),
+                  if (!isDesktop)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: AppSearchField(
+                            hint: 'Search products',
+                            onChanged: _notifier.setSearch,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        AppFilterButton(
+                          activeCount: activeFilters,
+                          onPressed: () => _openFilterSheet(categoryItems),
+                        ),
+                      ],
+                    )
+                  else
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.sm,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: 360,
+                          child: AppSearchField(
+                            hint: 'Search products',
+                            maxWidth: 360,
+                            onChanged: _notifier.setSearch,
+                          ),
+                        ),
+                        SizedBox(
+                          width: 220,
+                          child: AppDropdown<String>(
+                            hint: 'All categories',
+                            value: state.categoryId,
+                            allowClear: true,
+                            searchable: true,
+                            items: categoryItems,
+                            onChanged: _notifier.setCategory,
+                          ),
+                        ),
+                        SizedBox(
+                          width: 180,
+                          child: AppDropdown<bool>(
+                            hint: 'Any stock',
+                            value: state.isAvailable,
+                            allowClear: true,
+                            items: _stockItems,
+                            onChanged: _notifier.setAvailability,
+                          ),
+                        ),
+                        if (activeFilters > 0)
+                          AppButton(
+                            label: 'Clear filters',
+                            variant: AppButtonVariant.ghost,
+                            onPressed: () => _notifier.applyFilters(),
+                          ),
+                      ],
+                    ),
+                  if (!isDesktop && activeFilters > 0) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Wrap(
+                      spacing: AppSpacing.xs,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        if (state.categoryId != null)
+                          _FilterChip(
+                            label:
+                                categoryNames[state.categoryId] ?? 'Category',
+                            onRemove: () => _notifier.setCategory(null),
+                          ),
+                        if (state.isAvailable != null)
+                          _FilterChip(
+                            label: state.isAvailable!
+                                ? 'Available'
+                                : 'Out of stock',
+                            onRemove: () => _notifier.setAvailability(null),
+                          ),
+                      ],
+                    ),
+                  ],
+                  SizedBox(height: isMobile ? AppSpacing.sm : AppSpacing.md),
+                  if (state.isLoading)
+                    AppSkeletonCards(
+                      count: 6,
+                      height: tableFits && _tableView ? 64 : 150,
+                      minItemWidth: tableFits && _tableView ? 900 : 300,
+                    )
+                  else if (state.errorMessage != null)
+                    AppError(
+                      message: state.errorMessage!,
+                      onRetry: _notifier.refresh,
+                    )
+                  else if (state.items.isEmpty)
+                    hasQuery
+                        ? AppEmpty(
+                            title: 'No matching products',
+                            message:
+                                'Try a different search or clear the filters.',
+                            icon: Icons.search_off_rounded,
+                            actionLabel: activeFilters > 0
+                                ? 'Clear filters'
+                                : null,
+                            onAction: activeFilters > 0
+                                ? () => _notifier.applyFilters()
+                                : null,
+                          )
+                        : AppEmpty(
+                            title: 'No products yet',
+                            message: 'Add your first product to start selling.',
+                            icon: Icons.inventory_2_outlined,
+                            actionLabel: 'Add product',
+                            onAction: _handleAdd,
+                          )
+                  else if (tableFits && _tableView)
+                    AppFadeIn(
+                      child: _ProductsTable(
+                        products: state.items,
+                        categoryOf: categoryOf,
+                        onEdit: _handleEdit,
+                        onToggle: _handleToggle,
+                        onDelete: _handleDelete,
+                      ),
+                    )
+                  else
+                    AppFadeIn(
+                      child: AppResponsiveGrid(
+                        minItemWidth: 300,
+                        children: [
+                          for (final p in state.items)
+                            _ProductCard(
+                              product: p,
+                              categoryName: categoryOf(p),
+                              onEdit: () => _handleEdit(p),
+                              onToggle: () => _handleToggle(p),
+                              onDelete: () => _handleDelete(p),
+                            ),
+                        ],
+                      ),
+                    ),
+                  if (state.isLoadingMore || state.loadMoreError)
+                    AppPaginationLoader(
+                      hasError: state.loadMoreError,
+                      onRetry: _notifier.loadMore,
+                    ),
+                ],
+              ),
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

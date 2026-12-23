@@ -180,10 +180,7 @@ class ShopDashboardView extends ConsumerWidget {
                         canOpenProducts: canProducts,
                       ),
                     ),
-                    if (isOwner) ...[
-                      SizedBox(height: gap),
-                      const _TeamCard(),
-                    ],
+                    if (isOwner) ...[SizedBox(height: gap), const _TeamCard()],
                   ],
                 ),
               ),
@@ -379,14 +376,14 @@ class _RecentOrdersCard extends ConsumerWidget {
             ? const _EmptyLine('No purchases yet.')
             : Column(
                 children: [
-                  for (final order in page.items)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                      child: OrderTile(
-                        order: order,
-                        onTap: () => showOrderDetail(context, order),
-                      ),
+                  for (var i = 0; i < page.items.length; i++) ...[
+                    if (i > 0) const Divider(height: 1),
+                    OrderTile(
+                      order: page.items[i],
+                      outlined: false,
+                      onTap: () => showOrderDetail(context, page.items[i]),
                     ),
+                  ],
                 ],
               ),
       ),
@@ -469,8 +466,7 @@ class _TeamCard extends ConsumerWidget {
                   for (final member in members.take(6))
                     _PersonRow(
                       name: member.name,
-                      subtitle:
-                          '${member.staffRole} • @${member.username}',
+                      subtitle: '${member.staffRole} • @${member.username}',
                       trailing: AppStatusBadge(
                         label: member.isActive ? 'Active' : 'Suspended',
                         tone: member.isActive

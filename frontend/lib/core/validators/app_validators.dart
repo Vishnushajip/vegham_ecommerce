@@ -75,6 +75,20 @@ class AppValidators {
     return null;
   }
 
+  static final RegExp _strongPasswordRegex = RegExp(
+    r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{10,64}$',
+  );
+
+  static String? newPassword(String? value) {
+    final req = required(value, label: 'New password');
+    if (req != null) return req;
+    if (!_strongPasswordRegex.hasMatch(value!)) {
+      return 'Use 10-64 characters with upper and lower case letters, '
+          'a number and a symbol';
+    }
+    return null;
+  }
+
   static final RegExp _moneyRegex = RegExp(r'^\d{1,7}(\.\d{1,2})?$');
   static final RegExp _quantityRegex = RegExp(r'^\d{1,6}(\.\d{1,3})?$');
 

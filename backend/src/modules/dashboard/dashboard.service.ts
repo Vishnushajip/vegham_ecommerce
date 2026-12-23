@@ -18,7 +18,7 @@ export interface DashboardStats {
 }
 
 const CACHE_KEY = 'dashboard:summary';
-const CACHE_TTL_MS = 15 * 1000;
+const CACHE_TTL_MS = 5 * 1000;
 
 @Injectable()
 export class DashboardService {

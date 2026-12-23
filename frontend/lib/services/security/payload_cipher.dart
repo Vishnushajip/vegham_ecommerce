@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:cryptography/cryptography.dart';
 import 'package:dio/dio.dart';
 
@@ -94,8 +95,12 @@ class PayloadCipher {
     required Map<dynamic, dynamic> envelope,
     required String timestamp,
   }) async {
-    final nonce = base64Url.decode(base64Url.normalize(envelope['n'] as String));
-    final sealed = base64Url.decode(base64Url.normalize(envelope['c'] as String));
+    final nonce = base64Url.decode(
+      base64Url.normalize(envelope['n'] as String),
+    );
+    final sealed = base64Url.decode(
+      base64Url.normalize(envelope['c'] as String),
+    );
     final macStart = sealed.length - 16;
     final box = SecretBox(
       sealed.sublist(0, macStart),

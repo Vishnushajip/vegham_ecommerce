@@ -10,7 +10,7 @@ import {
 import { IsIn, IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import { Response } from 'express';
 import { StorageService } from '../../infrastructure/storage/storage.service';
-import { CurrentUser, Public } from '../../common/decorators/auth.decorators';
+import { CurrentUser, Public, RequireAccess } from '../../common/decorators/auth.decorators';
 import { AuthUser } from '../../common/types/api.types';
 import { AppException } from '../../common/utils/helpers';
 
@@ -28,6 +28,10 @@ export class UploadImageDto {
 export class UploadsController {
   constructor(private readonly storageService: StorageService) {}
 
+  @RequireAccess({
+    platform: ['shops.create', 'shops.edit', 'products.create', 'products.edit'],
+    shop: ['settings.edit', 'products.create', 'products.edit'],
+  })
   @Post('image')
   async uploadImage(
     @CurrentUser() user: AuthUser,

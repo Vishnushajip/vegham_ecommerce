@@ -11,13 +11,11 @@ import '../../../core/widgets/layouts/app_shell_navigation.dart';
 import '../../../core/widgets/states/app_states.dart';
 import '../../../services/connectivity/connectivity_service.dart';
 import '../../auth/viewmodels/auth_viewmodel.dart';
+import '../../auth/widgets/change_password_dialog.dart';
 
-const List<String> _adminRoutes = [
-  '/admin',
-  '/admin/shops',
-  '/admin/roles',
-  '/admin/settings',
-];
+const List<String> _adminRoutes = ['/admin', '/admin/shops', '/admin/roles'];
+
+const String _adminSettingsRoute = '/admin/settings';
 
 const List<AppNavItem> _adminNavItems = [
   AppNavItem(
@@ -26,8 +24,7 @@ const List<AppNavItem> _adminNavItems = [
     selectedIcon: Icons.space_dashboard_rounded,
   ),
   AppNavItem(
-    label: 'Shop Management',
-    shortLabel: 'Shops',
+    label: 'Shops',
     icon: Icons.storefront_outlined,
     selectedIcon: Icons.storefront_rounded,
   ),
@@ -36,11 +33,6 @@ const List<AppNavItem> _adminNavItems = [
     shortLabel: 'Roles',
     icon: Icons.admin_panel_settings_outlined,
     selectedIcon: Icons.admin_panel_settings_rounded,
-  ),
-  AppNavItem(
-    label: 'Settings',
-    icon: Icons.settings_outlined,
-    selectedIcon: Icons.settings_rounded,
   ),
 ];
 
@@ -53,11 +45,12 @@ class AdminShell extends ConsumerWidget {
   int get _selectedIndex {
     if (location.startsWith('/admin/shops')) return 1;
     if (location.startsWith('/admin/roles')) return 2;
-    if (location.startsWith('/admin/settings')) return 3;
+    if (location.startsWith(_adminSettingsRoute)) return -1;
     return 0;
   }
 
   List<String> get _breadcrumbs {
+    if (_selectedIndex < 0) return const ['Settings'];
     final section = _adminNavItems[_selectedIndex].label;
     if (location.endsWith('/products')) return [section, 'Products'];
     return [section];
@@ -93,6 +86,8 @@ class AdminShell extends ConsumerWidget {
       phone: user?.mobileNumber,
       compact: !isDesktop,
       onLogout: logout,
+      onOpenSettings: () => context.go(_adminSettingsRoute),
+      onChangePassword: () => ChangePasswordDialog.show(context),
     );
 
     if (isMobile) {
@@ -123,17 +118,18 @@ class AdminShell extends ConsumerWidget {
           child: NavigationBar(
             height: 64,
             backgroundColor: AppColors.surface,
-            indicatorColor: AppColors.selected,
-            selectedIndex: selected,
+            indicatorColor: selected < 0
+                ? Colors.transparent
+                : AppColors.selected,
+            selectedIndex: selected < 0 ? 0 : selected,
             onDestinationSelected: open,
             destinations: [
               for (final item in _adminNavItems)
                 NavigationDestination(
                   icon: Icon(item.icon, color: AppColors.icon),
-                  selectedIcon: Icon(
-                    item.selectedIcon,
-                    color: AppColors.primary,
-                  ),
+                  selectedIcon: selected < 0
+                      ? Icon(item.icon, color: AppColors.icon)
+                      : Icon(item.selectedIcon, color: AppColors.primary),
                   label: item.shortLabel,
                 ),
             ],

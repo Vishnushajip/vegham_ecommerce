@@ -48,7 +48,7 @@ export class CreateProductDto {
   @IsOptional()
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
+  @Min(0.01)
   @Max(1000000)
   offerPrice?: number | null;
 
@@ -101,7 +101,7 @@ export class UpdateProductDto {
   @IsOptional()
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
+  @Min(0.01)
   @Max(1000000)
   offerPrice?: number | null;
 

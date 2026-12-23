@@ -34,10 +34,7 @@ class RecordingStaff extends FakeStaff {
 }
 
 Finder fieldLabelled(String label) => find.descendant(
-  of: find.ancestor(
-    of: find.text(label),
-    matching: find.byType(AppTextField),
-  ),
+  of: find.ancestor(of: find.text(label), matching: find.byType(AppTextField)),
   matching: find.byType(EditableText),
 );
 

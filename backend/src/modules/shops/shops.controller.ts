@@ -14,7 +14,12 @@ import {
   SetShopActiveDto,
   UpdateShopDto,
 } from './dto/shop.dto';
-import { CurrentUser, Roles } from '../../common/decorators/auth.decorators';
+import {
+  CurrentUser,
+  RequireAccess,
+  Roles,
+} from '../../common/decorators/auth.decorators';
+import { assertAccess } from '../../common/utils/access';
 import { UserRole } from '../../common/constants/domain.constants';
 import { AuthUser } from '../../common/types/api.types';
 
@@ -22,7 +27,7 @@ import { AuthUser } from '../../common/types/api.types';
 export class ShopsController {
   constructor(private readonly shopsService: ShopsService) {}
 
-  @Roles(UserRole.ADMIN)
+  @RequireAccess({ platform: 'shops.view' })
   @Get()
   async list(
     @Query('categoryId') categoryId?: string,
@@ -49,6 +54,10 @@ export class ShopsController {
     return this.shopsService.getMyShop(user);
   }
 
+  @RequireAccess({
+    platform: 'shops.view',
+    shop: ['dashboard.view', 'profile.view', 'settings.view'],
+  })
   @Get(':id')
   async getById(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.shopsService.getById(id, user);
@@ -63,7 +72,7 @@ export class ShopsController {
     return this.shopsService.registerByOwner(user, dto);
   }
 
-  @Roles(UserRole.ADMIN)
+  @RequireAccess({ platform: 'shops.create' })
   @Post()
   async createByAdmin(
     @CurrentUser() user: AuthUser,
@@ -72,6 +81,7 @@ export class ShopsController {
     return this.shopsService.createByAdmin(user, dto);
   }
 
+  @RequireAccess({ platform: 'shops.edit', shop: 'settings.edit' })
   @Patch(':id')
   async update(
     @Param('id') id: string,
@@ -81,13 +91,13 @@ export class ShopsController {
     return this.shopsService.update(id, dto, user);
   }
 
-  @Roles(UserRole.ADMIN)
+  @RequireAccess({ platform: 'shops.approve' })
   @Patch(':id/approve')
   async approve(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.shopsService.approve(id, user);
   }
 
-  @Roles(UserRole.ADMIN)
+  @RequireAccess({ platform: 'shops.reject' })
   @Patch(':id/reject')
   async reject(
     @Param('id') id: string,
@@ -97,13 +107,16 @@ export class ShopsController {
     return this.shopsService.reject(id, user, dto.reason);
   }
 
-  @Roles(UserRole.ADMIN)
+  @RequireAccess({ platform: ['shops.activate', 'shops.deactivate'] })
   @Patch(':id/active')
   async setActive(
     @Param('id') id: string,
     @Body() dto: SetShopActiveDto,
     @CurrentUser() user: AuthUser,
   ) {
+    assertAccess(user, {
+      platform: dto.isActive ? 'shops.activate' : 'shops.deactivate',
+    });
     return this.shopsService.setActive(id, user, dto.isActive);
   }
 }

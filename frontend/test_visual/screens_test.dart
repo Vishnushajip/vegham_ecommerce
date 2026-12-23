@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vegham_ecommerce/core/theme/app_theme.dart';
 import 'package:vegham_ecommerce/core/widgets/inputs/app_text_field.dart';
+import 'package:vegham_ecommerce/core/widgets/loaders/app_splash.dart';
 import 'package:vegham_ecommerce/features/admin/dashboard/admin_dashboard_view.dart';
 import 'package:vegham_ecommerce/features/admin/shell/admin_shell.dart';
 import 'package:vegham_ecommerce/features/admin/shops/views/admin_shop_products_view.dart';
@@ -52,6 +53,15 @@ Widget shopPage(String location, Widget child) =>
     ShopOwnerShell(location: location, child: child);
 
 final screens = <Screen>[
+  Screen(
+    'splash',
+    () => const AppSplashView(),
+    interact: (tester) async {
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 160));
+      }
+    },
+  ),
   Screen('auth_login', () => const LoginView(isAdminPortal: false)),
   Screen('auth_admin_login', () => const LoginView(isAdminPortal: true)),
   Screen('auth_register', () => const RegisterOwnerView()),
@@ -64,6 +74,28 @@ final screens = <Screen>[
     'admin_shops',
     () => adminPage('/admin/shops', const AdminShopsView()),
     user: admin,
+  ),
+  Screen(
+    'admin_shop_form',
+    () => adminPage('/admin/shops', const AdminShopsView()),
+    user: admin,
+    interact: (tester) async {
+      await tester.tap(find.text('Add shop').first);
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 150));
+      }
+    },
+  ),
+  Screen(
+    'admin_shop_reject',
+    () => adminPage('/admin/shops', const AdminShopsView()),
+    user: admin,
+    interact: (tester) async {
+      await tester.tap(find.byIcon(Icons.close_rounded).at(1));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 150));
+      }
+    },
   ),
   Screen(
     'admin_shop_products',
@@ -108,10 +140,34 @@ final screens = <Screen>[
     authShop: shop,
   ),
   Screen(
+    'shop_purchase_detail',
+    () => shopPage('/shop/purchases', const ShopOrdersView()),
+    user: owner,
+    authShop: shop,
+    interact: (tester) async {
+      await tester.tap(find.textContaining('Faisal Rahman').first);
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 150));
+      }
+    },
+  ),
+  Screen(
     'shop_customers',
     () => shopPage('/shop/customers', const ShopCustomersView()),
     user: owner,
     authShop: shop,
+  ),
+  Screen(
+    'shop_customer_history',
+    () => shopPage('/shop/customers', const ShopCustomersView()),
+    user: owner,
+    authShop: shop,
+    interact: (tester) async {
+      await tester.tap(find.text('Faisal Rahman').first);
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 150));
+      }
+    },
   ),
   Screen(
     'shop_analytics',
@@ -169,11 +225,7 @@ final screens = <Screen>[
     user: owner,
     authShop: shop,
   ),
-  Screen(
-    'shop_registration',
-    () => const ShopRegistrationView(),
-    user: owner,
-  ),
+  Screen('shop_registration', () => const ShopRegistrationView(), user: owner),
   Screen(
     'status_pending',
     () => ShopStatusView(shop: shops[1]),

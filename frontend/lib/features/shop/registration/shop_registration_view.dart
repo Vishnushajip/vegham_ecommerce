@@ -15,11 +15,13 @@ import '../../../core/widgets/dropdowns/app_dropdown.dart';
 import '../../../core/widgets/inputs/app_text_field.dart';
 import '../../../core/widgets/layouts/app_layout_widgets.dart';
 import '../../../core/widgets/layouts/app_profile_menu.dart';
+import '../../../core/widgets/motion/app_fade_in.dart';
 import '../../../services/location/location_service.dart';
 import '../../../services/storage/image_upload_service.dart';
 import '../../admin/shops/repositories/shop_repository.dart';
 import '../../auth/viewmodels/auth_viewmodel.dart';
 import '../../shared/repositories/category_repository.dart';
+import '../widgets/shop_insight_widgets.dart';
 import '../../../core/errors/app_exception.dart';
 
 class ShopRegistrationView extends ConsumerStatefulWidget {
@@ -78,8 +80,9 @@ class _ShopRegistrationViewState extends ConsumerState<ShopRegistrationView> {
         });
       }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         AppSnackbar.show(context, AppException.describe(e), isError: true);
+      }
     }
   }
 
@@ -111,7 +114,7 @@ class _ShopRegistrationViewState extends ConsumerState<ShopRegistrationView> {
     setState(() {
       _categoryError = _categoryId == null ? 'Select a shop category' : null;
       if (_latitude == null || _longitude == null) {
-        _gpsError = 'Capture GPS location before submitting.';
+        _gpsError = 'Capture the shop location before submitting.';
       }
     });
     if (!validForm ||
@@ -152,8 +155,9 @@ class _ShopRegistrationViewState extends ConsumerState<ShopRegistrationView> {
         );
       }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         AppSnackbar.show(context, AppException.describe(e), isError: true);
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -164,20 +168,23 @@ class _ShopRegistrationViewState extends ConsumerState<ShopRegistrationView> {
     final categories = (ref.watch(categoriesProvider).valueOrNull ?? [])
         .where((c) => c.type == 'SHOP' || c.type == 'BOTH')
         .toList();
-
     final user = ref.watch(authProvider).user;
+    final isMobile = AppBreakpoints.isMobile(context);
+    final gap = isMobile ? AppSpacing.sm : AppSpacing.md;
+    final hasLocation = _latitude != null && _longitude != null;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Register Your Shop'),
+        titleSpacing: AppSpacing.md,
+        title: const AppBrandMark(size: 32),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: AppSpacing.sm),
             child: AppProfileMenuButton(
-              name: user?.name ?? 'Shop Owner',
+              name: user?.name ?? 'Shop owner',
               email: user?.email ?? '',
-              roleLabel: 'Shop Owner',
-              subtitle: 'New Registration',
+              roleLabel: 'Shop owner',
               compact: true,
               onLogout: () => ref.read(authProvider.notifier).logout(),
             ),
@@ -186,193 +193,274 @@ class _ShopRegistrationViewState extends ConsumerState<ShopRegistrationView> {
       ),
       body: SingleChildScrollView(
         child: AppContentContainer(
-          maxWidth: AppBreakpoints.formMaxWidth,
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text('Shop Details', style: AppFonts.sectionTitle),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Your shop will remain pending until reviewed and approved by an administrator.',
-                      style: AppFonts.note,
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    Text('Shop Photograph', style: AppFonts.label),
-                    const SizedBox(height: AppSpacing.xs),
-                    Row(
+          maxWidth: 680 + AppSpacing.lg * 2,
+          child: AppFadeIn(
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const AppPageHeader(
+                    title: 'Register your shop',
+                    subtitle:
+                        'An admin reviews every new shop before it goes live.',
+                  ),
+                  SizedBox(height: gap + AppSpacing.xs),
+                  ShopSectionCard(
+                    title: 'Shop',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        AppCachedImage(
-                          memoryBytes: _imageBytes,
-                          width: 96,
-                          height: 96,
+                        _PhotoPicker(
+                          bytes: _imageBytes,
+                          onPick: _submitting ? null : _pickPhoto,
                         ),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: AppButton(
-                              label: _imageBytes == null
-                                  ? 'Upload Photo'
-                                  : 'Change Photo',
-                              variant: AppButtonVariant.outlined,
-                              icon: Icons.photo_camera_outlined,
-                              onPressed: _submitting ? null : _pickPhoto,
-                            ),
-                          ),
+                        const SizedBox(height: AppSpacing.md),
+                        AppTextField(
+                          controller: _shopName,
+                          label: 'Shop name',
+                          hint: 'e.g. Malabar Fresh Mart',
+                          validator: (v) =>
+                              AppValidators.minLength(v, 2, label: 'Shop name'),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    AppTextField(
-                      controller: _shopName,
-                      label: 'Shop Name',
-                      hint: 'Enter your shop name',
-                      validator: (v) =>
-                          AppValidators.minLength(v, 2, label: 'Shop name'),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    AppTextField(
-                      controller: _ownerName,
-                      label: 'Owner Name',
-                      hint: 'Enter owner name',
-                      validator: (v) =>
-                          AppValidators.minLength(v, 2, label: 'Owner name'),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final twoCol = constraints.maxWidth >= 500;
-                        final mobileField = AppTextField(
-                          controller: _mobile,
-                          label: 'Mobile Number',
-                          hint: '+919876543210',
-                          keyboardType: TextInputType.phone,
-                          validator: AppValidators.phone,
-                        );
-                        final emailField = AppTextField(
-                          controller: _email,
-                          label: 'Email Address',
-                          hint: 'owner@example.com',
-                          keyboardType: TextInputType.emailAddress,
-                          validator: AppValidators.email,
-                        );
-                        if (!twoCol) {
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              mobileField,
-                              const SizedBox(height: AppSpacing.md),
-                              emailField,
+                        const SizedBox(height: AppSpacing.md),
+                        AppFieldPair(
+                          first: AppDropdown<String>(
+                            label: 'Category',
+                            hint: 'Choose category',
+                            value: _categoryId,
+                            errorText: _categoryError,
+                            searchable: true,
+                            items: [
+                              for (final c in categories)
+                                AppDropdownItem(value: c.id, label: c.name),
                             ],
-                          );
-                        }
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(child: mobileField),
-                            const SizedBox(width: AppSpacing.md),
-                            Expanded(child: emailField),
-                          ],
-                        );
-                      },
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    Wrap(
-                      spacing: AppSpacing.md,
-                      runSpacing: AppSpacing.md,
-                      children: [
-                        AppDropdown<String>(
-                          label: 'Shop Category',
-                          hint: 'Select category',
-                          value: _categoryId,
-                          errorText: _categoryError,
-                          searchable: true,
-                          items: categories
-                              .map(
-                                (c) =>
-                                    AppDropdownItem(value: c.id, label: c.name),
-                              )
-                              .toList(),
-                          onChanged: (v) => setState(() {
-                            _categoryId = v;
-                            _categoryError = null;
-                          }),
-                        ),
-                        AppDropdown<String>(
-                          label: 'Delivery Zone',
-                          hint: 'Select Zone 1–6',
-                          value: _deliveryZone,
-                          items: AppConstants.deliveryZones
-                              .map((z) => AppDropdownItem(value: z, label: z))
-                              .toList(),
-                          onChanged: (v) => setState(() => _deliveryZone = v),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    AppTextField(
-                      controller: _address,
-                      label: 'Shop Address',
-                      hint: 'Full street address and landmark',
-                      maxLines: 3,
-                      validator: (v) =>
-                          AppValidators.minLength(v, 5, label: 'Address'),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    Text('GPS Location', style: AppFonts.label),
-                    const SizedBox(height: AppSpacing.xs),
-                    Wrap(
-                      spacing: AppSpacing.sm,
-                      runSpacing: AppSpacing.xs,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        AppButton(
-                          label: _latitude == null
-                              ? 'Capture GPS Location'
-                              : 'Recapture Location',
-                          variant: AppButtonVariant.outlined,
-                          icon: Icons.my_location_rounded,
-                          isLoading: _capturingGps,
-                          onPressed: _submitting ? null : _captureLocation,
-                        ),
-                        if (_latitude != null && _longitude != null)
-                          Text(
-                            '${_latitude!.toStringAsFixed(5)}, ${_longitude!.toStringAsFixed(5)}',
-                            style: AppFonts.note.copyWith(
-                              color: AppColors.success,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            onChanged: (v) => setState(() {
+                              _categoryId = v;
+                              _categoryError = null;
+                            }),
                           ),
+                          second: AppDropdown<String>(
+                            label: 'Delivery zone',
+                            hint: 'Choose zone',
+                            value: _deliveryZone,
+                            items: [
+                              for (final z in AppConstants.deliveryZones)
+                                AppDropdownItem(value: z, label: z),
+                            ],
+                            onChanged: (v) => setState(() => _deliveryZone = v),
+                          ),
+                        ),
                       ],
                     ),
-                    if (_gpsError != null) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        _gpsError!,
-                        style: AppFonts.hint.copyWith(color: AppColors.error),
-                      ),
-                    ],
-                    const SizedBox(height: AppSpacing.xl),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: AppButton(
-                        label: 'Submit Registration',
-                        isLoading: _submitting,
-                        expandOnMobile: true,
-                        onPressed: _submit,
-                      ),
+                  ),
+                  SizedBox(height: gap),
+                  ShopSectionCard(
+                    title: 'Contact',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AppTextField(
+                          controller: _ownerName,
+                          label: 'Owner name',
+                          validator: (v) => AppValidators.minLength(
+                            v,
+                            2,
+                            label: 'Owner name',
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        AppFieldPair(
+                          first: AppTextField(
+                            controller: _mobile,
+                            label: 'Mobile number',
+                            hint: '+919876543210',
+                            keyboardType: TextInputType.phone,
+                            validator: AppValidators.phone,
+                          ),
+                          second: AppTextField(
+                            controller: _email,
+                            label: 'Email',
+                            hint: 'owner@example.com',
+                            keyboardType: TextInputType.emailAddress,
+                            validator: AppValidators.email,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  SizedBox(height: gap),
+                  ShopSectionCard(
+                    title: 'Location',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AppTextField(
+                          controller: _address,
+                          label: 'Address',
+                          hint: 'Street, area and landmark',
+                          maxLines: 3,
+                          validator: (v) =>
+                              AppValidators.minLength(v, 5, label: 'Address'),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        _LocationRow(
+                          hasLocation: hasLocation,
+                          coordinates: hasLocation
+                              ? '${_latitude!.toStringAsFixed(5)}, ${_longitude!.toStringAsFixed(5)}'
+                              : null,
+                          error: _gpsError,
+                          capturing: _capturingGps,
+                          onCapture: _submitting ? null : _captureLocation,
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: gap + AppSpacing.xs),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: AppButton(
+                      label: 'Submit for review',
+                      isLoading: _submitting,
+                      expandOnMobile: true,
+                      onPressed: _submit,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                ],
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _PhotoPicker extends StatelessWidget {
+  const _PhotoPicker({required this.bytes, required this.onPick});
+
+  final Uint8List? bytes;
+  final VoidCallback? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onPick,
+      borderRadius: AppRadius.mdAll,
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: AppRadius.mdAll,
+            child: Container(
+              width: 72,
+              height: 72,
+              color: AppColors.surfaceMuted,
+              child: bytes == null
+                  ? const Icon(
+                      Icons.add_a_photo_outlined,
+                      color: AppColors.icon,
+                    )
+                  : Image.memory(bytes!, fit: BoxFit.cover),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Shop photo', style: AppFonts.label),
+                const SizedBox(height: 2),
+                Text(
+                  'Optional. A clear photo of the storefront.',
+                  style: AppFonts.hint,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  bytes == null ? 'Upload photo' : 'Replace photo',
+                  style: AppFonts.label.copyWith(color: AppColors.primary),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LocationRow extends StatelessWidget {
+  const _LocationRow({
+    required this.hasLocation,
+    required this.coordinates,
+    required this.error,
+    required this.capturing,
+    required this.onCapture,
+  });
+
+  final bool hasLocation;
+  final String? coordinates;
+  final String? error;
+  final bool capturing;
+  final VoidCallback? onCapture;
+
+  @override
+  Widget build(BuildContext context) {
+    final borderColor = error != null
+        ? AppColors.error
+        : hasLocation
+        ? AppColors.success
+        : AppColors.border;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(color: borderColor),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: hasLocation
+                  ? AppColors.successSurface
+                  : AppColors.surfaceMuted,
+              borderRadius: AppRadius.smAll,
+            ),
+            child: Icon(
+              hasLocation ? Icons.check_rounded : Icons.my_location_rounded,
+              size: 20,
+              color: hasLocation ? AppColors.success : AppColors.icon,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  hasLocation ? 'Location captured' : 'Shop location',
+                  style: AppFonts.label,
+                ),
+                Text(
+                  error ?? coordinates ?? 'Use this device while at the shop.',
+                  style: AppFonts.hint.copyWith(
+                    color: error != null ? AppColors.error : null,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          AppButton(
+            label: hasLocation ? 'Update' : 'Capture',
+            variant: AppButtonVariant.outlined,
+            height: 38,
+            isLoading: capturing,
+            onPressed: onCapture,
+          ),
+        ],
       ),
     );
   }

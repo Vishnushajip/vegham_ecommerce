@@ -5,9 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/errors/app_exception.dart';
+import '../../../../core/responsive/app_breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_fonts.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/utils/formatters.dart';
 import '../../../../core/validators/app_validators.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/dialogs/app_dialogs.dart';
@@ -15,13 +18,14 @@ import '../../../../core/widgets/dropdowns/app_dropdown.dart';
 import '../../../../core/widgets/inputs/app_text_field.dart';
 import '../../../../core/widgets/layouts/app_layout_widgets.dart';
 import '../../../../core/widgets/loaders/app_loading.dart';
+import '../../../../core/widgets/motion/app_fade_in.dart';
 import '../../../../core/widgets/states/app_states.dart';
 import '../../../../services/storage/image_upload_service.dart';
 import '../../../shared/models/domain_models.dart';
 import '../../../shared/repositories/category_repository.dart';
+import '../../widgets/shop_insight_widgets.dart';
 import '../repositories/product_repository.dart';
 import '../viewmodels/products_viewmodel.dart';
-import '../../../../core/errors/app_exception.dart';
 
 class ProductFormPage extends ConsumerStatefulWidget {
   const ProductFormPage({super.key, this.existingProduct, this.productId});
@@ -35,15 +39,15 @@ class ProductFormPage extends ConsumerStatefulWidget {
 
 class _ProductFormPageState extends ConsumerState<ProductFormPage> {
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _name;
-  late final TextEditingController _sellingPrice;
-  late final TextEditingController _offerPrice;
-  late final TextEditingController _quantity;
-  late final TextEditingController _description;
+  final _name = TextEditingController();
+  final _sellingPrice = TextEditingController();
+  final _offerPrice = TextEditingController();
+  final _quantity = TextEditingController(text: '10');
+  final _description = TextEditingController();
 
   ProductModel? _product;
   String? _categoryId;
-  String? _unit;
+  String? _unit = AppConstants.productUnits.first.value;
   String? _categoryError;
   String? _unitError;
   Uint8List? _pickedBytes;
@@ -51,34 +55,61 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
   bool _isSaving = false;
   bool _isLoadingProduct = false;
   String? _loadError;
+  String _savedSnapshot = '';
+
+  bool get _isEdit => _product != null || widget.productId != null;
+
+  String get _snapshot => [
+    _name.text,
+    _sellingPrice.text,
+    _offerPrice.text,
+    _quantity.text,
+    _description.text,
+    _categoryId,
+    _unit,
+    _isAvailable,
+    _pickedBytes?.length,
+  ].join('|');
+
+  bool get _isDirty => _snapshot != _savedSnapshot;
 
   @override
   void initState() {
     super.initState();
     _product = widget.existingProduct;
     if (_product == null && widget.productId != null) {
-      final items = ref.read(shopProductsProvider).items;
-      _product = items.where((p) => p.id == widget.productId).firstOrNull;
+      _product = ref
+          .read(shopProductsProvider)
+          .items
+          .where((p) => p.id == widget.productId)
+          .firstOrNull;
     }
-    _name = TextEditingController();
-    _sellingPrice = TextEditingController();
-    _offerPrice = TextEditingController();
-    _quantity = TextEditingController(text: '10');
-    _description = TextEditingController();
-    _unit = AppConstants.productUnits.first.value;
-
     if (_product != null) {
-      _populateFromProduct(_product!);
+      _populate(_product!);
     } else if (widget.productId != null) {
       _loadProductById(widget.productId!);
     }
+    _savedSnapshot = _snapshot;
+    for (final c in [
+      _name,
+      _sellingPrice,
+      _offerPrice,
+      _quantity,
+      _description,
+    ]) {
+      c.addListener(_onEdited);
+    }
   }
 
-  void _populateFromProduct(ProductModel p) {
+  void _onEdited() => setState(() {});
+
+  void _populate(ProductModel p) {
     _name.text = p.name;
-    _sellingPrice.text = p.sellingPrice.toString();
-    _offerPrice.text = p.offerPrice != null ? p.offerPrice.toString() : '';
-    _quantity.text = p.availableQuantity.toString();
+    _sellingPrice.text = AppFormatters.quantity(p.sellingPrice);
+    _offerPrice.text = p.offerPrice != null
+        ? AppFormatters.quantity(p.offerPrice!)
+        : '';
+    _quantity.text = AppFormatters.quantity(p.availableQuantity);
     _description.text = p.description;
     _categoryId = p.categoryId;
     _unit = p.unit;
@@ -97,7 +128,8 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       if (!mounted) return;
       setState(() {
         _product = loaded;
-        _populateFromProduct(loaded);
+        _populate(loaded);
+        _savedSnapshot = _snapshot;
         _isLoadingProduct = false;
       });
     } catch (e) {
@@ -111,11 +143,15 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
 
   @override
   void dispose() {
-    _name.dispose();
-    _sellingPrice.dispose();
-    _offerPrice.dispose();
-    _quantity.dispose();
-    _description.dispose();
+    for (final c in [
+      _name,
+      _sellingPrice,
+      _offerPrice,
+      _quantity,
+      _description,
+    ]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -126,23 +162,38 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
         setState(() => _pickedBytes = picked.bytes);
       }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         AppSnackbar.show(context, AppException.describe(e), isError: true);
+      }
     }
   }
 
+  Future<bool> _confirmDiscard() async {
+    if (!_isDirty || _isSaving) return !_isSaving;
+    return AppConfirmationDialog.show(
+      context: context,
+      title: 'Discard changes?',
+      message: 'Your edits to this product have not been saved.',
+      confirmLabel: 'Discard',
+      cancelLabel: 'Keep editing',
+      isDestructive: true,
+      icon: Icons.edit_off_outlined,
+    );
+  }
+
+  Future<void> _leave() async {
+    if (await _confirmDiscard() && mounted) context.go('/shop/products');
+  }
+
   Future<void> _submit() async {
+    if (_isSaving) return;
     final validForm = _formKey.currentState!.validate();
     setState(() {
-      _categoryError = _categoryId == null ? 'Select a product category' : null;
-      _unitError = _unit == null ? 'Select a unit' : null;
+      _categoryError = _categoryId == null ? 'Choose a category' : null;
+      _unitError = _unit == null ? 'Choose a unit' : null;
     });
     if (!validForm || _categoryId == null || _unit == null) {
-      AppSnackbar.show(
-        context,
-        'Please fix the highlighted validation errors.',
-        isError: true,
-      );
+      AppSnackbar.show(context, 'Check the highlighted fields.', isError: true);
       return;
     }
 
@@ -168,14 +219,14 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
       await ref
           .read(shopProductsProvider.notifier)
           .saveProduct(existing: _product, draft: draft);
-      if (mounted) {
-        AppSnackbar.show(
-          context,
-          _product == null ? 'Product added.' : 'Product updated.',
-          isSuccess: true,
-        );
-        context.go('/shop/products');
-      }
+      if (!mounted) return;
+      _savedSnapshot = _snapshot;
+      AppSnackbar.show(
+        context,
+        _product == null ? 'Product added.' : 'Changes saved.',
+        isSuccess: true,
+      );
+      context.go('/shop/products');
     } catch (e) {
       if (mounted) {
         AppSnackbar.show(context, AppException.describe(e), isError: true);
@@ -185,11 +236,20 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
     }
   }
 
+  String? get _discountLabel {
+    final selling = double.tryParse(_sellingPrice.text.trim());
+    final offer = double.tryParse(_offerPrice.text.trim());
+    if (selling == null || offer == null || selling <= 0 || offer >= selling) {
+      return null;
+    }
+    final percent = ((selling - offer) / selling * 100).round();
+    return 'Customers save ${AppFormatters.price(selling - offer)} ($percent% off)';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isEdit = _product != null || widget.productId != null;
     if (_isLoadingProduct) {
-      return const AppLoading(label: 'Loading product details...');
+      return const AppLoading(label: 'Loading product');
     }
     if (_loadError != null) {
       return AppError(
@@ -199,280 +259,344 @@ class _ProductFormPageState extends ConsumerState<ProductFormPage> {
             : null,
       );
     }
+    final isMobile = AppBreakpoints.isMobile(context);
     final categories = (ref.watch(categoriesProvider).valueOrNull ?? [])
         .where((c) => c.type == 'PRODUCT' || c.type == 'BOTH')
         .toList();
 
-    return SingleChildScrollView(
-      child: AppContentContainer(
-        maxWidth: 820,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+    final actions = Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.xs,
+      alignment: WrapAlignment.end,
+      children: [
+        AppButton(
+          label: 'Cancel',
+          variant: AppButtonVariant.outlined,
+          onPressed: _isSaving ? null : _leave,
+        ),
+        AppButton(
+          label: _isEdit ? 'Save changes' : 'Add product',
+          icon: _isEdit ? Icons.check_rounded : Icons.add_rounded,
+          isLoading: _isSaving,
+          onPressed: _submit,
+        ),
+      ],
+    );
+
+    final details = ShopSectionCard(
+      title: 'Details',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppTextField(
+            controller: _name,
+            label: 'Product name',
+            hint: 'e.g. Kerala Matta Rice',
+            validator: (v) =>
+                AppValidators.minLength(v, 2, label: 'Product name'),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          AppFieldPair(
+            first: AppDropdown<String>(
+              label: 'Category',
+              hint: 'Choose category',
+              value: _categoryId,
+              errorText: _categoryError,
+              searchable: true,
+              items: [
+                for (final c in categories)
+                  AppDropdownItem(value: c.id, label: c.name),
+              ],
+              onChanged: (v) => setState(() {
+                _categoryId = v;
+                _categoryError = null;
+              }),
+            ),
+            second: AppDropdown<String>(
+              label: 'Sold by',
+              hint: 'Choose unit',
+              value: _unit,
+              errorText: _unitError,
+              items: [
+                for (final u in AppConstants.productUnits)
+                  AppDropdownItem(value: u.value, label: u.label),
+              ],
+              onChanged: (v) => setState(() {
+                _unit = v;
+                _unitError = null;
+              }),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          AppTextField(
+            controller: _description,
+            label: 'Description',
+            hint: 'Quality, weight, origin or anything customers should know',
+            maxLines: 4,
+            validator: (v) =>
+                AppValidators.minLength(v, 5, label: 'Description'),
+          ),
+        ],
+      ),
+    );
+
+    final discount = _discountLabel;
+    final pricing = ShopSectionCard(
+      title: 'Price and stock',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppFieldPair(
+            first: AppTextField(
+              controller: _sellingPrice,
+              label: 'Selling price (₹)',
+              hint: '120',
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              validator: (v) =>
+                  AppValidators.positivePrice(v, label: 'Selling price'),
+            ),
+            second: AppTextField(
+              controller: _offerPrice,
+              label: 'Offer price (₹, optional)',
+              hint: 'Leave blank for no offer',
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              validator: (v) => AppValidators.offerPrice(v, _sellingPrice.text),
+            ),
+          ),
+          if (discount != null) ...[
+            const SizedBox(height: AppSpacing.xs),
             Row(
               children: [
-                TextButton.icon(
-                  onPressed: _isSaving
-                      ? null
-                      : () => context.go('/shop/products'),
-                  icon: const Icon(Icons.arrow_back_rounded, size: 18),
-                  label: const Text('Products'),
-                ),
                 const Icon(
-                  Icons.chevron_right_rounded,
-                  size: 16,
-                  color: AppColors.textMuted,
+                  Icons.local_offer_outlined,
+                  size: 15,
+                  color: AppColors.success,
                 ),
+                const SizedBox(width: 6),
                 Text(
-                  isEdit ? 'Edit Product' : 'Add Product',
-                  style: AppFonts.note.copyWith(fontWeight: FontWeight.w600),
+                  discount,
+                  style: AppFonts.hint.copyWith(color: AppColors.success),
                 ),
               ],
             ),
-            const SizedBox(height: AppSpacing.xs),
-            AppPageHeader(
-              title: isEdit ? 'Edit Product' : 'Add New Product',
-              subtitle:
-                  'Provide accurate pricing, stock, unit, and description.',
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: AppRadius.xlAll,
-                border: Border.all(color: AppColors.border),
-                boxShadow: AppColors.softShadow,
+          ],
+          const SizedBox(height: AppSpacing.md),
+          AppFieldPair(
+            first: AppTextField(
+              controller: _quantity,
+              label: 'Quantity in stock',
+              hint: '10',
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
               ),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        AppCachedImage(
-                          storagePath: _product?.imagePath,
-                          memoryBytes: _pickedBytes,
-                          width: 88,
-                          height: 88,
-                          placeholderIcon: Icons.shopping_bag_outlined,
-                        ),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Product Image', style: AppFonts.label),
-                              const SizedBox(height: 4),
-                              Text(
-                                'JPEG, PNG or WebP (max 5 MB).',
-                                style: AppFonts.hint,
-                              ),
-                              const SizedBox(height: AppSpacing.xs),
-                              AppButton(
-                                label:
-                                    _pickedBytes == null &&
-                                        _product?.imagePath == null
-                                    ? 'Upload Image'
-                                    : 'Replace Image',
-                                variant: AppButtonVariant.outlined,
-                                icon: Icons.upload_outlined,
-                                height: 38,
-                                onPressed: _isSaving ? null : _pickImage,
-                              ),
-                            ],
+              validator: AppValidators.nonNegativeQuantity,
+            ),
+            second: const SizedBox.shrink(),
+          ),
+        ],
+      ),
+    );
+
+    final hasImage = _pickedBytes != null || _product?.imagePath != null;
+    final photo = ShopSectionCard(
+      title: 'Photo',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Material(
+            color: AppColors.surfaceMuted,
+            borderRadius: AppRadius.lgAll,
+            child: InkWell(
+              borderRadius: AppRadius.lgAll,
+              onTap: _isSaving ? null : _pickImage,
+              child: LayoutBuilder(
+                builder: (context, constraints) => AspectRatio(
+                  aspectRatio: constraints.maxWidth > 400
+                      ? 16 / 9
+                      : (isMobile ? 16 / 10 : 1),
+                  child: hasImage
+                      ? ClipRRect(
+                          borderRadius: AppRadius.lgAll,
+                          child: AppCachedImage(
+                            storagePath: _product?.imagePath,
+                            memoryBytes: _pickedBytes,
+                            placeholderIcon: Icons.shopping_bag_outlined,
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    AppTextField(
-                      controller: _name,
-                      label: 'Product Name *',
-                      hint: 'e.g. Organic Brown Rice',
-                      validator: (v) =>
-                          AppValidators.minLength(v, 2, label: 'Product name'),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final twoCol = constraints.maxWidth >= 500;
-                        final catField = AppDropdown<String>(
-                          label: 'Category *',
-                          hint: 'Select category',
-                          value: _categoryId,
-                          errorText: _categoryError,
-                          searchable: true,
-                          items: categories
-                              .map(
-                                (c) =>
-                                    AppDropdownItem(value: c.id, label: c.name),
-                              )
-                              .toList(),
-                          onChanged: (v) => setState(() {
-                            _categoryId = v;
-                            _categoryError = null;
-                          }),
-                        );
-                        final unitField = AppDropdown<String>(
-                          label: 'Unit *',
-                          hint: 'Select unit',
-                          value: _unit,
-                          errorText: _unitError,
-                          items: AppConstants.productUnits
-                              .map(
-                                (u) => AppDropdownItem(
-                                  value: u.value,
-                                  label: u.label,
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (v) => setState(() {
-                            _unit = v;
-                            _unitError = null;
-                          }),
-                        );
-                        if (!twoCol) {
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              catField,
-                              const SizedBox(height: AppSpacing.md),
-                              unitField,
-                            ],
-                          );
-                        }
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        )
+                      : Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Expanded(child: catField),
-                            const SizedBox(width: AppSpacing.md),
-                            Expanded(child: unitField),
-                          ],
-                        );
-                      },
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final threeCol = constraints.maxWidth >= 520;
-                        final sellingField = AppTextField(
-                          controller: _sellingPrice,
-                          label: 'Selling Price (₹) *',
-                          hint: '120',
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          validator: (v) => AppValidators.positivePrice(
-                            v,
-                            label: 'Selling price',
-                          ),
-                        );
-                        final offerField = AppTextField(
-                          controller: _offerPrice,
-                          label: 'Offer Price (₹)',
-                          hint: 'Optional',
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          validator: (v) =>
-                              AppValidators.offerPrice(v, _sellingPrice.text),
-                        );
-                        final qtyField = AppTextField(
-                          controller: _quantity,
-                          label: 'Available Quantity *',
-                          hint: '10',
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          validator: AppValidators.nonNegativeQuantity,
-                        );
-                        if (threeCol) {
-                          return Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(child: sellingField),
-                              const SizedBox(width: AppSpacing.sm),
-                              Expanded(child: offerField),
-                              const SizedBox(width: AppSpacing.sm),
-                              Expanded(child: qtyField),
-                            ],
-                          );
-                        }
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(child: sellingField),
-                                const SizedBox(width: AppSpacing.sm),
-                                Expanded(child: offerField),
-                              ],
+                            const Icon(
+                              Icons.add_photo_alternate_outlined,
+                              size: 34,
+                              color: AppColors.primary,
                             ),
-                            const SizedBox(height: AppSpacing.md),
-                            qtyField,
+                            const SizedBox(height: AppSpacing.xs),
+                            Text('Add a photo', style: AppFonts.label),
+                            const SizedBox(height: 2),
+                            Text(
+                              'JPEG, PNG or WebP, up to 5 MB',
+                              style: AppFonts.hint,
+                            ),
                           ],
-                        );
-                      },
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    AppTextField(
-                      controller: _description,
-                      label: 'Description *',
-                      hint: 'Describe the product quality, weight, or origin',
-                      maxLines: 4,
-                      validator: (v) =>
-                          AppValidators.minLength(v, 5, label: 'Description'),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    SwitchListTile.adaptive(
-                      contentPadding: EdgeInsets.zero,
-                      activeTrackColor: AppColors.primary,
-                      title: Text(
-                        'Available for delivery',
-                        style: AppFonts.label,
-                      ),
-                      subtitle: Text(
-                        'Zero-quantity products are automatically marked out of stock.',
-                        style: AppFonts.hint,
-                      ),
-                      value: _isAvailable,
-                      onChanged: (v) => setState(() => _isAvailable = v),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    const Divider(height: 1),
-                    const SizedBox(height: AppSpacing.md),
-                    Wrap(
-                      alignment: WrapAlignment.end,
-                      spacing: AppSpacing.sm,
-                      runSpacing: AppSpacing.xs,
-                      children: [
-                        AppButton(
-                          label: 'Cancel',
-                          variant: AppButtonVariant.outlined,
-                          onPressed: _isSaving
-                              ? null
-                              : () => context.go('/shop/products'),
                         ),
-                        AppButton(
-                          label: isEdit ? 'Save Changes' : 'Add Product',
-                          icon: isEdit
-                              ? Icons.save_outlined
-                              : Icons.add_rounded,
-                          isLoading: _isSaving,
-                          onPressed: _submit,
-                        ),
-                      ],
-                    ),
-                  ],
                 ),
               ),
             ),
+          ),
+          if (hasImage) ...[
+            const SizedBox(height: AppSpacing.sm),
+            AppButton(
+              label: 'Replace photo',
+              icon: Icons.upload_outlined,
+              variant: AppButtonVariant.outlined,
+              height: 38,
+              onPressed: _isSaving ? null : _pickImage,
+            ),
           ],
+        ],
+      ),
+    );
+
+    final visibility = ShopSectionCard(
+      title: 'Visibility',
+      child: _AvailabilityRow(
+        value: _isAvailable,
+        onChanged: (v) => setState(() => _isAvailable = v),
+      ),
+    );
+
+    return PopScope(
+      canPop: !_isDirty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leave();
+      },
+      child: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: AppContentContainer(
+            innerMaxWidth: 1100,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    AppIconButton(
+                      icon: Icons.arrow_back_rounded,
+                      tooltip: 'Back to products',
+                      onPressed: _isSaving ? null : _leave,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        _isEdit ? 'Edit product' : 'Add product',
+                        style: AppFonts.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (!isMobile) actions,
+                  ],
+                ),
+                SizedBox(height: isMobile ? AppSpacing.sm : AppSpacing.md),
+                AppFadeIn(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      const gap = AppSpacing.md;
+                      if (constraints.maxWidth >= 860) {
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  details,
+                                  const SizedBox(height: gap),
+                                  pricing,
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: gap),
+                            SizedBox(
+                              width: 320,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  photo,
+                                  const SizedBox(height: gap),
+                                  visibility,
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+                      }
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          photo,
+                          const SizedBox(height: AppSpacing.sm),
+                          details,
+                          const SizedBox(height: AppSpacing.sm),
+                          pricing,
+                          const SizedBox(height: AppSpacing.sm),
+                          visibility,
+                        ],
+                      );
+                    },
+                  ),
+                ),
+                if (isMobile) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  actions,
+                ],
+              ],
+            ),
+          ),
         ),
       ),
+    );
+  }
+}
+
+class _AvailabilityRow extends StatelessWidget {
+  const _AvailabilityRow({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                value ? 'Shown to customers' : 'Hidden from customers',
+                style: AppFonts.label,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Products with no stock are hidden automatically.',
+                style: AppFonts.hint,
+              ),
+            ],
+          ),
+        ),
+        Switch(
+          value: value,
+          activeThumbColor: AppColors.surface,
+          activeTrackColor: AppColors.primary,
+          onChanged: onChanged,
+        ),
+      ],
     );
   }
 }

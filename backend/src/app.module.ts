@@ -14,8 +14,11 @@ import { UploadsModule } from './modules/uploads/uploads.module';
 import { StaffModule } from './modules/staff/staff.module';
 import { CustomersModule } from './modules/customers/customers.module';
 import { OrdersModule } from './modules/orders/orders.module';
+import { IamModule } from './modules/iam/iam.module';
+import { PlatformSettingsModule } from './modules/platform-settings/platform-settings.module';
 import { FirebaseAuthGuard } from './common/guards/firebase-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
+import { PermissionsGuard } from './common/guards/permissions.guard';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
 import { RequestLoggingInterceptor } from './common/interceptors/request-logging.interceptor';
@@ -29,6 +32,8 @@ import { RequestLoggingInterceptor } from './common/interceptors/request-logging
     InfrastructureModule,
     HealthModule,
     AuditModule,
+    IamModule,
+    PlatformSettingsModule,
     CategoriesModule,
     DashboardModule,
     AuthModule,
@@ -42,6 +47,7 @@ import { RequestLoggingInterceptor } from './common/interceptors/request-logging
   providers: [
     { provide: APP_GUARD, useClass: FirebaseAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: PermissionsGuard },
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: RequestLoggingInterceptor },
     { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },

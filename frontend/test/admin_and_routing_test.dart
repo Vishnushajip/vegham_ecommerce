@@ -144,6 +144,34 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
+    testWidgets(
+      'a sign-out during startup keeps the admin login after rebirth',
+      (tester) async {
+        final interrupted = ProviderContainer(
+          overrides: [authProvider.overrideWith(_ControlledAuth.new)],
+        );
+        final firstRouter = await _pumpRouter(tester, interrupted);
+        firstRouter.go('/admin/shops');
+        await tester.pump();
+        expect(_path(firstRouter), '/splash');
+        await tester.pumpWidget(const SizedBox.shrink());
+        interrupted.dispose();
+
+        final auth = _ControlledAuth();
+        final reborn = ProviderContainer(
+          overrides: [authProvider.overrideWith(() => auth)],
+        );
+        addTearDown(reborn.dispose);
+        final router = await _pumpRouter(tester, reborn);
+        expect(_path(router), '/splash');
+
+        auth.finish(null);
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(_path(router), '/admin/login');
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+
     testWidgets('an admin is never shown shop owner pages', (tester) async {
       final auth = _ControlledAuth();
       final c = ProviderContainer(
@@ -284,13 +312,13 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Shop Management'), findsOneWidget);
+      expect(find.text('Shops'), findsOneWidget);
 
       await tester.tap(find.text('Collapse sidebar'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('Shop Management'), findsNothing);
-      expect(find.byTooltip('Shop Management'), findsOneWidget);
+      expect(find.text('Shops'), findsNothing);
+      expect(find.byTooltip('Shops'), findsOneWidget);
     });
   });
 }

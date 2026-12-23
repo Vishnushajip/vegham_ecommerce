@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/responsive/app_breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -10,6 +11,7 @@ import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/dialogs/app_dialogs.dart';
 import '../../../../core/widgets/dropdowns/app_dropdown.dart';
 import '../../../../core/widgets/inputs/app_text_field.dart';
+import '../../../../core/widgets/layouts/app_layout_widgets.dart';
 import '../../../shared/models/domain_models.dart';
 import '../../../shared/repositories/category_repository.dart';
 
@@ -24,7 +26,7 @@ class ShopFormDialog extends ConsumerStatefulWidget {
   }) {
     return AppDialog.show<Map<String, dynamic>>(
       context: context,
-      title: existingShop == null ? 'Add Shop' : 'Edit Shop Details',
+      title: existingShop == null ? 'Add shop' : 'Edit shop',
       maxWidth: AppBreakpoints.formMaxWidth,
       child: ShopFormDialog(existingShop: existingShop),
     );
@@ -57,8 +59,12 @@ class _ShopFormDialogState extends ConsumerState<ShopFormDialog> {
     _mobile = TextEditingController(text: s?.mobileNumber ?? '');
     _email = TextEditingController(text: s?.email ?? '');
     _address = TextEditingController(text: s?.address ?? '');
-    _lat = TextEditingController(text: s != null ? s.latitude.toString() : '11.2588');
-    _lng = TextEditingController(text: s != null ? s.longitude.toString() : '75.7804');
+    _lat = TextEditingController(
+      text: s != null ? s.latitude.toString() : '11.2588',
+    );
+    _lng = TextEditingController(
+      text: s != null ? s.longitude.toString() : '75.7804',
+    );
     _categoryId = s?.categoryId;
     _deliveryZone = s?.deliveryZone ?? AppConstants.deliveryZones.first;
   }
@@ -111,123 +117,94 @@ class _ShopFormDialogState extends ConsumerState<ShopFormDialog> {
         children: [
           AppTextField(
             controller: _shopName,
-            label: 'Shop Name',
+            label: 'Shop name',
             hint: 'e.g. FreshMart Express',
             validator: (v) => AppValidators.minLength(v, 2, label: 'Shop name'),
           ),
           const SizedBox(height: AppSpacing.sm),
           AppTextField(
             controller: _ownerName,
-            label: 'Owner Name',
+            label: 'Owner name',
             hint: 'Owner full name',
-            validator: (v) => AppValidators.minLength(v, 2, label: 'Owner name'),
+            validator: (v) =>
+                AppValidators.minLength(v, 2, label: 'Owner name'),
           ),
           const SizedBox(height: AppSpacing.sm),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final twoCol = constraints.maxWidth >= 460;
-              final mobileField = AppTextField(
-                controller: _mobile,
-                label: 'Mobile Number',
-                hint: '+919876543210',
-                keyboardType: TextInputType.phone,
-                validator: AppValidators.phone,
-              );
-              final emailField = AppTextField(
-                controller: _email,
-                label: 'Email Address',
-                hint: 'shop@example.com',
-                keyboardType: TextInputType.emailAddress,
-                validator: AppValidators.email,
-              );
-              if (!twoCol) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    mobileField,
-                    const SizedBox(height: AppSpacing.sm),
-                    emailField,
-                  ],
-                );
-              }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: mobileField),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(child: emailField),
-                ],
-              );
-            },
+          AppFieldPair(
+            first: AppTextField(
+              controller: _mobile,
+              label: 'Mobile number',
+              hint: '+919876543210',
+              keyboardType: TextInputType.phone,
+              validator: AppValidators.phone,
+            ),
+            second: AppTextField(
+              controller: _email,
+              label: 'Email',
+              hint: 'shop@example.com',
+              keyboardType: TextInputType.emailAddress,
+              validator: AppValidators.email,
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              AppDropdown<String>(
-                label: 'Category',
-                hint: 'Select category',
-                value: _categoryId,
-                errorText: _categoryError,
-                searchable: true,
-                items: categories
-                    .map((c) => AppDropdownItem(value: c.id, label: c.name))
-                    .toList(),
-                onChanged: (v) => setState(() {
-                  _categoryId = v;
-                  _categoryError = null;
-                }),
-              ),
-              AppDropdown<String>(
-                label: 'Delivery Zone',
-                hint: 'Select zone',
-                value: _deliveryZone,
-                items: AppConstants.deliveryZones
-                    .map((z) => AppDropdownItem(value: z, label: z))
-                    .toList(),
-                onChanged: (v) => setState(() => _deliveryZone = v),
-              ),
-            ],
+          AppFieldPair(
+            first: AppDropdown<String>(
+              label: 'Category',
+              hint: 'Choose category',
+              value: _categoryId,
+              errorText: _categoryError,
+              searchable: true,
+              maxWidth: double.infinity,
+              items: [
+                for (final c in categories)
+                  AppDropdownItem(value: c.id, label: c.name),
+              ],
+              onChanged: (v) => setState(() {
+                _categoryId = v;
+                _categoryError = null;
+              }),
+            ),
+            second: AppDropdown<String>(
+              label: 'Delivery zone',
+              hint: 'Choose zone',
+              value: _deliveryZone,
+              maxWidth: double.infinity,
+              items: [
+                for (final z in AppConstants.deliveryZones)
+                  AppDropdownItem(value: z, label: z),
+              ],
+              onChanged: (v) => setState(() => _deliveryZone = v),
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           AppTextField(
             controller: _address,
-            label: 'Shop Address',
+            label: 'Address',
             hint: 'Street, area, landmark, city',
             maxLines: 2,
             validator: (v) => AppValidators.minLength(v, 5, label: 'Address'),
           ),
           const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              SizedBox(
-                width: 200,
-                child: AppTextField(
-                  controller: _lat,
-                  label: 'Latitude',
-                  validator: AppValidators.latitude,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                    signed: true,
-                  ),
-                ),
+          AppFieldPair(
+            stackBelow: 280,
+            first: AppTextField(
+              controller: _lat,
+              label: 'Latitude',
+              validator: AppValidators.latitude,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+                signed: true,
               ),
-              SizedBox(
-                width: 200,
-                child: AppTextField(
-                  controller: _lng,
-                  label: 'Longitude',
-                  validator: AppValidators.longitude,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                    signed: true,
-                  ),
-                ),
+            ),
+            second: AppTextField(
+              controller: _lng,
+              label: 'Longitude',
+              validator: AppValidators.longitude,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+                signed: true,
               ),
-            ],
+            ),
           ),
           const SizedBox(height: AppSpacing.lg),
           Wrap(
@@ -241,8 +218,10 @@ class _ShopFormDialogState extends ConsumerState<ShopFormDialog> {
                 onPressed: () => Navigator.of(context).pop(),
               ),
               AppButton(
-                label: widget.existingShop == null ? 'Create Shop' : 'Save Changes',
-                                onPressed: _submit,
+                label: widget.existingShop == null
+                    ? 'Add shop'
+                    : 'Save changes',
+                onPressed: _submit,
               ),
             ],
           ),
@@ -260,7 +239,7 @@ class RejectReasonDialog extends StatefulWidget {
   static Future<String?> show(BuildContext context, String shopName) {
     return AppDialog.show<String>(
       context: context,
-      title: 'Reject Registration',
+      title: 'Reject shop',
       maxWidth: 460,
       child: RejectReasonDialog(shopName: shopName),
     );
@@ -285,13 +264,13 @@ class _RejectReasonDialogState extends State<RejectReasonDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Optionally provide a reason for rejecting "${widget.shopName}".',
+          'The owner of ${widget.shopName} will see this reason.',
           style: AppFonts.note.copyWith(color: AppColors.textSecondary),
         ),
         const SizedBox(height: AppSpacing.md),
         AppTextField(
           controller: _reason,
-          label: 'Rejection Reason',
+          label: 'Reason (optional)',
           hint: 'e.g. Storefront photo is unclear',
           maxLines: 3,
         ),
@@ -307,7 +286,7 @@ class _RejectReasonDialogState extends State<RejectReasonDialog> {
               onPressed: () => Navigator.of(context).pop(),
             ),
             AppButton(
-              label: 'Reject Shop',
+              label: 'Reject',
               variant: AppButtonVariant.danger,
               onPressed: () => Navigator.of(context).pop(_reason.text.trim()),
             ),

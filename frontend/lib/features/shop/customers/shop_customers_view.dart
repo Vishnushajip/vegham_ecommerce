@@ -7,9 +7,13 @@ import '../../../core/theme/app_fonts.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/buttons/app_button.dart';
+import '../../../core/widgets/data/app_data_table.dart';
+import '../../../core/widgets/dialogs/app_dialogs.dart';
+import '../../../core/widgets/inputs/app_segmented_control.dart';
 import '../../../core/widgets/inputs/app_text_field.dart';
 import '../../../core/widgets/layouts/app_layout_widgets.dart';
 import '../../../core/widgets/loaders/app_loading.dart';
+import '../../../core/widgets/motion/app_fade_in.dart';
 import '../../../core/widgets/states/app_states.dart';
 import '../orders/repositories/orders_repository.dart';
 import '../orders/widgets/order_widgets.dart';
@@ -24,6 +28,9 @@ class ShopCustomersView extends ConsumerStatefulWidget {
 }
 
 class _ShopCustomersViewState extends ConsumerState<ShopCustomersView> {
+  static const _prefetchThreshold = 0.8;
+
+  final ScrollController _scrollController = ScrollController();
   final List<CustomerModel> _items = [];
   String? _nextCursor;
   bool _hasMore = false;
@@ -36,6 +43,30 @@ class _ShopCustomersViewState extends ConsumerState<ShopCustomersView> {
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
+    _fetch(reset: true);
+  }
+
+  @override
+  void dispose() {
+    _scrollController
+      ..removeListener(_onScroll)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (position.maxScrollExtent <= 0) return;
+    if (position.pixels / position.maxScrollExtent >= _prefetchThreshold) {
+      _fetch(reset: false);
+    }
+  }
+
+  void _setOnlineFilter(bool? value) {
+    if (value == _onlineFilter) return;
+    setState(() => _onlineFilter = value);
     _fetch(reset: true);
   }
 
@@ -83,243 +114,326 @@ class _ShopCustomersViewState extends ConsumerState<ShopCustomersView> {
     }
   }
 
-  void _openCustomerSheet(CustomerModel customer) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-      ),
-      builder: (ctx) => _CustomerOrdersSheet(customer: customer),
-    );
+  void _openCustomer(CustomerModel customer) {
+    final history = _CustomerHistory(customer: customer);
+    if (AppBreakpoints.isMobile(context)) {
+      AppBottomSheet.show<void>(
+        context: context,
+        title: customer.name,
+        builder: (_) => history,
+      );
+    } else {
+      AppDialog.show<void>(
+        context: context,
+        title: customer.name,
+        maxWidth: 560,
+        child: history,
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = AppBreakpoints.isMobile(context);
-    final onlineCount = _items.where((c) => c.isOnline).length;
-    final totalPoints = _items.fold<int>(0, (s, c) => s + c.loyaltyPoints);
+    final width = MediaQuery.sizeOf(context).width;
+    final isMobile = width < AppBreakpoints.tabletMin;
 
-    return AppRefreshIndicator(
-      onRefresh: () => _fetch(reset: true),
-      child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: AppContentContainer(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const AppPageHeader(
-                title: 'Customers',
-                subtitle: 'Live customer directory, online status, loyalty points, and paginated purchase history.',
+    final filter = AppSegmentedControl<bool?>(
+      segments: const [
+        AppSegment(null, 'All'),
+        AppSegment(true, 'Online'),
+        AppSegment(false, 'Offline'),
+      ],
+      selected: _onlineFilter,
+      onChanged: _setOnlineFilter,
+    );
+    final search = AppSearchField(
+      hint: 'Search name, username or phone',
+      maxWidth: isMobile ? null : 360,
+      onChanged: (q) {
+        _query = q.trim();
+        _fetch(reset: true);
+      },
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final tableFits = AppBreakpoints.canShowDataTable(
+          context,
+          constraints.maxWidth,
+        );
+        return AppRefreshIndicator(
+          onRefresh: () => _fetch(reset: true),
+          child: SingleChildScrollView(
+            controller: _scrollController,
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: AppContentContainer(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AppPageHeader(
+                    title: 'Customers',
+                    inlineTrailingOnMobile: true,
+                    trailing: AppIconButton(
+                      icon: Icons.refresh_rounded,
+                      tooltip: 'Refresh',
+                      onPressed: () => _fetch(reset: true),
+                    ),
+                  ),
+                  SizedBox(height: isMobile ? AppSpacing.sm : AppSpacing.md),
+                  if (isMobile) ...[
+                    search,
+                    const SizedBox(height: AppSpacing.sm),
+                    Align(alignment: Alignment.centerLeft, child: filter),
+                  ] else
+                    Row(
+                      children: [
+                        Flexible(child: search),
+                        const SizedBox(width: AppSpacing.sm),
+                        filter,
+                        const Spacer(),
+                        if (!_isLoading && _items.isNotEmpty)
+                          Text(
+                            '${_items.length}${_hasMore ? '+' : ''} customers',
+                            style: AppFonts.note,
+                          ),
+                      ],
+                    ),
+                  SizedBox(height: isMobile ? AppSpacing.sm : AppSpacing.md),
+                  if (_isLoading)
+                    AppSkeletonCards(
+                      count: 6,
+                      height: tableFits ? 56 : 120,
+                      minItemWidth: tableFits ? 900 : 300,
+                    )
+                  else if (_error != null)
+                    AppError(
+                      message: _error!,
+                      onRetry: () => _fetch(reset: true),
+                    )
+                  else if (_items.isEmpty)
+                    AppEmpty(
+                      title: _query.isEmpty && _onlineFilter == null
+                          ? 'No customers yet'
+                          : 'No customers found',
+                      message: _query.isEmpty && _onlineFilter == null
+                          ? 'Customers appear here after their first purchase.'
+                          : 'Try a different search or status.',
+                      icon: Icons.people_outline_rounded,
+                    )
+                  else
+                    AppFadeIn(
+                      child: tableFits
+                          ? _CustomersTable(
+                              customers: _items,
+                              onOpen: _openCustomer,
+                            )
+                          : AppResponsiveGrid(
+                              minItemWidth: 300,
+                              children: [
+                                for (final customer in _items)
+                                  _CustomerCard(
+                                    customer: customer,
+                                    onTap: () => _openCustomer(customer),
+                                  ),
+                              ],
+                            ),
+                    ),
+                  if (_isLoadingMore)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+                      child: AppLoading(mode: AppLoadingMode.pagination),
+                    ),
+                ],
               ),
-              const SizedBox(height: AppSpacing.md),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _CustomerAvatar extends StatelessWidget {
+  const _CustomerAvatar({required this.customer, this.radius = 18});
+
+  final CustomerModel customer;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        CircleAvatar(
+          radius: radius,
+          backgroundColor: AppColors.primarySurface,
+          child: Text(
+            customer.name.isNotEmpty ? customer.name[0].toUpperCase() : 'C',
+            style: AppFonts.label.copyWith(color: AppColors.primary),
+          ),
+        ),
+        if (customer.isOnline)
+          Positioned(
+            right: 0,
+            bottom: 0,
+            child: Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                color: AppColors.success,
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.surface, width: 2),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+String _activity(CustomerModel c) => c.isOnline
+    ? 'Active now'
+    : 'Active ${AppFormatters.relative(c.lastActive)}';
+
+class _CustomersTable extends StatelessWidget {
+  const _CustomersTable({required this.customers, required this.onOpen});
+
+  final List<CustomerModel> customers;
+  final ValueChanged<CustomerModel> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppDataTable(
+      rowHeight: 60,
+      columns: const [
+        AppTableColumn('Customer'),
+        AppTableColumn('Phone'),
+        AppTableColumn('Last active'),
+        AppTableColumn('Orders', numeric: true),
+        AppTableColumn('Points', numeric: true),
+        AppTableColumn('Total spent', numeric: true),
+      ],
+      rows: [
+        for (final c in customers)
+          DataRow(
+            onSelectChanged: (_) => onOpen(c),
+            cells: [
+              DataCell(
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _CustomerAvatar(customer: c),
+                    const SizedBox(width: AppSpacing.sm),
+                    Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(c.name, style: AppFonts.label),
+                        Text('@${c.username}', style: AppFonts.hint),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              DataCell(Text(c.phone, style: AppFonts.note)),
+              DataCell(
+                Text(
+                  _activity(c),
+                  style: AppFonts.note.copyWith(
+                    color: c.isOnline ? AppColors.success : null,
+                  ),
+                ),
+              ),
+              DataCell(
+                Text(AppFormatters.count(c.ordersCount), style: AppFonts.note),
+              ),
+              DataCell(
+                Text(
+                  AppFormatters.count(c.loyaltyPoints),
+                  style: AppFonts.note,
+                ),
+              ),
+              DataCell(
+                Text(AppFormatters.price(c.totalSpent), style: AppFonts.label),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+class _CustomerCard extends StatelessWidget {
+  const _CustomerCard({required this.customer, required this.onTap});
+
+  final CustomerModel customer;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = customer;
+    return Material(
+      color: AppColors.surface,
+      borderRadius: AppRadius.lgAll,
+      child: InkWell(
+        borderRadius: AppRadius.lgAll,
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            borderRadius: AppRadius.lgAll,
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Row(
                 children: [
-                  Expanded(
-                    child: _MiniStat(
-                      label: 'Loaded Customers',
-                      value: '${_items.length}',
-                    ),
-                  ),
+                  _CustomerAvatar(customer: c, radius: 20),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
-                    child: _MiniStat(
-                      label: 'Online (loaded)',
-                      value: '$onlineCount',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          c.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppFonts.label,
+                        ),
+                        Text(
+                          '${c.phone} • ${_activity(c)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppFonts.hint,
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: _MiniStat(
-                      label: 'Total Points',
-                      value: '$totalPoints',
-                    ),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.icon,
+                    size: 20,
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.md),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.xs,
-                crossAxisAlignment: WrapCrossAlignment.center,
+              const SizedBox(height: AppSpacing.sm),
+              Row(
                 children: [
-                  SizedBox(
-                    width: isMobile ? double.infinity : 340,
-                    child: AppSearchField(
-                      hint: 'Search name, username, phone...',
-                      maxWidth: isMobile ? null : 340,
-                      onChanged: (q) {
-                        _query = q;
-                        _fetch(reset: true);
-                      },
-                    ),
+                  _Figure(
+                    label: 'Spent',
+                    value: AppFormatters.price(c.totalSpent),
                   ),
-                  ChoiceChip(
-                    label: const Text('All'),
-                    selected: _onlineFilter == null,
-                    onSelected: (_) {
-                      setState(() => _onlineFilter = null);
-                      _fetch(reset: true);
-                    },
+                  _Figure(
+                    label: 'Orders',
+                    value: AppFormatters.count(c.ordersCount),
                   ),
-                  ChoiceChip(
-                    label: const Text('Online'),
-                    selected: _onlineFilter == true,
-                    selectedColor: AppColors.successSurface,
-                    onSelected: (_) {
-                      setState(() => _onlineFilter = true);
-                      _fetch(reset: true);
-                    },
-                  ),
-                  ChoiceChip(
-                    label: const Text('Offline'),
-                    selected: _onlineFilter == false,
-                    onSelected: (_) {
-                      setState(() => _onlineFilter = false);
-                      _fetch(reset: true);
-                    },
+                  _Figure(
+                    label: 'Points',
+                    value: AppFormatters.count(c.loyaltyPoints),
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.md),
-              if (_isLoading)
-                const AppLoading(label: 'Loading customers...')
-              else if (_error != null)
-                AppError(message: _error!, onRetry: () => _fetch(reset: true))
-              else if (_items.isEmpty)
-                const AppEmpty(
-                  title: 'No customers found',
-                  message: 'Try clearing your search or status filter.',
-                  icon: Icons.people_outline_rounded,
-                )
-              else
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final w = constraints.maxWidth;
-                    final cols = w >= 1060
-                        ? 3
-                        : w >= 660
-                        ? 2
-                        : 1;
-                    const spacing = AppSpacing.md;
-                    final cardW = (w - spacing * (cols - 1)) / cols;
-                    return Wrap(
-                      spacing: spacing,
-                      runSpacing: spacing,
-                      children: _items
-                          .map(
-                            (c) => SizedBox(
-                              width: cardW,
-                              child: InkWell(
-                                borderRadius: AppRadius.xlAll,
-                                onTap: () => _openCustomerSheet(c),
-                                child: Container(
-                                  padding: const EdgeInsets.all(AppSpacing.md),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.surface,
-                                    borderRadius: AppRadius.xlAll,
-                                    border: Border.all(color: AppColors.border),
-                                    boxShadow: AppColors.softShadow,
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          CircleAvatar(
-                                            radius: 22,
-                                            backgroundColor:
-                                                AppColors.primarySurface,
-                                            child: Text(
-                                              c.name.isNotEmpty
-                                                  ? c.name[0].toUpperCase()
-                                                  : 'C',
-                                              style: AppFonts.heading.copyWith(
-                                                color: AppColors.primary,
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: AppSpacing.sm),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  c.name,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: AppFonts.heading,
-                                                ),
-                                                Text(
-                                                  '@${c.username}',
-                                                  style: AppFonts.hint,
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          AppStatusBadge(
-                                            label: c.isOnline
-                                                ? 'Online'
-                                                : 'Offline',
-                                            tone: c.isOnline
-                                                ? AppBadgeTone.success
-                                                : AppBadgeTone.neutral,
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: AppSpacing.sm),
-                                      Text(c.phone, style: AppFonts.note),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        c.isOnline
-                                            ? 'Active now'
-                                            : 'Last active ${AppFormatters.relative(c.lastActive)}',
-                                        style: AppFonts.hint,
-                                      ),
-                                      const SizedBox(height: AppSpacing.sm),
-                                      const Divider(height: 1),
-                                      const SizedBox(height: AppSpacing.sm),
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Text(
-                                            'Spent: ${AppFormatters.price(c.totalSpent)}',
-                                            style: AppFonts.label,
-                                          ),
-                                          AppStatusBadge(
-                                            label: '${c.loyaltyPoints} pts',
-                                            tone: AppBadgeTone.info,
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          )
-                          .toList(),
-                    );
-                  },
-                ),
-              if (_hasMore) ...[
-                const SizedBox(height: AppSpacing.md),
-                Center(
-                  child: AppButton(
-                    label: _isLoadingMore
-                        ? 'Loading...'
-                        : 'Load more customers',
-                    variant: AppButtonVariant.outlined,
-                    isLoading: _isLoadingMore,
-                    onPressed: () => _fetch(reset: false),
-                  ),
-                ),
-              ],
             ],
           ),
         ),
@@ -328,17 +442,37 @@ class _ShopCustomersViewState extends ConsumerState<ShopCustomersView> {
   }
 }
 
-class _CustomerOrdersSheet extends ConsumerStatefulWidget {
-  const _CustomerOrdersSheet({required this.customer});
+class _Figure extends StatelessWidget {
+  const _Figure({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: AppFonts.hint),
+          const SizedBox(height: 2),
+          Text(value, style: AppFonts.label),
+        ],
+      ),
+    );
+  }
+}
+
+class _CustomerHistory extends ConsumerStatefulWidget {
+  const _CustomerHistory({required this.customer});
 
   final CustomerModel customer;
 
   @override
-  ConsumerState<_CustomerOrdersSheet> createState() =>
-      _CustomerOrdersSheetState();
+  ConsumerState<_CustomerHistory> createState() => _CustomerHistoryState();
 }
 
-class _CustomerOrdersSheetState extends ConsumerState<_CustomerOrdersSheet> {
+class _CustomerHistoryState extends ConsumerState<_CustomerHistory> {
   final List<OrderModel> _orders = [];
   String? _nextCursor;
   bool _hasMore = false;
@@ -398,166 +532,95 @@ class _CustomerOrdersSheetState extends ConsumerState<_CustomerOrdersSheet> {
   @override
   Widget build(BuildContext context) {
     final c = widget.customer;
-    return SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+    final contact = [
+      '@${c.username}',
+      c.phone,
+      if (c.email.isNotEmpty) c.email,
+    ].join(' • ');
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            _CustomerAvatar(customer: c, radius: 22),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(contact, style: AppFonts.note),
+                  Text(
+                    '${_activity(c)} • Customer since ${AppFormatters.date(c.joined)}',
+                    style: AppFonts.hint,
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        const SizedBox(height: AppSpacing.md),
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceMuted,
+            borderRadius: AppRadius.mdAll,
+          ),
+          child: Row(
             children: [
-              Row(
-                children: [
-                  CircleAvatar(
-                    radius: 24,
-                    backgroundColor: AppColors.primarySurface,
-                    child: Text(
-                      c.name.isNotEmpty ? c.name[0].toUpperCase() : 'C',
-                      style: AppFonts.heading.copyWith(
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(c.name, style: AppFonts.sectionTitle),
-                        Text(
-                          '@${c.username} • ${c.phone}',
-                          style: AppFonts.hint,
-                        ),
-                        if (c.email.isNotEmpty)
-                          Text(c.email, style: AppFonts.hint),
-                        Text(
-                          c.isOnline
-                              ? 'Active now • Customer since ${AppFormatters.date(c.joined)}'
-                              : 'Last active ${AppFormatters.relative(c.lastActive)} • Customer since ${AppFormatters.date(c.joined)}',
-                          style: AppFonts.hint.copyWith(
-                            color: AppColors.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  AppStatusBadge(
-                    label: c.isOnline ? 'Online' : 'Offline',
-                    tone: c.isOnline
-                        ? AppBadgeTone.success
-                        : AppBadgeTone.neutral,
-                  ),
-                ],
+              _Figure(
+                label: 'Total spent',
+                value: AppFormatters.price(c.totalSpent),
               ),
-              const SizedBox(height: AppSpacing.md),
-              Row(
-                children: [
-                  Expanded(
-                    child: _MiniStat(
-                      label: 'Total Spent',
-                      value: AppFormatters.price(c.totalSpent),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: _MiniStat(
-                      label: 'Loyalty Points',
-                      value: '${c.loyaltyPoints} pts',
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: _MiniStat(
-                      label: 'Total Orders',
-                      value: '${c.ordersCount}',
-                    ),
-                  ),
-                ],
+              _Figure(
+                label: 'Orders',
+                value: AppFormatters.count(c.ordersCount),
               ),
-              const SizedBox(height: AppSpacing.md),
-              Text('Purchase History', style: AppFonts.label),
-              const SizedBox(height: AppSpacing.xs),
-              Flexible(
-                child: _loading
-                    ? const AppLoading(label: 'Loading orders...')
-                    : _error != null
-                    ? AppError(
-                        message: _error!,
-                        onRetry: () => _load(reset: true),
-                      )
-                    : _orders.isEmpty
-                    ? const AppEmpty(
-                        title: 'No orders yet',
-                        message: 'This customer has no purchase history.',
-                        icon: Icons.receipt_long_outlined,
-                      )
-                    : ListView(
-                        shrinkWrap: true,
-                        children: [
-                          ..._orders.map(
-                            (o) => Padding(
-                              padding: const EdgeInsets.only(
-                                bottom: AppSpacing.xs,
-                              ),
-                              child: OrderTile(
-                                order: o,
-                                showCustomer: false,
-                                onTap: () => showOrderDetail(context, o),
-                              ),
-                            ),
-                          ),
-                          if (_hasMore)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: AppSpacing.xs,
-                              ),
-                              child: Center(
-                                child: AppButton(
-                                  label: _loadingMore
-                                      ? 'Loading...'
-                                      : 'Load more orders',
-                                  variant: AppButtonVariant.outlined,
-                                  isLoading: _loadingMore,
-                                  onPressed: () => _load(reset: false),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
+              _Figure(
+                label: 'Points',
+                value: AppFormatters.count(c.loyaltyPoints),
               ),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _MiniStat extends StatelessWidget {
-  const _MiniStat({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: AppRadius.lgAll,
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(value, style: AppFonts.sectionTitle),
-          Text(label, style: AppFonts.hint),
+        const SizedBox(height: AppSpacing.md),
+        Text('Purchase history', style: AppFonts.label),
+        const SizedBox(height: AppSpacing.xs),
+        if (_loading)
+          const AppSkeletonCards(count: 3, height: 64, minItemWidth: 600)
+        else if (_error != null)
+          AppError(message: _error!, onRetry: () => _load(reset: true))
+        else if (_orders.isEmpty)
+          const AppEmpty(
+            title: 'No purchases yet',
+            message: 'Purchases by this customer will show here.',
+            icon: Icons.receipt_long_outlined,
+          )
+        else ...[
+          for (var i = 0; i < _orders.length; i++) ...[
+            if (i > 0) const Divider(height: 1),
+            OrderTile(
+              order: _orders[i],
+              showCustomer: false,
+              outlined: false,
+              onTap: () => showOrderDetail(context, _orders[i]),
+            ),
+          ],
+          if (_hasMore)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
+              child: Center(
+                child: AppButton(
+                  label: 'Show more',
+                  variant: AppButtonVariant.ghost,
+                  isLoading: _loadingMore,
+                  onPressed: () => _load(reset: false),
+                ),
+              ),
+            ),
         ],
-      ),
+      ],
     );
   }
 }

@@ -14,11 +14,16 @@ import {
   AppException,
   clampPageLimit,
   decodeCursor,
-  encodeCursor,
   fromMinorUnits,
   normalizeSearchText,
   toMinorUnits,
 } from '../../common/utils/helpers';
+import {
+  changedFields,
+  isImagePathOwnedBy,
+  matchesSearchTerm,
+} from '../../common/utils/business-rules';
+import { scanPage } from '../../common/utils/paged-scan';
 import { AuthUser, PaginatedResult } from '../../common/types/api.types';
 import { CreateProductDto, UpdateProductDto } from './dto/product.dto';
 import { DashboardService } from '../dashboard/dashboard.service';
@@ -163,16 +168,6 @@ export class ProductsService {
       isActive: boolean;
     };
 
-    if (user.role === UserRole.SHOP_STAFF) {
-      if (!user.allowedPages?.includes('products')) {
-        throw new AppException(
-          'FORBIDDEN',
-          'Your assigned role does not permit managing products.',
-          HttpStatus.FORBIDDEN,
-        );
-      }
-    }
-
     if (user.role === UserRole.SHOP_OWNER && shop.ownerId !== user.uid) {
       throw new AppException(
         'FORBIDDEN',
@@ -220,10 +215,10 @@ export class ProductsService {
       );
     }
     if (offerPrice !== null && offerPrice !== undefined) {
-      if (offerPrice < 0 || offerPrice > sellingPrice) {
+      if (offerPrice <= 0 || offerPrice > sellingPrice) {
         throw new AppException(
           'INVALID_OFFER_PRICE',
-          'Offer price cannot be negative or exceed selling price.',
+          'Offer price must be greater than zero and cannot exceed the selling price.',
           HttpStatus.BAD_REQUEST,
         );
       }
@@ -236,6 +231,55 @@ export class ProductsService {
       sellingPricePaise: toMinorUnits(sellingPrice),
       offerPricePaise: null,
     };
+  }
+
+  private async assertProductCategory(categoryId: string): Promise<void> {
+    if (!(await this.categories.exists(categoryId, 'PRODUCT'))) {
+      throw new AppException(
+        'INVALID_CATEGORY',
+        'Selected product category does not exist.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+  }
+
+  private assertImagePathAllowed(
+    imagePath: string | null | undefined,
+    shopId: string,
+    user: AuthUser,
+  ): void {
+    if (
+      imagePath &&
+      user.role !== UserRole.ADMIN &&
+      !isImagePathOwnedBy(imagePath, 'products', shopId)
+    ) {
+      throw new AppException(
+        'INVALID_IMAGE_PATH',
+        'The product image must be uploaded for this shop.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+  }
+
+  private duplicateQuery(
+    shopId: string,
+    nameNormalized: string,
+    unit: ProductUnit,
+  ): FirebaseFirestore.Query {
+    return this.collection
+      .where('shopId', '==', shopId)
+      .where('nameNormalized', '==', nameNormalized)
+      .where('unit', '==', unit)
+      .where('isDeleted', '==', false)
+      .limit(2);
+  }
+
+  private duplicateProductError(): AppException {
+    return new AppException(
+      'DUPLICATE_PRODUCT',
+      'A product with this name and unit already exists in your shop.',
+      HttpStatus.CONFLICT,
+    );
   }
 
   async list(
@@ -286,44 +330,29 @@ export class ProductsService {
       ref = ref.where('isAvailable', '==', query.isAvailable === 'true');
     }
 
-    const searchNormalized = query.search
-      ? normalizeSearchText(query.search)
-      : '';
+    const term = query.search ? normalizeSearchText(query.search) : '';
 
     ref = ref
       .orderBy('createdAt', 'desc')
       .orderBy(FieldPath.documentId(), 'desc');
 
-    const decoded = decodeCursor(query.cursor);
-    if (decoded) {
-      ref = ref.startAfter(decoded.createdAt, decoded.id);
-    }
-
-    const fetchSize = searchNormalized ? Math.min(limit * 3, 100) : limit + 1;
-    const snapshot = await ref.limit(fetchSize).get();
-    let docs = snapshot.docs.map((doc) => ({
-      id: doc.id,
-      data: doc.data() as ProductDocument,
-    }));
-
-    if (searchNormalized) {
-      docs = docs.filter(
-        (entry) =>
-          entry.data.nameNormalized.includes(searchNormalized) ||
-          entry.data.description.toLowerCase().includes(searchNormalized),
-      );
-    }
-
-    const hasMore = searchNormalized
-      ? docs.length > limit || snapshot.docs.length === fetchSize
-      : docs.length > limit;
-    const slice = docs.slice(0, limit);
-    const items = slice.map((entry) => this.toResponse(entry.id, entry.data));
-    const last = slice[slice.length - 1];
-    const nextCursor =
-      hasMore && last ? encodeCursor(last.data.createdAt, last.id) : null;
-
-    return { items, nextCursor, hasMore };
+    return scanPage<ProductResponse>({
+      query: ref,
+      startAfter: decodeCursor(query.cursor),
+      limit,
+      toEntry: (doc) => {
+        const data = doc.data() as ProductDocument;
+        return {
+          id: doc.id,
+          createdAt: data.createdAt,
+          value: this.toResponse(doc.id, data),
+        };
+      },
+      matches: term
+        ? (product) =>
+            matchesSearchTerm(term, [product.name, product.description])
+        : undefined,
+    });
   }
 
   async getById(productId: string, user: AuthUser): Promise<ProductResponse> {
@@ -358,15 +387,8 @@ export class ProductsService {
     user: AuthUser,
   ): Promise<ProductResponse> {
     const shopId = await this.resolveShopForMutation(user, dto.shopId);
-
-    const categoryExists = await this.categories.exists(dto.categoryId);
-    if (!categoryExists) {
-      throw new AppException(
-        'INVALID_CATEGORY',
-        'Selected product category does not exist.',
-        HttpStatus.BAD_REQUEST,
-      );
-    }
+    await this.assertProductCategory(dto.categoryId);
+    this.assertImagePathAllowed(dto.imagePath, shopId, user);
 
     const { sellingPricePaise, offerPricePaise } = this.validatePricing(
       dto.sellingPrice,
@@ -396,20 +418,44 @@ export class ProductsService {
     };
 
     await this.firebase.firestore.runTransaction(async (tx) => {
+      const duplicates = await tx.get(
+        this.duplicateQuery(shopId, productDoc.nameNormalized, productDoc.unit),
+      );
+      if (!duplicates.empty) {
+        throw this.duplicateProductError();
+      }
       tx.set(productRef, productDoc);
       this.dashboard.applyDeltaInTransaction(tx, { totalProducts: 1 });
     });
 
-    await this.audit.record({
-      actorId: user.uid,
-      actorRole: user.role,
-      action: 'PRODUCT_CREATED',
-      targetType: 'PRODUCT',
-      targetId: productRef.id,
-      metadata: { shopId },
-    });
+    await this.recordProductEvent(
+      user,
+      'PRODUCT_CREATED',
+      productRef.id,
+      productDoc,
+    );
 
     return this.toResponse(productRef.id, productDoc);
+  }
+
+  private recordProductEvent(
+    actor: AuthUser,
+    action: string,
+    productId: string,
+    product: Pick<ProductDocument, 'shopId' | 'name'>,
+    metadata?: Record<string, unknown>,
+  ): Promise<void> {
+    return this.audit.record({
+      actorId: actor.uid,
+      actorRole: actor.role,
+      actorName: actor.name,
+      action,
+      targetType: 'PRODUCT',
+      targetId: productId,
+      targetName: product.name,
+      shopId: product.shopId,
+      metadata,
+    });
   }
 
   async update(
@@ -438,14 +484,24 @@ export class ProductsService {
 
     await this.resolveShopForMutation(user, current.shopId);
 
-    if (dto.categoryId) {
-      const categoryExists = await this.categories.exists(dto.categoryId);
-      if (!categoryExists) {
-        throw new AppException(
-          'INVALID_CATEGORY',
-          'Selected product category does not exist.',
-          HttpStatus.BAD_REQUEST,
-        );
+    if (dto.categoryId !== undefined && dto.categoryId !== current.categoryId) {
+      await this.assertProductCategory(dto.categoryId);
+    }
+    if (dto.imagePath !== current.imagePath) {
+      this.assertImagePathAllowed(dto.imagePath, current.shopId, user);
+    }
+
+    const nextName =
+      dto.name !== undefined ? normalizeSearchText(dto.name) : current.nameNormalized;
+    const nextUnit = dto.unit ?? current.unit;
+    if (nextName !== current.nameNormalized || nextUnit !== current.unit) {
+      const duplicates = await this.duplicateQuery(
+        current.shopId,
+        nextName,
+        nextUnit,
+      ).get();
+      if (duplicates.docs.some((entry) => entry.id !== productId)) {
+        throw this.duplicateProductError();
       }
     }
 
@@ -456,7 +512,7 @@ export class ProductsService {
     const nextOfferPrice =
       dto.offerPrice !== undefined
         ? dto.offerPrice
-        : current.offerPricePaise !== null
+        : current.offerPricePaise
           ? fromMinorUnits(current.offerPricePaise)
           : null;
 
@@ -490,6 +546,11 @@ export class ProductsService {
     if (dto.unit !== undefined) updates.unit = dto.unit;
     if (dto.description !== undefined) updates.description = dto.description;
 
+    const fields = changedFields(current, updates, [
+      'updatedAt',
+      'nameNormalized',
+    ]);
+
     await docRef.update(updates);
 
     if (
@@ -500,7 +561,14 @@ export class ProductsService {
       await this.storage.deleteFile(oldImagePath);
     }
 
-    return this.toResponse(doc.id, { ...current, ...updates });
+    const next = { ...current, ...updates };
+    if (fields.length > 0) {
+      await this.recordProductEvent(user, 'PRODUCT_UPDATED', doc.id, next, {
+        fields,
+      });
+    }
+
+    return this.toResponse(doc.id, next);
   }
 
   async setAvailability(
@@ -538,6 +606,14 @@ export class ProductsService {
 
     const updatedAt = new Date().toISOString();
     await docRef.update({ isAvailable, updatedAt });
+    if (current.isAvailable !== isAvailable) {
+      await this.recordProductEvent(
+        user,
+        isAvailable ? 'PRODUCT_MARKED_AVAILABLE' : 'PRODUCT_MARKED_UNAVAILABLE',
+        doc.id,
+        current,
+      );
+    }
     return this.toResponse(doc.id, { ...current, isAvailable, updatedAt });
   }
 
@@ -562,7 +638,6 @@ export class ProductsService {
 
     await this.resolveShopForMutation(user, existingData.shopId);
 
-    const shopId = existingData.shopId;
     const imageToDelete = existingData.imagePath;
 
     await this.firebase.firestore.runTransaction(async (tx) => {
@@ -595,14 +670,12 @@ export class ProductsService {
       await this.storage.deleteFile(imageToDelete);
     }
 
-    await this.audit.record({
-      actorId: user.uid,
-      actorRole: user.role,
-      action: 'PRODUCT_DELETED',
-      targetType: 'PRODUCT',
-      targetId: productId,
-      metadata: { shopId },
-    });
+    await this.recordProductEvent(
+      user,
+      'PRODUCT_DELETED',
+      productId,
+      existingData,
+    );
 
     return { deleted: true };
   }

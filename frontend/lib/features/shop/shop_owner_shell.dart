@@ -13,6 +13,7 @@ import '../../core/widgets/layouts/app_shell_navigation.dart';
 import '../../core/widgets/states/app_states.dart';
 import '../../services/connectivity/connectivity_service.dart';
 import '../auth/viewmodels/auth_viewmodel.dart';
+import '../auth/widgets/change_password_dialog.dart';
 import '../shared/models/domain_models.dart';
 import 'dashboard/shop_status_view.dart';
 import 'registration/shop_registration_view.dart';
@@ -85,14 +86,6 @@ const List<_ShopDestination> _allDestinations = [
       selectedIcon: Icons.person_rounded,
     ),
   ),
-  _ShopDestination(
-    ShopPage.settings,
-    AppNavItem(
-      label: 'Settings',
-      icon: Icons.settings_outlined,
-      selectedIcon: Icons.settings_rounded,
-    ),
-  ),
 ];
 
 const int _mobileDirectDestinations = 4;
@@ -109,6 +102,7 @@ class ShopOwnerShell extends ConsumerWidget {
 
   int _selectedIndexFor(List<_ShopDestination> items) {
     final page = ShopPage.pageForLocation(location);
+    if (page == ShopPage.settings) return -1;
     final index = items.indexWhere((item) => item.pageKey == page);
     return index < 0 ? 0 : index;
   }
@@ -165,13 +159,22 @@ class ShopOwnerShell extends ConsumerWidget {
         .toList();
     final destinations = visible.isEmpty ? [_allDestinations.first] : visible;
     final selected = _selectedIndexFor(destinations);
+    final selectedPage = selected < 0 ? null : destinations[selected].pageKey;
+    final sectionLabel = selected < 0
+        ? 'Settings'
+        : destinations[selected].nav.label;
+    final canOpenSettings =
+        user == null || user.canAccessPage(ShopPage.settings);
     final network = ref.watch(connectivityProvider);
     final width = MediaQuery.sizeOf(context).width;
     final isMobile = width < AppBreakpoints.tabletMin;
     final isDesktop = width >= AppBreakpoints.desktopMin;
     final userCollapsed = ref.watch(sidebarCollapsedProvider);
     final userName = user?.name ?? shop.ownerName;
-    final userEmail = user?.email ?? shop.email;
+    final staffUsername = user != null && user.isStaff ? user.username : null;
+    final userEmail = staffUsername != null
+        ? '@$staffUsername'
+        : (user?.email ?? shop.email);
     final roleLabel = user?.roleDisplayLabel ?? 'Shop Owner';
     void logout() => ref.read(authProvider.notifier).logout();
     void open(int i) => context.go(destinations[i].route);
@@ -197,6 +200,10 @@ class ShopOwnerShell extends ConsumerWidget {
       address: shop.address,
       compact: !isDesktop,
       onLogout: logout,
+      onOpenSettings: canOpenSettings
+          ? () => context.go(ShopPage.routeFor(ShopPage.settings))
+          : null,
+      onChangePassword: () => ChangePasswordDialog.show(context),
     );
 
     if (!isMobile) {
@@ -220,9 +227,7 @@ class ShopOwnerShell extends ConsumerWidget {
                 children: [
                   AppShellTopBar(
                     root: shop.shopName,
-                    breadcrumbs: _breadcrumbs(
-                      destinations[selected].nav.label,
-                    ),
+                    breadcrumbs: _breadcrumbs(sectionLabel),
                     trailing: profileMenu,
                   ),
                   Expanded(child: pageBody),
@@ -241,7 +246,10 @@ class ShopOwnerShell extends ConsumerWidget {
     final overflowItems = hasOverflow
         ? destinations.skip(_mobileDirectDestinations).toList()
         : <_ShopDestination>[];
-    final mobileSelected = selected < mobileItems.length
+    final noTabSelected = selected < 0;
+    final mobileSelected = noTabSelected
+        ? 0
+        : selected < mobileItems.length
         ? selected
         : mobileItems.length;
 
@@ -293,27 +301,27 @@ class ShopOwnerShell extends ConsumerWidget {
               child: NavigationBar(
                 height: 64,
                 backgroundColor: AppColors.surface,
-                indicatorColor: AppColors.selected,
+                indicatorColor: noTabSelected
+                    ? Colors.transparent
+                    : AppColors.selected,
                 selectedIndex: mobileSelected,
                 onDestinationSelected: (i) {
                   if (i < mobileItems.length) {
                     context.go(mobileItems[i].route);
                   } else {
-                    _openMoreMenu(
-                      context,
-                      overflowItems,
-                      destinations[selected].pageKey,
-                    );
+                    _openMoreMenu(context, overflowItems, selectedPage);
                   }
                 },
                 destinations: [
                   for (final item in mobileItems)
                     NavigationDestination(
                       icon: Icon(item.nav.icon, color: AppColors.icon),
-                      selectedIcon: Icon(
-                        item.nav.selectedIcon,
-                        color: AppColors.primary,
-                      ),
+                      selectedIcon: noTabSelected
+                          ? Icon(item.nav.icon, color: AppColors.icon)
+                          : Icon(
+                              item.nav.selectedIcon,
+                              color: AppColors.primary,
+                            ),
                       label: item.nav.shortLabel,
                     ),
                   if (hasOverflow)

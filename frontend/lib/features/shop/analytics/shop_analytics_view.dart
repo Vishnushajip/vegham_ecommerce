@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/responsive/app_breakpoints.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_fonts.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/buttons/app_button.dart';
 import '../../../core/widgets/charts/app_charts.dart';
+import '../../../core/widgets/inputs/app_segmented_control.dart';
 import '../../../core/widgets/layouts/app_layout_widgets.dart';
 import '../../../core/widgets/loaders/app_loading.dart';
+import '../../../core/widgets/motion/app_fade_in.dart';
 import '../../../core/widgets/states/app_states.dart';
 import '../orders/repositories/orders_repository.dart';
 import '../orders/widgets/order_widgets.dart';
@@ -36,6 +40,21 @@ class _ShopAnalyticsViewState extends ConsumerState<ShopAnalyticsView> {
   @override
   Widget build(BuildContext context) {
     final analytics = ref.watch(shopAnalyticsProvider(_days));
+    final isMobile = AppBreakpoints.isMobile(context);
+    final gap = isMobile ? AppSpacing.sm : AppSpacing.md;
+    final range = AppSegmentedControl<int>(
+      segments: [
+        for (final days in _rangeOptions) AppSegment(days, '$days days'),
+      ],
+      selected: _days,
+      onChanged: (days) => setState(() => _days = days),
+      expand: isMobile,
+    );
+    final refreshButton = AppIconButton(
+      icon: Icons.refresh_rounded,
+      tooltip: 'Refresh',
+      onPressed: _refresh,
+    );
 
     return AppRefreshIndicator(
       onRefresh: _refresh,
@@ -46,22 +65,45 @@ class _ShopAnalyticsViewState extends ConsumerState<ShopAnalyticsView> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AppPageHeader(
-                title: 'Sales Analytics',
-                subtitle: 'Revenue, purchases and customer trends computed from your real order records.',
-                trailing: _RangeSelector(
-                  selected: _days,
-                  onChanged: (days) => setState(() => _days = days),
-                ),
+                title: 'Analytics',
+                inlineTrailingOnMobile: true,
+                trailing: isMobile
+                    ? refreshButton
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          range,
+                          const SizedBox(width: AppSpacing.xs),
+                          refreshButton,
+                        ],
+                      ),
               ),
-              const SizedBox(height: AppSpacing.md),
+              if (isMobile) ...[const SizedBox(height: AppSpacing.sm), range],
+              SizedBox(height: gap),
               analytics.when(
-                loading: () =>
-                    const AppLoading(label: 'Crunching your numbers...'),
+                loading: () => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const AppSkeletonCards(
+                      count: 6,
+                      height: 104,
+                      minItemWidth: 180,
+                    ),
+                    SizedBox(height: gap),
+                    const AppSkeletonCards(
+                      count: 2,
+                      height: 300,
+                      minItemWidth: 420,
+                    ),
+                  ],
+                ),
                 error: (error, _) => AppError(
                   message: AppException.describe(error),
                   onRetry: () => ref.invalidate(shopAnalyticsProvider(_days)),
                 ),
-                data: (data) => _AnalyticsBody(data: data, days: _days),
+                data: (data) => AppFadeIn(
+                  child: _AnalyticsBody(data: data, days: _days, gap: gap),
+                ),
               ),
             ],
           ),
@@ -71,34 +113,16 @@ class _ShopAnalyticsViewState extends ConsumerState<ShopAnalyticsView> {
   }
 }
 
-class _RangeSelector extends StatelessWidget {
-  const _RangeSelector({required this.selected, required this.onChanged});
-
-  final int selected;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: AppSpacing.xs,
-      children: [
-        for (final days in _rangeOptions)
-          ChoiceChip(
-            label: Text('Last $days days'),
-            selected: selected == days,
-            selectedColor: AppColors.primarySurface,
-            onSelected: (_) => onChanged(days),
-          ),
-      ],
-    );
-  }
-}
-
 class _AnalyticsBody extends StatelessWidget {
-  const _AnalyticsBody({required this.data, required this.days});
+  const _AnalyticsBody({
+    required this.data,
+    required this.days,
+    required this.gap,
+  });
 
   final ShopAnalyticsModel data;
   final int days;
+  final double gap;
 
   @override
   Widget build(BuildContext context) {
@@ -119,7 +143,7 @@ class _AnalyticsBody extends StatelessWidget {
         ShopKpiGrid(
           cards: [
             ShopKpiCard(
-              label: 'Revenue • last $days days',
+              label: 'Revenue',
               value: data.rangeSales,
               format: (v) => AppFormatters.compactPrice(v),
               icon: Icons.account_balance_wallet_rounded,
@@ -141,7 +165,7 @@ class _AnalyticsBody extends StatelessWidget {
               badgePositive: todayChange == null ? null : todayChange >= 0,
             ),
             ShopKpiCard(
-              label: 'Purchases • last $days days',
+              label: 'Purchases',
               value: data.rangeOrders.toDouble(),
               format: (v) => v.round().toString(),
               icon: Icons.receipt_long_rounded,
@@ -150,7 +174,7 @@ class _AnalyticsBody extends StatelessWidget {
               badge: '${data.totalOrders} all time',
             ),
             ShopKpiCard(
-              label: 'Average order value',
+              label: 'Avg. order',
               value: data.averageOrderValue,
               format: (v) => AppFormatters.price(v.round()),
               icon: Icons.shopping_basket_rounded,
@@ -167,7 +191,7 @@ class _AnalyticsBody extends StatelessWidget {
               badge: '${data.totalCustomers} total',
             ),
             ShopKpiCard(
-              label: 'All-time sales',
+              label: 'Total sales',
               value: data.totalSales,
               format: (v) => AppFormatters.compactPrice(v),
               icon: Icons.savings_rounded,
@@ -176,12 +200,11 @@ class _AnalyticsBody extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: AppSpacing.md),
+        SizedBox(height: gap),
         ShopTwoColumn(
           primary: ShopSectionCard(
             title: 'Sales trend',
-            subtitle:
-                'Daily revenue, last $days days. Hover or tap for details.',
+            subtitle: 'Last $days days',
             child: data.salesSeries.isEmpty
                 ? const _NoData()
                 : AppAreaChart(
@@ -192,7 +215,6 @@ class _AnalyticsBody extends StatelessWidget {
           ),
           secondary: ShopSectionCard(
             title: 'Payment methods',
-            subtitle: 'Share of revenue by how customers paid',
             child: paymentData.isEmpty
                 ? const _NoData()
                 : AppDonutChart(
@@ -200,13 +222,14 @@ class _AnalyticsBody extends StatelessWidget {
                     centerValue: AppFormatters.compactPrice(data.rangeSales),
                     centerLabel: 'revenue',
                     size: 170,
+                    valueFormatter: AppFormatters.price,
                   ),
           ),
         ),
-        const SizedBox(height: AppSpacing.md),
+        SizedBox(height: gap),
         ShopSectionCard(
           title: 'Purchases per day',
-          subtitle: 'Number of orders placed each day',
+          subtitle: 'Last $days days',
           child: data.salesSeries.isEmpty
               ? const _NoData()
               : AppBarChart(
@@ -221,13 +244,13 @@ class _AnalyticsBody extends StatelessWidget {
                   ],
                 ),
         ),
-        const SizedBox(height: AppSpacing.md),
+        SizedBox(height: gap),
         ShopTwoColumn(
           primaryFlex: 1,
           secondaryFlex: 1,
           primary: ShopSectionCard(
-            title: 'Top selling products',
-            subtitle: 'By revenue, last $days days',
+            title: 'Top sellers',
+            subtitle: 'By revenue',
             child: data.topProducts.isEmpty
                 ? const _NoData()
                 : AppRankedBars(
@@ -245,7 +268,7 @@ class _AnalyticsBody extends StatelessWidget {
           ),
           secondary: ShopSectionCard(
             title: 'Best customers',
-            subtitle: 'Highest spenders, last $days days',
+            subtitle: 'By amount spent',
             child: data.topCustomers.isEmpty
                 ? const _NoData()
                 : AppRankedBars(
@@ -275,10 +298,7 @@ class _NoData extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
       child: Center(
-        child: Text(
-          'No sales recorded in this period yet.',
-          style: AppFonts.note,
-        ),
+        child: Text('No sales in this period.', style: AppFonts.note),
       ),
     );
   }

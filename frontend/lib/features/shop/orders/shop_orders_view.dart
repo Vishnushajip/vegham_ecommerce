@@ -6,9 +6,12 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_fonts.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/buttons/app_button.dart';
+import '../../../core/widgets/data/app_data_table.dart';
 import '../../../core/widgets/inputs/app_text_field.dart';
 import '../../../core/widgets/layouts/app_layout_widgets.dart';
 import '../../../core/widgets/loaders/app_loading.dart';
+import '../../../core/widgets/motion/app_fade_in.dart';
 import '../../../core/widgets/states/app_states.dart';
 import 'repositories/orders_repository.dart';
 import 'widgets/order_widgets.dart';
@@ -104,120 +107,192 @@ class _ShopOrdersViewState extends ConsumerState<ShopOrdersView> {
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = AppBreakpoints.isMobile(context);
+    final width = MediaQuery.sizeOf(context).width;
+    final isMobile = width < AppBreakpoints.tabletMin;
     final loadedTotal = _orders.fold<double>(0, (s, o) => s + o.totalAmount);
 
-    return AppRefreshIndicator(
-      onRefresh: () => _fetch(reset: true),
-      child: SingleChildScrollView(
-        controller: _scrollController,
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: AppContentContainer(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const AppPageHeader(
-                title: 'Purchases',
-                subtitle: 'Every customer purchase, newest first. Open an order to see its items, payment and points.',
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                crossAxisAlignment: WrapCrossAlignment.center,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final tableFits = AppBreakpoints.canShowDataTable(
+          context,
+          constraints.maxWidth,
+        );
+        return AppRefreshIndicator(
+          onRefresh: () => _fetch(reset: true),
+          child: SingleChildScrollView(
+            controller: _scrollController,
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: AppContentContainer(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(
-                    width: isMobile ? double.infinity : 340,
-                    child: AppSearchField(
-                      hint: 'Find order by number, e.g. ORD-1042',
-                      maxWidth: isMobile ? null : 340,
-                      onChanged: (q) {
-                        _query = q.trim();
-                        _fetch(reset: true);
-                      },
+                  AppPageHeader(
+                    title: 'Purchases',
+                    inlineTrailingOnMobile: true,
+                    trailing: AppIconButton(
+                      icon: Icons.refresh_rounded,
+                      tooltip: 'Refresh',
+                      onPressed: () => _fetch(reset: true),
                     ),
                   ),
-                  if (_orders.isNotEmpty)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.primarySurface,
-                        borderRadius: AppRadius.pillAll,
-                      ),
-                      child: Text(
-                        '${_orders.length}${_hasMore ? '+' : ''} purchases • ${AppFormatters.price(loadedTotal)}',
-                        style: AppFonts.note.copyWith(
-                          color: AppColors.primaryDark,
-                          fontWeight: FontWeight.w600,
+                  SizedBox(height: isMobile ? AppSpacing.sm : AppSpacing.md),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: AppSearchField(
+                            hint: 'Search by order number',
+                            maxWidth: isMobile ? null : 360,
+                            onChanged: (q) {
+                              _query = q.trim();
+                              _fetch(reset: true);
+                            },
+                          ),
                         ),
                       ),
+                      if (!isMobile && _orders.isNotEmpty) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        Text(
+                          '${_orders.length}${_hasMore ? '+' : ''} purchases • ${AppFormatters.price(loadedTotal)}',
+                          style: AppFonts.note,
+                        ),
+                      ],
+                    ],
+                  ),
+                  SizedBox(height: isMobile ? AppSpacing.sm : AppSpacing.md),
+                  if (_isLoading)
+                    AppSkeletonCards(
+                      count: 6,
+                      height: tableFits ? 56 : 84,
+                      minItemWidth: 900,
+                    )
+                  else if (_error != null)
+                    AppError(
+                      message: _error!,
+                      onRetry: () => _fetch(reset: true),
+                    )
+                  else if (_orders.isEmpty)
+                    AppEmpty(
+                      title: _query.isEmpty
+                          ? 'No purchases yet'
+                          : 'No order found',
+                      message: _query.isEmpty
+                          ? 'Purchases appear here as soon as customers buy.'
+                          : 'Check the order number and try again.',
+                      icon: _query.isEmpty
+                          ? Icons.receipt_long_outlined
+                          : Icons.search_off_rounded,
+                    )
+                  else
+                    AppFadeIn(
+                      child: tableFits
+                          ? _OrdersTable(orders: _orders)
+                          : Column(
+                              children: [
+                                for (final order in _orders)
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                      bottom: AppSpacing.xs,
+                                    ),
+                                    child: OrderTile(
+                                      order: order,
+                                      onTap: () =>
+                                          showOrderDetail(context, order),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                    ),
+                  if (_isLoadingMore)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+                      child: AppLoading(mode: AppLoadingMode.pagination),
                     ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.md),
-              if (_isLoading)
-                const AppLoading(label: 'Loading purchases...')
-              else if (_error != null)
-                AppError(message: _error!, onRetry: () => _fetch(reset: true))
-              else if (_orders.isEmpty)
-                AppEmpty(
-                  title: _query.isEmpty ? 'No purchases yet' : 'No order found',
-                  message: _query.isEmpty
-                      ? 'Customer purchases will appear here as soon as they are placed.'
-                      : 'Check the order number and try again.',
-                  icon: Icons.receipt_long_outlined,
-                )
-              else
-                _OrdersList(orders: _orders, showMoreLoader: _isLoadingMore),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
 
-class _OrdersList extends StatelessWidget {
-  const _OrdersList({required this.orders, required this.showMoreLoader});
+class _OrdersTable extends StatelessWidget {
+  const _OrdersTable({required this.orders});
 
   final List<OrderModel> orders;
-  final bool showMoreLoader;
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 1000 ? 2 : 1;
-        const spacing = AppSpacing.sm;
-        final width =
-            (constraints.maxWidth - spacing * (columns - 1)) / columns;
-        return Column(
-          children: [
-            Wrap(
-              spacing: spacing,
-              runSpacing: spacing,
-              children: [
-                for (final order in orders)
-                  SizedBox(
-                    width: width,
-                    child: OrderTile(
-                      order: order,
-                      onTap: () => showOrderDetail(context, order),
-                    ),
+    return AppDataTable(
+      rowHeight: 60,
+      columns: const [
+        AppTableColumn('Order'),
+        AppTableColumn('Customer'),
+        AppTableColumn('Items'),
+        AppTableColumn('Date'),
+        AppTableColumn('Payment'),
+        AppTableColumn('Points', numeric: true),
+        AppTableColumn('Total', numeric: true),
+      ],
+      rows: [
+        for (final order in orders)
+          DataRow(
+            onSelectChanged: (_) => showOrderDetail(context, order),
+            cells: [
+              DataCell(Text(order.orderNumber, style: AppFonts.label)),
+              DataCell(Text(order.customerName, style: AppFonts.text)),
+              DataCell(
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 260),
+                  child: Text(
+                    order.itemsSummary,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppFonts.note,
                   ),
-              ],
-            ),
-            if (showMoreLoader)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
-                child: AppLoading(mode: AppLoadingMode.pagination),
+                ),
               ),
-          ],
-        );
-      },
+              DataCell(
+                Text(
+                  AppFormatters.dateTime(order.placedAt),
+                  style: AppFonts.note,
+                ),
+              ),
+              DataCell(
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      paymentIcon(order.paymentMethod),
+                      size: 16,
+                      color: AppColors.icon,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      paymentLabel(order.paymentMethod),
+                      style: AppFonts.note,
+                    ),
+                  ],
+                ),
+              ),
+              DataCell(
+                Text(
+                  '+${order.pointsEarned}',
+                  style: AppFonts.note.copyWith(color: AppColors.success),
+                ),
+              ),
+              DataCell(
+                Text(
+                  AppFormatters.price(order.totalAmount),
+                  style: AppFonts.label,
+                ),
+              ),
+            ],
+          ),
+      ],
     );
   }
 }

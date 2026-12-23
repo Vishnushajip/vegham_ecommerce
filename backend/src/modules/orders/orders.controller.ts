@@ -1,14 +1,13 @@
 import { Controller, Get, Query } from '@nestjs/common';
-import { CurrentUser, Roles } from '../../common/decorators/auth.decorators';
-import { UserRole } from '../../common/constants/domain.constants';
+import { CurrentUser, RequireAccess } from '../../common/decorators/auth.decorators';
 import { AuthUser } from '../../common/types/api.types';
 import { OrdersService } from './orders.service';
 
 @Controller('orders')
-@Roles(UserRole.ADMIN, UserRole.SHOP_OWNER, UserRole.SHOP_STAFF)
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
+  @RequireAccess({ platform: 'shops.view', shop: ['orders.view', 'customers.view'] })
   @Get()
   async list(
     @CurrentUser() user: AuthUser,
@@ -27,6 +26,7 @@ export class OrdersController {
     });
   }
 
+  @RequireAccess({ platform: 'shops.view', shop: ['analytics.view', 'dashboard.view'] })
   @Get('analytics')
   async analytics(
     @CurrentUser() user: AuthUser,

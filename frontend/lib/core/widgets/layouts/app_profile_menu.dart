@@ -31,6 +31,8 @@ class AppProfileMenuButton extends StatelessWidget {
     required this.email,
     required this.roleLabel,
     required this.onLogout,
+    this.onOpenSettings,
+    this.onChangePassword,
     this.subtitle,
     this.shopName,
     this.phone,
@@ -46,6 +48,8 @@ class AppProfileMenuButton extends StatelessWidget {
   final String? phone;
   final String? address;
   final VoidCallback onLogout;
+  final VoidCallback? onOpenSettings;
+  final VoidCallback? onChangePassword;
   final bool compact;
 
   String get _initial {
@@ -98,7 +102,26 @@ class AppProfileMenuButton extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.md),
               const Divider(height: 1),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.xs),
+              if (onOpenSettings != null)
+                _SheetAction(
+                  icon: Icons.settings_outlined,
+                  label: 'Settings',
+                  onTap: () {
+                    Navigator.of(sheetCtx).pop();
+                    onOpenSettings!();
+                  },
+                ),
+              if (onChangePassword != null)
+                _SheetAction(
+                  icon: Icons.lock_reset_rounded,
+                  label: 'Change password',
+                  onTap: () {
+                    Navigator.of(sheetCtx).pop();
+                    onChangePassword!();
+                  },
+                ),
+              const SizedBox(height: AppSpacing.sm),
               AppButton(
                 label: 'Sign Out',
                 variant: AppButtonVariant.danger,
@@ -188,7 +211,7 @@ class AppProfileMenuButton extends StatelessWidget {
     }
 
     return PopupMenuButton<String>(
-      tooltip: 'Account & Sign Out',
+      tooltip: 'Account menu',
       position: PopupMenuPosition.under,
       offset: const Offset(0, 8),
       elevation: 10,
@@ -200,7 +223,11 @@ class AppProfileMenuButton extends StatelessWidget {
         side: const BorderSide(color: AppColors.border),
       ),
       onSelected: (value) {
-        if (value == 'logout') {
+        if (value == 'settings') {
+          onOpenSettings?.call();
+        } else if (value == 'password') {
+          onChangePassword?.call();
+        } else if (value == 'logout') {
           confirmAndLogout(context, onLogout);
         }
       },
@@ -228,37 +255,129 @@ class AppProfileMenuButton extends StatelessWidget {
           ),
         ),
         const PopupMenuDivider(height: 1),
-        PopupMenuItem<String>(
+        if (onOpenSettings != null)
+          const PopupMenuItem<String>(
+            value: 'settings',
+            padding: EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: 10,
+            ),
+            child: _ProfileMenuRow(
+              icon: Icons.settings_outlined,
+              label: 'Settings',
+            ),
+          ),
+        if (onChangePassword != null)
+          const PopupMenuItem<String>(
+            value: 'password',
+            padding: EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: 10,
+            ),
+            child: _ProfileMenuRow(
+              icon: Icons.lock_reset_rounded,
+              label: 'Change password',
+            ),
+          ),
+        const PopupMenuItem<String>(
           value: 'logout',
-          padding: const EdgeInsets.symmetric(
+          padding: EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
             vertical: 10,
           ),
-          child: Row(
-            children: [
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: AppColors.errorSurface,
-                  borderRadius: AppRadius.smAll,
-                ),
-                child: const Icon(
-                  Icons.logout_rounded,
-                  size: 16,
-                  color: AppColors.error,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                'Sign Out',
-                style: AppFonts.label.copyWith(color: AppColors.error),
-              ),
-            ],
+          child: _ProfileMenuRow(
+            icon: Icons.logout_rounded,
+            label: 'Sign Out',
+            destructive: true,
           ),
         ),
       ],
       child: trigger,
+    );
+  }
+}
+
+class _SheetAction extends StatelessWidget {
+  const _SheetAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: AppRadius.mdAll,
+        child: InkWell(
+          borderRadius: AppRadius.mdAll,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xs,
+              vertical: AppSpacing.sm,
+            ),
+            child: _ProfileMenuRow(
+              icon: icon,
+              label: label,
+              trailing: const Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.textMuted,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileMenuRow extends StatelessWidget {
+  const _ProfileMenuRow({
+    required this.icon,
+    required this.label,
+    this.destructive = false,
+    this.trailing,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool destructive;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = destructive ? AppColors.error : AppColors.primaryDark;
+    return Row(
+      children: [
+        Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: destructive
+                ? AppColors.errorSurface
+                : AppColors.primarySurface,
+            borderRadius: AppRadius.smAll,
+          ),
+          child: Icon(icon, size: 16, color: tone),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: Text(
+            label,
+            style: AppFonts.label.copyWith(
+              color: destructive ? AppColors.error : AppColors.textPrimary,
+            ),
+          ),
+        ),
+        ?trailing,
+      ],
     );
   }
 }

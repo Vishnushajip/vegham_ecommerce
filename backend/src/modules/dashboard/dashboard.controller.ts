@@ -1,19 +1,18 @@
 import { Controller, Get, Post } from '@nestjs/common';
 import { DashboardService } from './dashboard.service';
-import { Roles } from '../../common/decorators/auth.decorators';
-import { UserRole } from '../../common/constants/domain.constants';
+import { RequireAccess } from '../../common/decorators/auth.decorators';
 
 @Controller('dashboard')
 export class DashboardController {
   constructor(private readonly dashboardService: DashboardService) {}
 
-  @Roles(UserRole.ADMIN)
+  @RequireAccess({ platform: 'dashboard.view' })
   @Get()
   async getStats() {
     return this.dashboardService.getStats();
   }
 
-  @Roles(UserRole.ADMIN)
+  @RequireAccess({ platform: 'dashboard.manage' })
   @Post('recompute')
   async recompute() {
     return this.dashboardService.recomputeStats();

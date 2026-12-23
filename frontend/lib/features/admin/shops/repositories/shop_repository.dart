@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../core/config/app_config.dart';
 import '../../../../services/api/api_client.dart';
 import '../../../shared/models/domain_models.dart';
@@ -48,7 +49,9 @@ class ShopRepository {
     final raw = (res['data'] as List<dynamic>? ?? []);
     final pagination = res['pagination'] as Map<String, dynamic>?;
     return PaginatedPayload<ShopModel>(
-      items: raw.map((e) => ShopModel.fromJson(e as Map<String, dynamic>)).toList(),
+      items: raw
+          .map((e) => ShopModel.fromJson(e as Map<String, dynamic>))
+          .toList(),
       nextCursor: pagination?['nextCursor'] as String?,
       hasMore: (pagination?['hasMore'] as bool?) ?? false,
     );
@@ -71,7 +74,10 @@ class ShopRepository {
     return ShopModel.fromJson(res['data'] as Map<String, dynamic>);
   }
 
-  Future<ShopModel> updateShop(String shopId, Map<String, dynamic> payload) async {
+  Future<ShopModel> updateShop(
+    String shopId,
+    Map<String, dynamic> payload,
+  ) async {
     final res = await _apiClient.patch('/shops/$shopId', data: payload);
     return ShopModel.fromJson(res['data'] as Map<String, dynamic>);
   }

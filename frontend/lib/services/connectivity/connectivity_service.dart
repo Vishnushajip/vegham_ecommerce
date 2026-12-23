@@ -1,12 +1,10 @@
 import 'dart:async';
+
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class NetworkState {
-  const NetworkState({
-    this.isOffline = false,
-    this.isSlow = false,
-  });
+  const NetworkState({this.isOffline = false, this.isSlow = false});
 
   final bool isOffline;
   final bool isSlow;
@@ -44,7 +42,10 @@ class ConnectivityNotifier extends Notifier<NetworkState> {
   void _applyResults(List<ConnectivityResult> results) {
     final offline =
         results.isEmpty || results.every((r) => r == ConnectivityResult.none);
-    state = state.copyWith(isOffline: offline, isSlow: offline ? false : state.isSlow);
+    state = state.copyWith(
+      isOffline: offline,
+      isSlow: offline ? false : state.isSlow,
+    );
   }
 
   void reportSlowNetwork(bool isSlow) {
@@ -66,5 +67,5 @@ class ConnectivityNotifier extends Notifier<NetworkState> {
 
 final connectivityProvider =
     NotifierProvider<ConnectivityNotifier, NetworkState>(
-  ConnectivityNotifier.new,
-);
+      ConnectivityNotifier.new,
+    );

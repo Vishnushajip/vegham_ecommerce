@@ -203,6 +203,45 @@ export class FakeFirestore {
   collection(name: string): FakeCollection {
     return new FakeCollection(this.store(name));
   }
+
+  async runTransaction<T>(
+    fn: (tx: {
+      get: (ref: FakeDocRef | FakeQuery) => Promise<unknown>;
+      set: (ref: FakeDocRef, value: Doc, options?: { merge?: boolean }) => void;
+      update: (ref: FakeDocRef, value: Doc) => void;
+      delete: (ref: FakeDocRef) => void;
+      create: (ref: FakeDocRef, value: Doc) => void;
+    }) => Promise<T>,
+  ): Promise<T> {
+    const writes = this.batch();
+    const result = await fn({
+      get: (ref) => ref.get(),
+      set: writes.set,
+      update: writes.update,
+      delete: writes.delete,
+      create: (ref, value) => writes.set(ref, value),
+    });
+    await writes.commit();
+    return result;
+  }
+
+  batch() {
+    const ops: Array<() => Promise<void>> = [];
+    return {
+      set: (ref: FakeDocRef, value: Doc, options?: { merge?: boolean }) => {
+        ops.push(() => ref.set(value, options));
+      },
+      update: (ref: FakeDocRef, value: Doc) => {
+        ops.push(() => ref.update(value));
+      },
+      delete: (ref: FakeDocRef) => {
+        ops.push(() => ref.delete());
+      },
+      commit: async () => {
+        for (const op of ops) await op();
+      },
+    };
+  }
 }
 
 interface FakeAuthUser {
@@ -285,7 +324,10 @@ export class FakeAuth {
     return `${user.uid}|${this.clock++}`;
   }
 
-  async verifyIdToken(token: string, checkRevoked = false): Promise<{ uid: string; email?: string }> {
+  async verifyIdToken(
+    token: string,
+    checkRevoked = false,
+  ): Promise<{ uid: string; email?: string; auth_time: number }> {
     const [uid, issuedAt] = token.split('|');
     const user = this.users.get(uid);
     if (!user || user.disabled) throw new Error('invalid');
@@ -293,6 +335,14 @@ export class FakeAuth {
     if (checkRevoked && revoked !== undefined && Number(issuedAt) <= revoked) {
       throw new Error('revoked');
     }
-    return { uid, email: user.email };
+    return { uid, email: user.email, auth_time: Math.floor(Date.now() / 1000) };
+  }
+
+  passwordOf(uid: string): string | undefined {
+    return this.users.get(uid)?.password;
+  }
+
+  isDisabled(uid: string): boolean | undefined {
+    return this.users.get(uid)?.disabled;
   }
 }

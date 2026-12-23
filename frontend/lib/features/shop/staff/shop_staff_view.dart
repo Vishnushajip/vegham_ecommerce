@@ -212,9 +212,11 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
           const SizedBox(height: AppSpacing.lg),
           Align(
             alignment: Alignment.centerRight,
-            child: AppButton(
-              label: 'Done',
-              onPressed: () => Navigator.of(context).pop(),
+            child: Builder(
+              builder: (dialogContext) => AppButton(
+                label: 'Done',
+                onPressed: () => Navigator.of(dialogContext).pop(),
+              ),
             ),
           ),
         ],
@@ -265,9 +267,7 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
         final updated = await repo.updateStaff(existing.uid, result);
         if (!mounted) return;
         setState(() {
-          _staff = [
-            for (final s in _staff) s.uid == updated.uid ? updated : s,
-          ];
+          _staff = [for (final s in _staff) s.uid == updated.uid ? updated : s];
         });
         AppSnackbar.show(
           context,
@@ -290,7 +290,8 @@ class _ShopStaffViewState extends ConsumerState<ShopStaffView> {
       final confirmed = await AppConfirmationDialog.show(
         context: context,
         title: 'Suspend ${member.name}?',
-        message: 'They will be signed out and cannot sign in until reactivated.',
+        message:
+            'They will be signed out and cannot sign in until reactivated.',
         confirmLabel: 'Suspend',
         isDestructive: true,
         icon: Icons.pause_circle_outline_rounded,
@@ -789,9 +790,8 @@ class _StaffFormState extends State<_StaffForm> {
       _roleValue = existing.staffRole;
       _pages = {...existing.allowedPages};
     } else {
-      final role = widget.initialRole ?? widget.roles.firstWhere(
-        (r) => !r.isCustom,
-      );
+      final role =
+          widget.initialRole ?? widget.roles.firstWhere((r) => !r.isCustom);
       _roleValue = role.name;
       _pages = {...role.pages};
     }
@@ -845,7 +845,9 @@ class _StaffFormState extends State<_StaffForm> {
       on ? _pages.add(key) : _pages.remove(key);
       _pagesError = null;
       if (!_isCustom) {
-        final role = widget.roles.where((r) => r.name == _roleValue).firstOrNull;
+        final role = widget.roles
+            .where((r) => r.name == _roleValue)
+            .firstOrNull;
         final matches =
             role != null &&
             role.pages.length == _pages.length &&
@@ -906,7 +908,11 @@ class _StaffFormState extends State<_StaffForm> {
                 )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [a, const SizedBox(height: AppSpacing.sm), b],
+                  children: [
+                    a,
+                    const SizedBox(height: AppSpacing.sm),
+                    b,
+                  ],
                 );
 
           return Column(
@@ -934,9 +940,7 @@ class _StaffFormState extends State<_StaffForm> {
               pair(
                 AppTextField(
                   controller: _username,
-                  label: existing == null
-                      ? 'Username (optional)'
-                      : 'Username',
+                  label: existing == null ? 'Username (optional)' : 'Username',
                   hint: existing == null
                       ? 'Leave blank to create one'
                       : 'e.g. cashier.reshma',
@@ -1054,7 +1058,9 @@ class _StaffFormState extends State<_StaffForm> {
                   ),
                   AppButton(
                     label: existing == null
-                        ? (_isCustom ? 'Create role and employee' : 'Add employee')
+                        ? (_isCustom
+                              ? 'Create role and employee'
+                              : 'Add employee')
                         : 'Save changes',
                     onPressed: _submit,
                   ),

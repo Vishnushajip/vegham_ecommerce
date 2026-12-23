@@ -1,8 +1,11 @@
 import 'dart:async';
-import 'package:firebase_auth/firebase_auth.dart';
+
+import '../../core/config/firebase_bootstrap.dart';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_phoenix/flutter_phoenix.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../cache/app_cache_service.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -22,7 +25,8 @@ class SessionService {
   }
 
   Future<void> handleUnauthorized({
-    String reason = 'Your session has expired or is unauthorized. Please sign in again.',
+    String reason =
+        'Your session has expired or is unauthorized. Please sign in again.',
   }) async {
     if (_isResetting) return;
     _isResetting = true;
@@ -30,7 +34,7 @@ class SessionService {
       _pendingAuthNoticeGlobal = reason;
       _ref.read(appCacheServiceProvider).clearAll();
       try {
-        await FirebaseAuth.instance.signOut();
+        await (await FirebaseBootstrap.auth()).signOut();
       } catch (_) {}
       final context = rootNavigatorKey.currentContext;
       if (context != null && context.mounted) {
@@ -50,7 +54,7 @@ class SessionService {
       _pendingAuthNoticeGlobal = null;
       _ref.read(appCacheServiceProvider).clearAll();
       try {
-        await FirebaseAuth.instance.signOut();
+        await (await FirebaseBootstrap.auth()).signOut();
       } catch (_) {}
       final context = rootNavigatorKey.currentContext;
       if (context != null && context.mounted) {

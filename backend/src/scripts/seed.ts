@@ -12,6 +12,7 @@ import {
   UserRole,
 } from '../common/constants/domain.constants';
 import { normalizeSearchText, toMinorUnits } from '../common/utils/helpers';
+import { assertSafeSeedTarget } from './emulator-guard';
 
 const PROJECT_ID = process.env.FIREBASE_PROJECT_ID ?? 'vegham-904ee';
 const STORAGE_BUCKET =
@@ -26,8 +27,6 @@ if (!ADMIN_EMAIL || !ADMIN_PASSWORD || !OWNER_EMAIL || !OWNER_PASSWORD) {
   );
 }
 const ASSET_DIR = join(__dirname, '..', '..', 'seed-assets');
-const USING_EMULATOR = Boolean(process.env.FIRESTORE_EMULATOR_HOST);
-const ALLOW_PRODUCTION = process.argv.includes('--allow-production');
 
 const CATEGORIES = [
   { id: 'groceries', name: 'Groceries', type: 'BOTH', sortOrder: 1, isActive: true },
@@ -88,11 +87,7 @@ async function uploadSeedImage(
 }
 
 async function seed(): Promise<void> {
-  if (!USING_EMULATOR && !ALLOW_PRODUCTION) {
-    throw new Error(
-      'Refusing to wipe a live Firebase project. Run against emulators, or pass --allow-production to confirm.',
-    );
-  }
+  assertSafeSeedTarget('wipe', ['firestore', 'auth', 'storage']);
 
   admin.initializeApp({ projectId: PROJECT_ID, storageBucket: STORAGE_BUCKET });
   const auth = admin.auth();
@@ -204,7 +199,8 @@ async function seed(): Promise<void> {
     updatedAt: now,
   });
 
-  console.log(`Seed completed for project ${PROJECT_ID}${USING_EMULATOR ? ' (emulator)' : ''}.`);
+  const target = process.env.FIRESTORE_EMULATOR_HOST ? ' (emulator)' : '';
+  console.log(`Seed completed for project ${PROJECT_ID}${target}.`);
   console.log(`Admin login: username "admin" (${ADMIN_EMAIL})`);
   console.log(`Shop owner login: ${OWNER_EMAIL}`);
 }

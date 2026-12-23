@@ -58,10 +58,18 @@ export const COLLECTIONS = {
   ORDERS: 'orders',
   DASHBOARD_STATS: 'dashboard_stats',
   AUDIT_LOGS: 'audit_logs',
+  ROLES: 'roles',
+  IAM_META: 'iam_meta',
+  PLATFORM_SETTINGS: 'platform_settings',
 } as const;
 
 export const STAFF_LOGIN_DOMAIN = 'staff.vegham.app';
 export const STAFF_USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{2,29}$/;
+export const PASSWORD_POLICY_PATTERN =
+  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{10,64}$/;
+export const PASSWORD_POLICY_MESSAGE =
+  'Password must be 10-64 characters with upper and lower case letters, a number and a symbol.';
+export const RECENT_SIGN_IN_SECONDS = 5 * 60;
 export const SHOP_UTC_OFFSET_MINUTES = 330;
 export const ANALYTICS_RANGE_DAYS = [7, 30, 90] as const;
 export const DASHBOARD_SUMMARY_DOC = 'summary';

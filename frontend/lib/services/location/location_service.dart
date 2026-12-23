@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -34,8 +35,9 @@ class LocationService {
     }
     if (permission == LocationPermission.deniedForever) {
       throw const AppException(
-        message:
-            'Location permission is permanently denied. Enable it in settings.',
+        message: kIsWeb
+            ? 'Location access is blocked. Allow location for this site in your browser settings, then try again.'
+            : 'Location permission is permanently denied. Enable it in settings.',
         errorCode: 'PERMISSION_DENIED_FOREVER',
       );
     }

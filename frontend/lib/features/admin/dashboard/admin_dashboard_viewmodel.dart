@@ -1,10 +1,21 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/constants/app_constants.dart';
 import '../../shared/models/domain_models.dart';
 import '../shops/repositories/shop_repository.dart';
 
 final adminDashboardProvider =
     AsyncNotifierProvider<AdminDashboardNotifier, DashboardStatsModel>(
-  AdminDashboardNotifier.new,
+      AdminDashboardNotifier.new,
+    );
+
+final pendingShopsPreviewProvider = FutureProvider.autoDispose<List<ShopModel>>(
+  (ref) async {
+    final page = await ref
+        .read(shopRepositoryProvider)
+        .fetchShops(approvalStatus: ShopApprovalStatus.pending.value, limit: 5);
+    return page.items;
+  },
 );
 
 class AdminDashboardNotifier extends AsyncNotifier<DashboardStatsModel> {

@@ -1,7 +1,9 @@
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../core/config/app_config.dart';
+import '../../core/config/firebase_bootstrap.dart';
 import '../../core/errors/app_exception.dart';
 import '../connectivity/connectivity_service.dart';
 import '../security/payload_cipher.dart';
@@ -77,7 +79,11 @@ class ApiClient {
       handler.next(options);
     } on AppException catch (e) {
       handler.reject(
-        DioException(requestOptions: options, error: e, type: DioExceptionType.unknown),
+        DioException(
+          requestOptions: options,
+          error: e,
+          type: DioExceptionType.unknown,
+        ),
       );
     } on DioException catch (e) {
       handler.reject(
@@ -87,7 +93,7 @@ class ApiClient {
   }
 
   Future<String?> _currentToken() async {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = (await FirebaseBootstrap.auth()).currentUser;
     if (user == null) return null;
     try {
       return await user.getIdToken();
@@ -111,7 +117,9 @@ class ApiClient {
     final startMs = response.requestOptions.extra['startMs'] as int?;
     if (startMs != null) {
       final elapsed = DateTime.now().millisecondsSinceEpoch - startMs;
-      _ref.read(connectivityProvider.notifier).reportSlowNetwork(
+      _ref
+          .read(connectivityProvider.notifier)
+          .reportSlowNetwork(
             elapsed > AppConfig.slowNetworkThreshold.inMilliseconds,
           );
     }
@@ -123,7 +131,9 @@ class ApiClient {
         DioException(
           requestOptions: response.requestOptions,
           response: response,
-          error: const AppException(message: 'Unable to read the server response.'),
+          error: const AppException(
+            message: 'Unable to read the server response.',
+          ),
         ),
       );
     }
@@ -142,7 +152,9 @@ class ApiClient {
       }
     }
 
-    final code = response?.data is Map ? (response!.data as Map)['errorCode'] : null;
+    final code = response?.data is Map
+        ? (response!.data as Map)['errorCode']
+        : null;
     final options = error.requestOptions;
 
     if (code == 'KEY_ROTATED' && options.extra['keyRetried'] != true) {
@@ -170,13 +182,24 @@ class ApiClient {
       return;
     }
 
-    final status = response?.statusCode;
-    final requiresAuth = options.extra['requiresAuth'] != false;
-    final isAuthEndpoint = options.path.startsWith('/auth/register-owner');
-    if (status == 401 && requiresAuth && !isAuthEndpoint) {
+    if (shouldEndSession(
+      statusCode: response?.statusCode,
+      requiresAuth: options.extra['requiresAuth'] != false,
+      path: options.path,
+    )) {
       await _ref.read(sessionServiceProvider).handleUnauthorized();
     }
     handler.next(error);
+  }
+
+  static bool shouldEndSession({
+    required int? statusCode,
+    required bool requiresAuth,
+    required String path,
+  }) {
+    return statusCode == 401 &&
+        requiresAuth &&
+        !path.startsWith('/auth/register-owner');
   }
 
   bool _isRetryable(DioException error) {
@@ -190,7 +213,12 @@ class ApiClient {
   }
 
   void _clearSealedHeaders(RequestOptions options) {
-    for (final name in ['X-Client-Key', 'X-Key-Id', 'X-Timestamp', 'X-Auth-Token']) {
+    for (final name in [
+      'X-Client-Key',
+      'X-Key-Id',
+      'X-Timestamp',
+      'X-Auth-Token',
+    ]) {
       options.headers.remove(name);
     }
   }
@@ -206,13 +234,16 @@ class ApiClient {
     return data;
   }
 
+  void warmUp() => _cipher.ensureSession().ignore();
+
   Future<Map<String, dynamic>> get(
     String path, {
     Map<String, dynamic>? queryParameters,
     bool requiresAuth = true,
     CancelToken? cancelToken,
   }) async {
-    final key = '$path?${Uri(queryParameters: queryParameters?.map((k, v) => MapEntry(k, '$v'))).query}';
+    final key =
+        '$path?${Uri(queryParameters: queryParameters?.map((k, v) => MapEntry(k, '$v'))).query}';
     if (cancelToken == null && _inFlightReads.containsKey(key)) {
       return _inFlightReads[key]!;
     }

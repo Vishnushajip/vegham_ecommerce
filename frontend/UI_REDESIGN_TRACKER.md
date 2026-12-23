@@ -7,16 +7,16 @@ Status values: PENDING, IN PROGRESS, DONE, N/A (not implemented in the app).
 
 | Page | File Path | Old UI Reviewed | Redesigned | Responsive Tested | Animation Added | Functionality Tested | Screenshot Verified | Status |
 |---|---|---|---|---|---|---|---|---|
-| Startup splash | lib/core/widgets/loaders/app_splash.dart, web/index.html | | | | | | | PENDING |
-| Sign in (shop owner + staff) | lib/features/auth/views/login_view.dart | | | | | | | PENDING |
-| Admin sign in | lib/features/auth/views/login_view.dart (isAdminPortal) | | | | | | | PENDING |
-| Auth brand panel | lib/features/auth/widgets/auth_hero_panel.dart | | | | | | | PENDING |
-| Create account | lib/features/auth/views/register_owner_view.dart | | | | | | | PENDING |
+| Startup splash | lib/core/widgets/loaders/app_splash.dart, web/index.html | Yes | Yes – green pop reveal with logo, name and tagline in both the web loader and AppSplashView; plays once per browser session | Desktop, mobile (harness), local WASM build | Pop, ripple, logo rotate-in, text rise, progress bar; respects reduced motion | Loader is handed off once auth initializes (local test: removed at 3.6 s, login shown, no errors) | Yes (local browser + harness) | DONE |
+| Sign in (shop owner + staff) | lib/features/auth/views/login_view.dart | Yes | Earlier pass – unchanged this pass | 390/768/1366/1920 harness re-run | Existing | Harness render only; sign-in not exercised (no production credentials used) | Yes | DONE |
+| Admin sign in | lib/features/auth/views/login_view.dart (isAdminPortal) | Yes | Earlier pass – unchanged this pass | 390/768/1366/1920 harness re-run | Existing | Harness render only | Yes | DONE |
+| Auth brand panel | lib/features/auth/widgets/auth_hero_panel.dart | Yes | Earlier pass – unchanged this pass | 1366/1920 harness (hidden below desktop) | Existing | N/A | Yes | DONE |
+| Create account | lib/features/auth/views/register_owner_view.dart | Yes | Earlier pass – unchanged this pass | 390/768/1366/1920 harness re-run | Existing | Harness render only | Yes | DONE |
 | Forgot password | not implemented | | | | | | | N/A |
 | Session expired notice | login_view.dart notice banner + session_service.dart | | | | | | | PENDING |
-| Shop registration form | lib/features/shop/registration/shop_registration_view.dart | | | | | | | PENDING |
-| Pending / rejected / deactivated | lib/features/shop/dashboard/shop_status_view.dart | | | | | | | PENDING |
-| Page not found | lib/core/routing/app_router.dart errorBuilder | | | | | | | PENDING |
+| Shop registration form | lib/features/shop/registration/shop_registration_view.dart | Yes | Yes – brand app bar, one-line review note, Shop/Contact/Location section cards, paired fields, tappable photo row, location capture row with state, Submit for review | 390/768/1366/1920 + tall harness | AppFadeIn | Harness render; GPS capture and submit not exercised | Yes | DONE |
+| Pending / rejected / deactivated | lib/features/shop/dashboard/shop_status_view.dart | Yes | Earlier pass – unchanged this pass | 390/768/1366/1920 harness (pending, rejected; deactivated not captured) | Existing | Harness render only | Yes (pending, rejected) | PARTIAL – deactivated state not captured |
+| Page not found | lib/core/routing/app_router.dart errorBuilder | Yes | Not changed – already uses AppEmpty; left untouched because the router is being reworked in a parallel RBAC session | Not captured | None | Not exercised | No | PENDING |
 
 ## Admin panel
 
@@ -24,15 +24,15 @@ Status values: PENDING, IN PROGRESS, DONE, N/A (not implemented in the app).
 |---|---|---|---|---|---|---|---|---|
 | Admin shell (sidebar, rail, bottom nav, top bar) | lib/features/admin/shell/admin_shell.dart | Yes | Yes – moved to shared AppSidebar/AppShellTopBar | 390/768/1366/1920 | Sidebar width + hover | Widget tests (collapse, tooltips, layouts) | Yes (harness) | IN PROGRESS |
 | Profile menu | lib/core/widgets/layouts/app_profile_menu.dart | | | | | | | PENDING |
-| Admin dashboard + charts | lib/features/admin/dashboard/admin_dashboard_view.dart | | | | | | | PENDING |
-| Shop management list (table, cards, toolbar, filters, filter sheet) | lib/features/admin/shops/views/admin_shops_view.dart | | | | | | | PENDING |
-| Shop details panel | lib/features/admin/shops/views/shop_details_sheet.dart (new view of existing data) | | | | | | | PENDING |
-| Add / edit shop dialog | lib/features/admin/shops/views/shop_form_dialog.dart | | | | | | | PENDING |
-| Reject shop dialog | lib/features/admin/shops/views/shop_form_dialog.dart | | | | | | | PENDING |
+| Admin dashboard + charts | lib/features/admin/dashboard/admin_dashboard_view.dart | Yes | Yes – date subtitle, flat metric cards with real captions (share of shops, per-shop products), removed decorative badges and the bar chart that mixed products with shop counts, new Waiting for approval list from the existing shop list API with pending filter shortcut | 390/768/1366/1920 harness | AppFadeIn, count-up values | Harness render; Review shortcut not exercised | Yes | DONE |
+| Shop management list (table, cards, toolbar, filters, filter sheet) | lib/features/admin/shops/views/admin_shops_view.dart | Yes | Yes – title Shops (sidebar/breadcrumb match), no subtitle, shared AppDataTable, shared AppFilterButton (duplicate _FilterButton removed), compact search + filter sheet below desktop, responsive card grid | 390/768/1366/1920 harness | AppFadeIn on table | Harness render + admin routing tests; approve/reject not exercised here | Yes | DONE |
+| Shop details panel | lib/features/admin/shops/views/shop_details_sheet.dart (new view of existing data) | Yes | Not present – file does not exist; shop details are shown in cards/table | N/A | N/A | N/A | N/A | N/A |
+| Add / edit shop dialog | lib/features/admin/shops/views/shop_form_dialog.dart | Yes | Yes – sentence-case labels, paired fields via shared AppFieldPair, dropdowns fill their column, lat/long paired | 390/768/1366/1920 harness | Dialog transition | Opened via harness; submit not exercised | Yes | DONE |
+| Reject shop dialog | lib/features/admin/shops/views/shop_form_dialog.dart | Yes | Yes – Reject shop title, states that the owner sees the reason, Reason (optional), Reject | 390/768/1366/1920 harness | Dialog transition | Opened via harness; submit not exercised | Yes | DONE |
 | Approve / activate / deactivate dialogs | admin_shops_view.dart + app_dialogs.dart | | | | | | | PENDING |
-| Shop products (admin) | lib/features/admin/shops/views/admin_shop_products_view.dart | | | | | | | PENDING |
-| Roles & access | lib/features/shared/views/roles_access_view.dart | | | | | | | PENDING |
-| Settings (admin) | lib/features/shared/views/settings_view.dart | | | | | | | PENDING |
+| Shop products (admin) | lib/features/admin/shops/views/admin_shop_products_view.dart | Yes | Yes – removed duplicate in-page breadcrumb and long title, back button + shop name with zone/address, desktop table with Available/Hidden/Out of stock status, flat cards on mobile/tablet, skeleton loading | 390/768/1366/1920 harness | AppFadeIn | Harness render | Yes | DONE |
+| Roles & access | lib/features/shared/views/roles_access_view.dart | Yes | Yes – technical security wording removed (earlier pass) | 390/768/1366/1920 harness re-run | None | Render only | Yes | DONE |
+| Settings (admin) | lib/features/shared/views/settings_view.dart | Yes | Yes – fixed label/value misalignment (SelectableText reserved 2 lines) | 390/768/1366/1920 harness | None | Render only; sign-out not exercised | Yes | DONE |
 
 ## Shop owner portal
 
@@ -41,26 +41,26 @@ Status values: PENDING, IN PROGRESS, DONE, N/A (not implemented in the app).
 | Shop shell (sidebar, bottom nav, More sheet, top bar) | lib/features/shop/shop_owner_shell.dart | Yes | Yes – shared AppSidebar/AppShellTopBar, breadcrumbs, collapsible | 390/768/1366/1920 | Sidebar width + hover | Render only | Yes (harness) | IN PROGRESS |
 | Shop dashboard | lib/features/shop/dashboard/shop_dashboard_view.dart | Yes | Yes – flat KPI cards, date subtitle, ₹ legend, skeleton, fewer subtitles | 390/768/1366/1920 | Fade-in, KPI count-up | Render only | Yes (harness) | IN PROGRESS |
 | Products list (cards, search, filters) | lib/features/shop/products/views/shop_products_view.dart | Yes | Yes – desktop table, cards, inline filters, filter sheet, availability switch | 390/768/1366/1920 | Fade-in, hover, switch label | Render only | Yes (harness) | IN PROGRESS |
-| Add / edit product | lib/features/shop/products/views/product_form_page.dart | | | | | | | PENDING |
-| Product form dialog (unused duplicate) | lib/features/shop/products/views/product_form_dialog.dart | | | | | | | PENDING |
-| Delete product / unsaved changes dialogs | shop_products_view.dart, product_form_page.dart | | | | | | | PENDING |
-| Purchases | lib/features/shop/orders/shop_orders_view.dart | | | | | | | PENDING |
-| Order detail dialog | lib/features/shop/orders/widgets/order_widgets.dart | | | | | | | PENDING |
-| Customers + purchase history sheet | lib/features/shop/customers/shop_customers_view.dart | | | | | | | PENDING |
-| Analytics | lib/features/shop/analytics/shop_analytics_view.dart | | | | | | | PENDING |
-| Staff & roles (+ create/edit, credentials dialogs) | lib/features/shop/staff/shop_staff_view.dart | | | | | | | PENDING |
-| Shop profile | lib/features/shop/dashboard/shop_owner_profile_view.dart | | | | | | | PENDING |
-| Settings (shop) | lib/features/shared/views/settings_view.dart | | | | | | | PENDING |
+| Add / edit product | lib/features/shop/products/views/product_form_page.dart | Yes | Yes – two-column desktop (details, price/stock, photo, visibility), discount hint, header actions, left-aligned with other pages, photo area 16:9 when single column | 390/768/1366/1920 harness | None added | Harness render only | Yes | DONE |
+| Product form dialog (unused duplicate) | lib/features/shop/products/views/product_form_dialog.dart | Yes | Removed – it was not used anywhere | N/A | N/A | N/A | N/A | REMOVED |
+| Delete product / unsaved changes dialogs | shop_products_view.dart, product_form_page.dart | Yes | Yes – AppConfirmationDialog for delete, Discard changes? for unsaved form | Not captured | Dialog transition | Not exercised in harness | No | PARTIAL – not screenshot-verified |
+| Purchases | lib/features/shop/orders/shop_orders_view.dart | Yes | Yes – no subtitle, inline refresh, summary line, desktop table with clickable rows, single-column tiles on mobile, skeleton | 390/768/1366/1920 harness | AppFadeIn on list | Harness render + row tap opens detail | Yes | DONE |
+| Order detail dialog | lib/features/shop/orders/widgets/order_widgets.dart | Yes | Yes – order number title, customer row with status, item list, payment/points/total summary, close via X only | 390/1366 harness | Dialog transition | Opened via harness tap | Yes | DONE |
+| Customers + purchase history sheet | lib/features/shop/customers/shop_customers_view.dart | Yes | Yes – removed loaded-only stat cards and subtitle, search + All/Online/Offline segmented filter, desktop table, mobile cards, scroll prefetch, history as dialog on desktop and sheet on mobile | 390/768/1366/1920 harness | AppFadeIn, animated segment | Harness render + row tap opens history | Yes | DONE |
+| Analytics | lib/features/shop/analytics/shop_analytics_view.dart | Yes | Yes – title shortened, technical subtitle removed, range as segmented control with refresh, flat KPI cards with short labels, ₹ legend values, skeleton loading | 390/768/1366/1920 + tall harness | AppFadeIn on body, animated segment | Harness render; range switch not exercised | Yes | DONE |
+| Staff & roles (+ create/edit, credentials dialogs) | lib/features/shop/staff/shop_staff_view.dart | Yes | Yes – custom roles from page checkboxes, Roles section, employee cards, confirm dialogs | 390/768/1366/1920 | Fade-in, field switch, checkbox states | Widget tests: create custom role payload, duplicate name, pages required, preset→custom | Yes (harness) | DONE |
+| Shop profile | lib/features/shop/dashboard/shop_owner_profile_view.dart | Yes | Yes – removed subtitle, gradient hero, duplicate stat strip (zone/approval/category repeated) and Manage Products shortcut; two cards Account/Shop with role badge from the signed-in user; outlined Sign out | 390/768/1366/1920 harness | AppFadeIn | Harness render; sign-out confirmation not exercised | Yes | DONE |
+| Settings (shop) | lib/features/shared/views/settings_view.dart | Yes | Yes – same row alignment fix | 390/768/1366/1920 harness | None | Render only | Yes | DONE |
 
 ## Shared interfaces
 
 | Page | File Path | Old UI Reviewed | Redesigned | Responsive Tested | Animation Added | Functionality Tested | Screenshot Verified | Status |
 |---|---|---|---|---|---|---|---|---|
-| Confirmation dialog, form dialog, bottom sheet | lib/core/widgets/dialogs/app_dialogs.dart | | | | | | | PENDING |
-| Toast messenger | lib/core/widgets/dialogs/app_dialogs.dart | | | | | | | PENDING |
-| Dropdown (overlay + mobile sheet) | lib/core/widgets/dropdowns/app_dropdown.dart | | | | | | | PENDING |
-| Empty / error / success / offline / slow network / pagination | lib/core/widgets/states/app_states.dart | | | | | | | PENDING |
-| Loading and skeletons | lib/core/widgets/loaders/app_loading.dart | | | | | | | PENDING |
-| Text, password and search fields | lib/core/widgets/inputs/app_text_field.dart | | | | | | | PENDING |
-| Buttons | lib/core/widgets/buttons/app_button.dart | | | | | | | PENDING |
-| Page header, content container, image | lib/core/widgets/layouts/app_layout_widgets.dart | | | | | | | PENDING |
+| Confirmation dialog, form dialog, bottom sheet | lib/core/widgets/dialogs/app_dialogs.dart | Yes | Used unchanged or lightly extended (AppPageHeader inline action, AppContentContainer innerMaxWidth, AppFieldPair, AppSegmentedControl, flat AppChartCard) | Seen inside verified page screenshots | Existing | Indirect via page renders and widget tests | No dedicated component screenshot | PARTIAL – verified only inside pages |
+| Toast messenger | lib/core/widgets/dialogs/app_dialogs.dart | Yes | Used unchanged or lightly extended (AppPageHeader inline action, AppContentContainer innerMaxWidth, AppFieldPair, AppSegmentedControl, flat AppChartCard) | Seen inside verified page screenshots | Existing | Indirect via page renders and widget tests | No dedicated component screenshot | PARTIAL – verified only inside pages |
+| Dropdown (overlay + mobile sheet) | lib/core/widgets/dropdowns/app_dropdown.dart | Yes | Used unchanged or lightly extended (AppPageHeader inline action, AppContentContainer innerMaxWidth, AppFieldPair, AppSegmentedControl, flat AppChartCard) | Seen inside verified page screenshots | Existing | Indirect via page renders and widget tests | No dedicated component screenshot | PARTIAL – verified only inside pages |
+| Empty / error / success / offline / slow network / pagination | lib/core/widgets/states/app_states.dart | Yes | Used unchanged or lightly extended (AppPageHeader inline action, AppContentContainer innerMaxWidth, AppFieldPair, AppSegmentedControl, flat AppChartCard) | Seen inside verified page screenshots | Existing | Indirect via page renders and widget tests | No dedicated component screenshot | PARTIAL – verified only inside pages |
+| Loading and skeletons | lib/core/widgets/loaders/app_loading.dart | Yes | Used unchanged or lightly extended (AppPageHeader inline action, AppContentContainer innerMaxWidth, AppFieldPair, AppSegmentedControl, flat AppChartCard) | Seen inside verified page screenshots | Existing | Indirect via page renders and widget tests | No dedicated component screenshot | PARTIAL – verified only inside pages |
+| Text, password and search fields | lib/core/widgets/inputs/app_text_field.dart | Yes | Used unchanged or lightly extended (AppPageHeader inline action, AppContentContainer innerMaxWidth, AppFieldPair, AppSegmentedControl, flat AppChartCard) | Seen inside verified page screenshots | Existing | Indirect via page renders and widget tests | No dedicated component screenshot | PARTIAL – verified only inside pages |
+| Buttons | lib/core/widgets/buttons/app_button.dart | Yes | Used unchanged or lightly extended (AppPageHeader inline action, AppContentContainer innerMaxWidth, AppFieldPair, AppSegmentedControl, flat AppChartCard) | Seen inside verified page screenshots | Existing | Indirect via page renders and widget tests | No dedicated component screenshot | PARTIAL – verified only inside pages |
+| Page header, content container, image | lib/core/widgets/layouts/app_layout_widgets.dart | Yes | Used unchanged or lightly extended (AppPageHeader inline action, AppContentContainer innerMaxWidth, AppFieldPair, AppSegmentedControl, flat AppChartCard) | Seen inside verified page screenshots | Existing | Indirect via page renders and widget tests | No dedicated component screenshot | PARTIAL – verified only inside pages |

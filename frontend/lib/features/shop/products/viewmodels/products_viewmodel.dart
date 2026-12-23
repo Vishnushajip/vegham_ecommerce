@@ -1,7 +1,9 @@
 import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../core/errors/app_exception.dart';
 import '../../../../services/storage/image_upload_service.dart';
 import '../../../auth/viewmodels/auth_viewmodel.dart';
@@ -65,17 +67,17 @@ class ProductsListState extends Equatable {
 
   @override
   List<Object?> get props => [
-        items,
-        isLoading,
-        isLoadingMore,
-        hasMore,
-        nextCursor,
-        errorMessage,
-        loadMoreError,
-        categoryId,
-        isAvailable,
-        search,
-      ];
+    items,
+    isLoading,
+    isLoadingMore,
+    hasMore,
+    nextCursor,
+    errorMessage,
+    loadMoreError,
+    categoryId,
+    isAvailable,
+    search,
+  ];
 }
 
 class ProductDraft {
@@ -118,7 +120,9 @@ class ProductsNotifier extends Notifier<ProductsListState> {
     );
 
     try {
-      final page = await ref.read(productRepositoryProvider).fetchProducts(
+      final page = await ref
+          .read(productRepositoryProvider)
+          .fetchProducts(
             shopId: _scopedShopId,
             categoryId: state.categoryId,
             isAvailable: state.isAvailable,
@@ -144,7 +148,9 @@ class ProductsNotifier extends Notifier<ProductsListState> {
     state = state.copyWith(isLoadingMore: true, loadMoreError: false);
 
     try {
-      final page = await ref.read(productRepositoryProvider).fetchProducts(
+      final page = await ref
+          .read(productRepositoryProvider)
+          .fetchProducts(
             shopId: _scopedShopId,
             categoryId: state.categoryId,
             isAvailable: state.isAvailable,
@@ -218,7 +224,8 @@ class ProductsNotifier extends Notifier<ProductsListState> {
     final previousItems = state.items;
     final payload = Map<String, dynamic>.from(draft.payload);
     final now = DateTime.now().toIso8601String();
-    final tempId = existing?.id ?? 'pending-${DateTime.now().microsecondsSinceEpoch}';
+    final tempId =
+        existing?.id ?? 'pending-${DateTime.now().microsecondsSinceEpoch}';
     final optimistic = ProductModel(
       id: tempId,
       shopId: existing?.shopId ?? ref.read(authProvider).user?.shopId ?? '',
@@ -312,6 +319,4 @@ class ProductsNotifier extends Notifier<ProductsListState> {
 }
 
 final shopProductsProvider =
-    NotifierProvider<ProductsNotifier, ProductsListState>(
-  ProductsNotifier.new,
-);
+    NotifierProvider<ProductsNotifier, ProductsListState>(ProductsNotifier.new);

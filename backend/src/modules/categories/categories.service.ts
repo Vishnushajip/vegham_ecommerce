@@ -39,8 +39,11 @@ export class CategoriesService {
     return all.filter((item) => item.type === type || item.type === 'BOTH');
   }
 
-  async exists(categoryId: string): Promise<boolean> {
-    const categories = await this.list();
+  async exists(
+    categoryId: string,
+    scope?: 'SHOP' | 'PRODUCT',
+  ): Promise<boolean> {
+    const categories = await this.list(scope);
     return categories.some((item) => item.id === categoryId);
   }
 

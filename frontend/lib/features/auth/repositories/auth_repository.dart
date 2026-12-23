@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/firebase_bootstrap.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../services/api/api_client.dart';
@@ -17,11 +18,10 @@ class AuthRepository {
   AuthRepository(this._apiClient);
 
   final ApiClient _apiClient;
-  final FirebaseAuth _firebaseAuth = FirebaseAuth.instance;
-
-  User? get currentFirebaseUser => _firebaseAuth.currentUser;
-
-  Future<User?> restoreFirebaseUser() => _firebaseAuth.authStateChanges().first;
+  Future<User?> restoreFirebaseUser() async {
+    final auth = await FirebaseBootstrap.auth();
+    return auth.authStateChanges().first;
+  }
 
   Future<AuthSessionProfile> fetchProfile() async {
     final res = await _apiClient.get('/auth/me');
@@ -44,7 +44,8 @@ class AuthRepository {
         identifier,
         adminPortal: adminPortal,
       );
-      await _firebaseAuth.signInWithEmailAndPassword(
+      final auth = await FirebaseBootstrap.auth();
+      await auth.signInWithEmailAndPassword(
         email: resolvedEmail,
         password: password,
       );
@@ -56,6 +57,58 @@ class AuthRepository {
       );
     }
   }
+
+  static const String reSignInRequiredCode = 'RESIGN_IN_REQUIRED';
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final auth = await FirebaseBootstrap.auth();
+    final user = auth.currentUser;
+    final email = user?.email;
+    if (user == null || email == null) {
+      throw const AppException(
+        message: 'Your session has ended. Please sign in again.',
+        statusCode: 401,
+        errorCode: 'NOT_SIGNED_IN',
+      );
+    }
+    try {
+      await user.reauthenticateWithCredential(
+        EmailAuthProvider.credential(email: email, password: currentPassword),
+      );
+    } on FirebaseAuthException catch (e) {
+      throw AppException(
+        message: _rejectedCredentialCodes.contains(e.code)
+            ? 'Your current password is incorrect.'
+            : _mapFirebaseAuthError(e.code),
+        errorCode: e.code,
+      );
+    }
+    await _apiClient.post(
+      '/auth/change-password',
+      data: {'newPassword': newPassword},
+    );
+    try {
+      await auth.signInWithEmailAndPassword(
+        email: email,
+        password: newPassword,
+      );
+    } on FirebaseAuthException {
+      throw const AppException(
+        message:
+            'Your password was changed. Sign in again with your new password.',
+        errorCode: reSignInRequiredCode,
+      );
+    }
+  }
+
+  static const Set<String> _rejectedCredentialCodes = {
+    'wrong-password',
+    'invalid-credential',
+    'invalid-login-credentials',
+  };
 
   static String resolveLoginEmail(
     String identifier, {
@@ -77,7 +130,8 @@ class AuthRepository {
   }) async {
     User? createdUser;
     try {
-      final credential = await _firebaseAuth.createUserWithEmailAndPassword(
+      final auth = await FirebaseBootstrap.auth();
+      final credential = await auth.createUserWithEmailAndPassword(
         email: email.trim(),
         password: password,
       );

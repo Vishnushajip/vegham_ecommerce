@@ -1,11 +1,10 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
-import { CurrentUser, Roles } from '../../common/decorators/auth.decorators';
-import { UserRole } from '../../common/constants/domain.constants';
+import { CurrentUser, RequireAccess } from '../../common/decorators/auth.decorators';
 import { AuthUser } from '../../common/types/api.types';
 import { CustomersService } from './customers.service';
 
 @Controller('customers')
-@Roles(UserRole.ADMIN, UserRole.SHOP_OWNER, UserRole.SHOP_STAFF)
+@RequireAccess({ platform: 'shops.view', shop: 'customers.view' })
 export class CustomersController {
   constructor(private readonly customersService: CustomersService) {}
 

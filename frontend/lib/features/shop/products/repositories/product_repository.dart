@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../core/config/app_config.dart';
 import '../../../../services/api/api_client.dart';
 import '../../../shared/models/domain_models.dart';
@@ -43,8 +44,9 @@ class ProductRepository {
     final raw = (res['data'] as List<dynamic>? ?? []);
     final pagination = res['pagination'] as Map<String, dynamic>?;
     return PaginatedPayload<ProductModel>(
-      items:
-          raw.map((e) => ProductModel.fromJson(e as Map<String, dynamic>)).toList(),
+      items: raw
+          .map((e) => ProductModel.fromJson(e as Map<String, dynamic>))
+          .toList(),
       nextCursor: pagination?['nextCursor'] as String?,
       hasMore: (pagination?['hasMore'] as bool?) ?? false,
     );
@@ -68,7 +70,10 @@ class ProductRepository {
     return ProductModel.fromJson(res['data'] as Map<String, dynamic>);
   }
 
-  Future<ProductModel> setAvailability(String productId, bool isAvailable) async {
+  Future<ProductModel> setAvailability(
+    String productId,
+    bool isAvailable,
+  ) async {
     final res = await _apiClient.patch(
       '/products/$productId/availability',
       data: {'isAvailable': isAvailable},

@@ -70,7 +70,7 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
         expect(tester.takeException(), isNull);
         expect(find.text('Shops by status'), findsOneWidget);
-        expect(find.text('Approval breakdown'), findsOneWidget);
+        expect(find.text('Approved, inactive'), findsOneWidget);
       },
     );
   }

@@ -3,8 +3,14 @@ import { FirebaseAdminService } from '../../infrastructure/firebase/firebase-adm
 import {
   AccountStatus,
   COLLECTIONS,
+  RECENT_SIGN_IN_SECONDS,
   UserRole,
 } from '../../common/constants/domain.constants';
+import {
+  ChangePasswordDto,
+  UpdateOwnProfileDto,
+  UpdatePreferencesDto,
+} from '../iam/dto/iam.dto';
 import { AppException } from '../../common/utils/helpers';
 import { AuthUser } from '../../common/types/api.types';
 import { RegisterOwnerDto } from './dto/register-owner.dto';
@@ -17,21 +23,123 @@ export class AuthService {
     private readonly audit: AuditService,
   ) {}
 
+  private get users() {
+    return this.firebase.firestore.collection(COLLECTIONS.USERS);
+  }
+
   async getProfile(user: AuthUser) {
-    let shop = null;
-    if (user.shopId) {
-      const shopDoc = await this.firebase.firestore
-        .collection(COLLECTIONS.SHOPS)
-        .doc(user.shopId)
-        .get();
-      if (shopDoc.exists) {
-        shop = { id: shopDoc.id, ...shopDoc.data() };
-      }
-    }
+    const [shopDoc, userDoc] = await Promise.all([
+      user.shopId
+        ? this.firebase.firestore.collection(COLLECTIONS.SHOPS).doc(user.shopId).get()
+        : Promise.resolve(null),
+      this.users.doc(user.uid).get(),
+    ]);
+    const shop = shopDoc?.exists ? { id: shopDoc.id, ...shopDoc.data() } : null;
+    const stored = (userDoc.data() ?? {}) as Record<string, unknown>;
+    const { authTime: _authTime, ...profile } = user;
     return {
-      user,
+      user: {
+        ...profile,
+        jobTitle: (stored.jobTitle as string) ?? '',
+        lastLoginAt: (stored.lastLoginAt as string | null) ?? null,
+        passwordChangedAt: (stored.passwordChangedAt as string | null) ?? null,
+        preferences: {
+          sidebarCollapsed: false,
+          reduceMotion: false,
+          ...((stored.preferences as Record<string, unknown>) ?? {}),
+        },
+      },
       shop,
     };
+  }
+
+  async updateOwnProfile(user: AuthUser, dto: UpdateOwnProfileDto) {
+    const updates: Record<string, unknown> = {};
+    if (dto.name !== undefined) updates.name = dto.name;
+    if (dto.mobileNumber !== undefined) updates.mobileNumber = dto.mobileNumber;
+    if (Object.keys(updates).length > 0) {
+      updates.updatedAt = new Date().toISOString();
+      await this.users.doc(user.uid).update(updates);
+      if (dto.name !== undefined) {
+        await this.firebase.auth.updateUser(user.uid, { displayName: dto.name }).catch(() => undefined);
+      }
+      await this.audit.record({
+        actorId: user.uid,
+        actorRole: user.role,
+        actorName: (updates.name as string) ?? user.name,
+        shopId: user.shopId,
+        action: 'PROFILE_UPDATED',
+        targetType: 'USER',
+        targetId: user.uid,
+        targetName: (updates.name as string) ?? user.name,
+        metadata: { changed: Object.keys(updates).filter((k) => k !== 'updatedAt') },
+      });
+    }
+    return this.getProfile({ ...user, ...updates } as AuthUser);
+  }
+
+  async updatePreferences(user: AuthUser, dto: UpdatePreferencesDto) {
+    const doc = await this.users.doc(user.uid).get();
+    const current = ((doc.data() ?? {}).preferences as Record<string, unknown>) ?? {};
+    const preferences = { sidebarCollapsed: false, reduceMotion: false, ...current };
+    if (dto.sidebarCollapsed !== undefined) preferences.sidebarCollapsed = dto.sidebarCollapsed;
+    if (dto.reduceMotion !== undefined) preferences.reduceMotion = dto.reduceMotion;
+    await this.users.doc(user.uid).update({ preferences, updatedAt: new Date().toISOString() });
+    return preferences;
+  }
+
+  async changePassword(user: AuthUser, dto: ChangePasswordDto) {
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    if (!user.authTime || nowSeconds - user.authTime > RECENT_SIGN_IN_SECONDS) {
+      throw new AppException(
+        'RECENT_SIGN_IN_REQUIRED',
+        'Please confirm your current password again before changing it.',
+        HttpStatus.FORBIDDEN,
+      );
+    }
+    try {
+      await this.firebase.auth.updateUser(user.uid, { password: dto.newPassword });
+    } catch {
+      throw new AppException(
+        'PASSWORD_CHANGE_FAILED',
+        'Could not change the password. Please try again.',
+        HttpStatus.BAD_GATEWAY,
+      );
+    }
+    const now = new Date().toISOString();
+    await this.users.doc(user.uid).update({
+      mustChangePassword: false,
+      passwordChangedAt: now,
+      updatedAt: now,
+    });
+    await this.firebase.auth.revokeRefreshTokens(user.uid);
+    await this.audit.record({
+      actorId: user.uid,
+      actorRole: user.role,
+      actorName: user.name,
+      shopId: user.shopId,
+      action: 'PASSWORD_CHANGED',
+      targetType: 'USER',
+      targetId: user.uid,
+      targetName: user.name,
+    });
+    return { changed: true };
+  }
+
+  async recordSignIn(user: AuthUser) {
+    const now = new Date().toISOString();
+    await this.users.doc(user.uid).update({ lastLoginAt: now });
+    await this.audit.record({
+      actorId: user.uid,
+      actorRole: user.role,
+      actorName: user.name,
+      shopId: user.shopId,
+      action: 'SIGNED_IN',
+      targetType: 'USER',
+      targetId: user.uid,
+      targetName: user.name,
+    });
+    return { lastLoginAt: now };
   }
 
   async registerOwnerFromToken(
@@ -113,6 +221,17 @@ export class AuthService {
 
   async revokeSession(user: AuthUser): Promise<{ revoked: boolean }> {
     await this.firebase.auth.revokeRefreshTokens(user.uid);
+    await this.users.doc(user.uid).update({ sessionsRevokedAt: new Date().toISOString() });
+    await this.audit.record({
+      actorId: user.uid,
+      actorRole: user.role,
+      actorName: user.name,
+      shopId: user.shopId,
+      action: 'SESSIONS_REVOKED',
+      targetType: 'USER',
+      targetId: user.uid,
+      targetName: user.name,
+    });
     return { revoked: true };
   }
 }

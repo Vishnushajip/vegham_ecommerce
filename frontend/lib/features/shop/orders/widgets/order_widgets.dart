@@ -4,7 +4,6 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_fonts.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/utils/formatters.dart';
-import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/dialogs/app_dialogs.dart';
 import '../../../../core/widgets/states/app_states.dart';
 import '../repositories/orders_repository.dart';
@@ -31,11 +30,13 @@ class OrderTile extends StatelessWidget {
     required this.order,
     required this.onTap,
     this.showCustomer = true,
+    this.outlined = true,
   });
 
   final OrderModel order;
   final VoidCallback onTap;
   final bool showCustomer;
+  final bool outlined;
 
   @override
   Widget build(BuildContext context) {
@@ -46,16 +47,21 @@ class OrderTile extends StatelessWidget {
         borderRadius: AppRadius.lgAll,
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: outlined
+              ? const EdgeInsets.all(AppSpacing.md)
+              : const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.xs,
+                  vertical: AppSpacing.sm,
+                ),
           decoration: BoxDecoration(
             borderRadius: AppRadius.lgAll,
-            border: Border.all(color: AppColors.border),
+            border: outlined ? Border.all(color: AppColors.border) : null,
           ),
           child: Row(
             children: [
               Container(
-                width: 42,
-                height: 42,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
                   color: AppColors.primarySurface,
                   borderRadius: AppRadius.mdAll,
@@ -82,13 +88,14 @@ class OrderTile extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       order.itemsSummary,
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppFonts.hint,
                     ),
-                    const SizedBox(height: 2),
                     Text(
-                      '${AppFormatters.dateTime(order.placedAt)} • ${paymentLabel(order.paymentMethod)}',
+                      '${AppFormatters.relative(order.placedAt)} • ${paymentLabel(order.paymentMethod)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: AppFonts.hint.copyWith(color: AppColors.textMuted),
                     ),
                   ],
@@ -100,9 +107,7 @@ class OrderTile extends StatelessWidget {
                 children: [
                   Text(
                     AppFormatters.price(order.totalAmount),
-                    style: AppFonts.heading.copyWith(
-                      color: AppColors.primaryDark,
-                    ),
+                    style: AppFonts.label.copyWith(fontSize: 15),
                   ),
                   Text(
                     '+${order.pointsEarned} pts',
@@ -119,129 +124,143 @@ class OrderTile extends StatelessWidget {
 }
 
 Future<void> showOrderDetail(BuildContext context, OrderModel order) {
+  final completed = order.status == 'COMPLETED';
   return AppDialog.show<void>(
     context: context,
-    title: 'Order ${order.orderNumber}',
+    title: order.orderNumber,
+    maxWidth: 520,
     child: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: AppSpacing.xs,
-          runSpacing: AppSpacing.xs,
+        Row(
           children: [
-            AppStatusBadge(
-              label: order.status == 'COMPLETED' ? 'Completed' : order.status,
-              tone: order.status == 'COMPLETED'
-                  ? AppBadgeTone.success
-                  : AppBadgeTone.warning,
+            CircleAvatar(
+              radius: 20,
+              backgroundColor: AppColors.primarySurface,
+              child: Text(
+                order.customerName.isNotEmpty
+                    ? order.customerName[0].toUpperCase()
+                    : '?',
+                style: AppFonts.label.copyWith(color: AppColors.primary),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(order.customerName, style: AppFonts.label),
+                  Text(
+                    AppFormatters.dateTime(order.placedAt),
+                    style: AppFonts.hint,
+                  ),
+                ],
+              ),
             ),
             AppStatusBadge(
-              label: paymentLabel(order.paymentMethod),
-              tone: AppBadgeTone.info,
+              label: completed ? 'Completed' : order.status,
+              tone: completed ? AppBadgeTone.success : AppBadgeTone.warning,
             ),
           ],
         ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(order.customerName, style: AppFonts.heading),
-        Text(AppFormatters.dateTime(order.placedAt), style: AppFonts.hint),
+        const SizedBox(height: AppSpacing.md),
+        Text('Items', style: AppFonts.hint),
+        const SizedBox(height: AppSpacing.xs),
+        if (order.items.isEmpty)
+          Text(
+            order.itemsSummary.isEmpty
+                ? 'Item details were not recorded for this order.'
+                : order.itemsSummary,
+            style: AppFonts.text,
+          ),
+        for (var i = 0; i < order.items.length; i++) ...[
+          if (i > 0) const Divider(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(order.items[i].name, style: AppFonts.text),
+                    Text(
+                      '${AppFormatters.quantity(order.items[i].quantity)} ${order.items[i].unit} × ${AppFormatters.price(order.items[i].unitPrice)}',
+                      style: AppFonts.hint,
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                AppFormatters.price(order.items[i].lineTotal),
+                style: AppFonts.label,
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: AppSpacing.md),
         Container(
+          padding: const EdgeInsets.all(AppSpacing.sm),
           decoration: BoxDecoration(
-            color: AppColors.background,
+            color: AppColors.surfaceMuted,
             borderRadius: AppRadius.mdAll,
-            border: Border.all(color: AppColors.border),
           ),
           child: Column(
             children: [
-              if (order.items.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(AppSpacing.sm),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          order.itemsSummary.isEmpty
-                              ? 'Item details were not recorded for this order.'
-                              : order.itemsSummary,
-                          style: AppFonts.label,
-                        ),
-                      ),
-                      Text(
-                        AppFormatters.price(order.totalAmount),
-                        style: AppFonts.label,
-                      ),
-                    ],
-                  ),
-                ),
-              for (var i = 0; i < order.items.length; i++) ...[
-                if (i > 0) const Divider(height: 1),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xs,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(order.items[i].name, style: AppFonts.label),
-                            Text(
-                              '${AppFormatters.quantity(order.items[i].quantity)} ${order.items[i].unit} × ${AppFormatters.price(order.items[i].unitPrice)}',
-                              style: AppFonts.hint,
-                            ),
-                          ],
-                        ),
-                      ),
-                      Text(
-                        AppFormatters.price(order.items[i].lineTotal),
-                        style: AppFonts.label,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text('Loyalty points earned', style: AppFonts.note),
-            Text(
-              '+${order.pointsEarned} pts',
-              style: AppFonts.label.copyWith(color: AppColors.success),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text('Total paid', style: AppFonts.heading),
-            Text(
-              AppFormatters.price(order.totalAmount),
-              style: AppFonts.sectionTitle.copyWith(
-                color: AppColors.primaryDark,
+              _SummaryLine(
+                label: 'Paid by',
+                value: paymentLabel(order.paymentMethod),
+                icon: paymentIcon(order.paymentMethod),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        Align(
-          alignment: Alignment.centerRight,
-          child: Builder(
-            builder: (ctx) => AppButton(
-              label: 'Close',
-              variant: AppButtonVariant.outlined,
-              onPressed: () => Navigator.of(ctx).pop(),
-            ),
+              const SizedBox(height: 6),
+              _SummaryLine(
+                label: 'Points earned',
+                value: '+${order.pointsEarned}',
+                valueColor: AppColors.success,
+              ),
+              const Divider(height: AppSpacing.md),
+              Row(
+                children: [
+                  Expanded(child: Text('Total', style: AppFonts.label)),
+                  Text(
+                    AppFormatters.price(order.totalAmount),
+                    style: AppFonts.sectionTitle.copyWith(
+                      color: AppColors.primaryDark,
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ],
     ),
   );
+}
+
+class _SummaryLine extends StatelessWidget {
+  const _SummaryLine({
+    required this.label,
+    required this.value,
+    this.icon,
+    this.valueColor,
+  });
+
+  final String label;
+  final String value;
+  final IconData? icon;
+  final Color? valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(child: Text(label, style: AppFonts.note)),
+        if (icon != null) ...[
+          Icon(icon, size: 16, color: AppColors.icon),
+          const SizedBox(width: 6),
+        ],
+        Text(value, style: AppFonts.label.copyWith(color: valueColor)),
+      ],
+    );
+  }
 }

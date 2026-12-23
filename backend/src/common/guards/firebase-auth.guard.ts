@@ -6,7 +6,10 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Request } from 'express';
-import { IS_PUBLIC_KEY } from '../decorators/auth.decorators';
+import {
+  ALLOW_PENDING_PASSWORD_KEY,
+  IS_PUBLIC_KEY,
+} from '../decorators/auth.decorators';
 import {
   AccountStatus,
   COLLECTIONS,
@@ -15,6 +18,7 @@ import {
 import { FirebaseAdminService } from '../../infrastructure/firebase/firebase-admin.service';
 import { AppException } from '../utils/helpers';
 import { AuthUser } from '../types/api.types';
+import { AccessResolverService } from '../../modules/iam/access-resolver.service';
 
 interface AuthenticatedRequest extends Request {
   user?: AuthUser;
@@ -25,6 +29,7 @@ export class FirebaseAuthGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly firebase: FirebaseAdminService,
+    private readonly access: AccessResolverService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -90,9 +95,8 @@ export class FirebaseAuthGuard implements CanActivate {
     }
 
     const role = (data.role as UserRole) ?? UserRole.SHOP_OWNER;
-    const allowedPages = Array.isArray(data.allowedPages)
-      ? (data.allowedPages as AuthUser['allowedPages'])
-      : undefined;
+    const resolved = await this.access.resolve(data);
+    const mustChangePassword = data.mustChangePassword === true;
 
     request.user = {
       uid: decoded.uid,
@@ -103,9 +107,29 @@ export class FirebaseAuthGuard implements CanActivate {
       shopId: (data.shopId as string | null) ?? null,
       accountStatus,
       username: (data.username as string | null) ?? null,
-      staffRole: (data.staffRole as string | null) ?? null,
-      allowedPages,
+      staffRole:
+        (data.staffRole as string | null) ??
+        (role === UserRole.SHOP_STAFF ? resolved.roles[0]?.name ?? null : null),
+      allowedPages: resolved.allowedPages,
+      scope: resolved.scope,
+      permissions: resolved.permissions,
+      roles: resolved.roles,
+      isSuperAdmin: resolved.isSuperAdmin,
+      mustChangePassword,
+      authTime: typeof decoded.auth_time === 'number' ? decoded.auth_time : undefined,
     };
+
+    const allowsPendingPassword = this.reflector.getAllAndOverride<boolean>(
+      ALLOW_PENDING_PASSWORD_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    if (mustChangePassword && !allowsPendingPassword) {
+      throw new AppException(
+        'PASSWORD_CHANGE_REQUIRED',
+        'Please set a new password before continuing.',
+        HttpStatus.FORBIDDEN,
+      );
+    }
 
     return true;
   }

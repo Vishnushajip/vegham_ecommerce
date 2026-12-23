@@ -10,6 +10,7 @@ import '../../../core/widgets/layouts/app_layout_widgets.dart';
 import '../../../core/widgets/layouts/app_profile_menu.dart';
 import '../../../core/widgets/states/app_states.dart';
 import '../../auth/viewmodels/auth_viewmodel.dart';
+import '../../auth/widgets/change_password_dialog.dart';
 
 class SettingsView extends ConsumerWidget {
   const SettingsView({super.key, required this.isAdmin});
@@ -77,27 +78,34 @@ class SettingsView extends ConsumerWidget {
                 ],
                 const SizedBox(height: AppSpacing.md),
                 _SettingsSection(
+                  title: 'Password',
+                  children: [
+                    _SettingsAction(
+                      description: 'Change the password you use to sign in.',
+                      action: AppButton(
+                        label: 'Change password',
+                        variant: AppButtonVariant.outlined,
+                        icon: Icons.lock_reset_rounded,
+                        onPressed: () => ChangePasswordDialog.show(context),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                _SettingsSection(
                   title: 'Session',
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Sign out of Vegham on this device.',
-                            style: AppFonts.note,
-                          ),
+                    _SettingsAction(
+                      description: 'Sign out of Vegham on this device.',
+                      action: AppButton(
+                        label: 'Sign out',
+                        variant: AppButtonVariant.danger,
+                        icon: Icons.logout_rounded,
+                        onPressed: () => confirmAndLogout(
+                          context,
+                          () => ref.read(authProvider.notifier).logout(),
                         ),
-                        const SizedBox(width: AppSpacing.sm),
-                        AppButton(
-                          label: 'Sign out',
-                          variant: AppButtonVariant.danger,
-                          icon: Icons.logout_rounded,
-                          onPressed: () => confirmAndLogout(
-                            context,
-                            () => ref.read(authProvider.notifier).logout(),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ],
                 ),
@@ -137,6 +145,27 @@ class _SettingsSection extends StatelessWidget {
   }
 }
 
+class _SettingsAction extends StatelessWidget {
+  const _SettingsAction({required this.description, required this.action});
+
+  final String description;
+  final Widget action;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.sm,
+      children: [
+        Text(description, style: AppFonts.note),
+        action,
+      ],
+    );
+  }
+}
+
 class _SettingsRow extends StatelessWidget {
   const _SettingsRow({required this.label, this.value, this.trailing});
 
@@ -156,9 +185,10 @@ class _SettingsRow extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child:
                   trailing ??
-                  SelectableText(
+                  Text(
                     value ?? '',
                     maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: AppFonts.label,
                   ),
             ),
